@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ff00aa">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Wanikanify">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+
 <title>Wanikanki</title>
 <style>
   :root { --rad:#00aaff; --kan:#ff00aa; --voc:#aa00ff; --bg:#eee; --card:#fff; --fg:#333; --mut:#888; --line:#ddd; color-scheme:light; }
@@ -76,6 +83,7 @@
   .racts button { padding:7px 10px; font-size:13px; min-width:80px; }
   .ak, .ak2 { background:var(--voc); }
   .card .ak2 { float:right; margin-right:6px; padding:2px 10px; font-size:13px; background:var(--voc); }
+  #updateBar { position:fixed; left:12px; right:12px; bottom:12px; z-index:50; background:var(--voc); color:#fff; text-align:center; padding:13px 16px; border-radius:12px; font-weight:700; box-shadow:0 4px 16px rgba(0,0,0,.3); cursor:pointer; max-width:620px; margin:0 auto; }
 </style>
 </head>
 <body>
@@ -787,6 +795,29 @@ $("c_build").onclick = async () => {
 $("c_save").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(cBuilt); a.download = cBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 $("c_share").onclick = () => navigator.share({ files: [cBuilt] }).catch(() => {});
 setMode("enhance");
+</script>
+<div id="updateBar" hidden>New version available — tap to update</div>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", async () => {
+    try {
+      const reg = await navigator.serviceWorker.register("sw.js");
+      const bar = document.getElementById("updateBar");
+      const show = w => { bar.hidden = false; bar.onclick = () => { bar.textContent = "Updating\u2026"; w.postMessage({ type: "SKIP_WAITING" }); }; };
+      if (reg.waiting && navigator.serviceWorker.controller) show(reg.waiting);
+      reg.addEventListener("updatefound", () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener("statechange", () => { if (nw.state === "installed" && navigator.serviceWorker.controller) show(nw); });
+      });
+      // Poll for a new version periodically and whenever the app regains focus.
+      setInterval(() => reg.update().catch(() => {}), 60000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloaded) return; reloaded = true; location.reload(); });
+    } catch (e) { console.error("SW registration failed", e); }
+  });
+}
 </script>
 </body>
 </html>
