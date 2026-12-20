@@ -218,6 +218,13 @@
     <h2><span class="num">2</span>Break a vocab set into radicals, kanji & vocab</h2>
     <div class="msg" id="c5_wait">Connect WaniKani above first.</div>
     <div id="c5_body" hidden>
+      <details class="more" id="c5_pdfbox">
+        <summary>\uD83D\uDCC4 Import vocab from a PDF</summary>
+        <label class="pick" id="c5_pick"><span id="c5_pickTxt">Tap to choose a PDF</span><input id="c5_file" type="file" accept="application/pdf,.pdf"></label>
+        <div class="msg" id="c5_pmsg">Pulls the text, splits it into words, and lists them to pick from. Needs a text PDF (not a scan). First run downloads a ~15MB tokenizer dictionary.</div>
+        <div id="c5_parsed"></div>
+        <div class="row" id="c5_addrow" hidden><button class="big" id="c5_addsel">Add ticked words to your set</button></div>
+      </details>
       <div class="row"><input id="c5_search" type="search" placeholder="Find any word — 日本, 食べる, English… (commas for bulk)"></div>
       <div class="msg" id="c5_msg">Pick any words. WaniKani supplies the kanji & radicals it teaches; a kanji it doesn't teach still gets a basic card.</div>
       <div id="c5_results"></div>
@@ -249,6 +256,9 @@
 <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js"></script>
+
 <script id="core">
 // ---- Core (no DOM; testable in Node) ----
 const ZSTD_MAGIC = [0x28, 0xb5, 0x2f, 0xfd];
@@ -1034,6 +1044,74 @@ $("c5_share").onclick = () => navigator.share({ files: [bdBuilt] }).catch(() => 
 
 // Set the initial tab last, once every mode's handlers (incl. c5Update) are defined.
 setMode("enhance");
+
+// ---- PDF import (Breakdown): PDF -> text -> words -> pick ----
+const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+const KUROMOJI_DICT = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/";
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+let pdfVocab = [], _tk = null;
+const kataToHira = s => (s || "").replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+async function pdfText(file) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+  let text = "";
+  for (let p = 1; p <= pdf.numPages; p++) { const page = await pdf.getPage(p); const tc = await page.getTextContent(); text += tc.items.map(i => i.str).join(" ") + "\n"; }
+  return text;
+}
+function getTokenizer() {
+  return new Promise((res, rej) => {
+    if (_tk) return res(_tk);
+    if (typeof kuromoji === "undefined") return rej(new Error("tokenizer failed to load"));
+    kuromoji.builder({ dicPath: KUROMOJI_DICT }).build((e, tk) => e ? rej(e) : (_tk = tk, res(tk)));
+  });
+}
+function extractVocab(text, tk) {
+  const tokens = tk.tokenize(text), map = new Map();
+  for (const t of tokens) {
+    if (!/^(名詞|動詞|形容詞|副詞)/.test(t.pos)) continue;
+    if (["非自立", "代名詞", "数", "接尾"].includes(t.pos_detail_1)) continue;
+    const base = (t.basic_form && t.basic_form !== "*") ? t.basic_form : t.surface_form;
+    if (!/[\u4e00-\u9faf\u3040-\u30ff]/.test(base)) continue;
+    if (/^[\u3040-\u309f]$/.test(base)) continue; // lone hiragana = usually noise
+    const e = map.get(base) || { word: base, reading: kataToHira(t.reading && t.reading !== "*" ? t.reading : ""), freq: 0 };
+    e.freq++; map.set(base, e);
+  }
+  return [...map.values()].sort((a, b) => b.freq - a.freq);
+}
+$("c5_file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (!window.pdfjsLib) return msg("c5_pmsg", "PDF library didn't load \u2014 check your connection and reload.", true);
+  $("c5_pickTxt").textContent = f.name; $("c5_pick").classList.add("ok");
+  msg("c5_pmsg", "Reading the PDF & loading the tokenizer\u2026 first run downloads the dictionary (~15MB), so give it a moment.");
+  try {
+    const text = await pdfText(f);
+    if (!text.replace(/\s/g, "")) { msg("c5_pmsg", "No selectable text found \u2014 looks like a scanned/image PDF, which would need OCR first.", true); return; }
+    const tk = await getTokenizer();
+    pdfVocab = extractVocab(text, tk);
+    try { await ensureProgress(); } catch (_) {}
+    renderParsed();
+    msg("c5_pmsg", `Found ${pdfVocab.length} words (most frequent first). Untick junk & words you know, then add.`);
+  } catch (err) { console.error(err); msg("c5_pmsg", "Couldn't parse that PDF: " + esc(err.message), true); }
+};
+function renderParsed() {
+  $("c5_addrow").hidden = !pdfVocab.length;
+  $("c5_parsed").innerHTML = pdfVocab.map((w, i) => {
+    const wk = idx && idx.vocab.get(w.word);
+    const reading = wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading;
+    const mean = wk ? wk.meanings.slice(0, 2).join(", ") : "";
+    const kn = wk && known(wk);
+    const badge = kn ? `<span class="knownbadge">${srsName(wkProg.get(wk.id).stage)}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
+    return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${kn ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}<span class="knownbadge">\u00d7${w.freq}</span></label></div>`;
+  }).join("");
+}
+$("c5_addsel").onclick = () => {
+  const picks = [];
+  $("c5_parsed").querySelectorAll("input[type=checkbox]").forEach(cb => { if (cb.checked) picks.push(pdfVocab[+cb.dataset.i]); });
+  if (!picks.length) return msg("c5_pmsg", "Tick some words first.", true);
+  for (const w of picks) { const wk = idx && idx.vocab.get(w.word); addToSet({ word: w.word, reading: wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading, meaning: wk ? wk.meanings.slice(0, 3).join(", ") : "" }); }
+  msg("c5_pmsg", `Added ${picks.length} to your set below \u2014 scroll down and hit "Break it down".`);
+};
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
 <script>
