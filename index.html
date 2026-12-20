@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ff00aa">
+<title>Wanikanki</title>
+<style>
+  :root { --rad:#00aaff; --kan:#ff00aa; --voc:#aa00ff; --bg:#eee; --card:#fff; --fg:#333; --mut:#888; --line:#ddd; color-scheme:light; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  header { background:linear-gradient(135deg, var(--kan), var(--voc)); color:#fff; text-align:center; padding:30px 16px 34px; }
+  header h1 { margin:0; font-size:32px; letter-spacing:.5px; text-shadow:0 2px 0 rgba(0,0,0,.15); }
+  header p { margin:4px 0 0; opacity:.92; font-size:15px; }
+  main { max-width:640px; margin:-18px auto 0; padding:0 12px 20px; }
+  .step { background:var(--card); border-radius:14px; padding:16px; margin:0 0 12px; box-shadow:0 3px 0 rgba(0,0,0,.08); }
+  .step h2 { margin:0 0 12px; font-size:17px; display:flex; align-items:center; gap:10px; }
+  .num { width:28px; height:28px; border-radius:50%; color:#fff; display:inline-grid; place-items:center; font-size:15px; flex:none; }
+  #s1 .num { background:var(--rad); } #s2 .num { background:var(--kan); } #s3 .num { background:var(--voc); }
+  .step.done .num { font-size:0; } .step.done .num::after { content:"✓"; font-size:16px; }
+  .pick { display:block; border:2px dashed var(--line); border-radius:10px; padding:18px; text-align:center; color:var(--mut); cursor:pointer; word-break:break-all; }
+  .pick input { display:none; }
+  .pick.ok { border-style:solid; border-color:var(--rad); color:var(--fg); font-weight:600; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0; }
+  input[type=password], input[type=search] { flex:1; min-width:0; padding:11px 12px; border:1px solid var(--line); border-radius:10px; font-size:16px; background:#fafafa; color:var(--fg); }
+  button { font:inherit; font-weight:700; border:0; border-radius:10px; padding:11px 16px; color:#fff; background:var(--kan); box-shadow:0 3px 0 rgba(0,0,0,.2); cursor:pointer; }
+  button:active { transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,.2); }
+  button:disabled { opacity:.35; cursor:default; transform:none; }
+  button.big { width:100%; font-size:18px; padding:14px; background:var(--voc); margin-top:4px; }
+  button.grey { background:#555; }
+  label.chk { font-size:14px; color:var(--mut); display:flex; gap:6px; align-items:center; }
+  .msg { font-size:14px; color:var(--mut); margin-top:8px; min-height:1.2em; }
+  .msg.err { color:#d10; }
+  .msg b { color:var(--fg); }
+  a { color:var(--voc); }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .tile { border-radius:10px; color:#fff; padding:10px 12px; box-shadow:0 3px 0 rgba(0,0,0,.15); }
+  .tile b { display:block; font-size:22px; white-space:nowrap; line-height:1.15; }
+  .tile span { font-size:13px; opacity:.95; }
+  .tile.v { background:var(--voc); } .tile.k { background:var(--kan); }
+  .modes { display:grid; gap:8px; margin-bottom:12px; }
+  .mode { display:flex; gap:10px; align-items:flex-start; border:2px solid var(--line); border-radius:12px; padding:12px; cursor:pointer; }
+  .mode input { margin:4px 0 0; accent-color:var(--voc); width:18px; height:18px; flex:none; }
+  .mode b { display:block; }
+  .mode small { display:block; color:var(--mut); font-size:13px; line-height:1.4; margin-top:2px; }
+  .mode:has(input:checked) { border-color:var(--voc); background:#f6f0ff; }
+  .note { font-size:13px; color:var(--mut); background:#f6f0ff; border-radius:10px; padding:8px 12px; margin-bottom:12px; }
+  .howto { font-size:14px; background:#f6f0ff; border-radius:10px; padding:10px 12px; margin-top:12px; }
+  .howto ol { margin:4px 0 0; padding-left:20px; }
+  details.more { margin-top:12px; }
+  details.more > summary { cursor:pointer; color:var(--mut); font-size:14px; }
+  select { font-size:15px; padding:6px; border-radius:8px; max-width:60%; }
+  .fld { display:flex; justify-content:space-between; align-items:center; margin:6px 0; font-size:14px; }
+  .card { border-top:1px solid var(--line); padding:10px 0; }
+  .card .w { font-size:22px; font-weight:700; }
+  .card .m { color:var(--mut); font-size:14px; }
+  .card .none { font-size:13px; color:var(--mut); }
+  .pager { display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:14px; color:var(--mut); }
+  .pager button { padding:8px 12px; background:#555; }
+  footer { text-align:center; font-size:12px; color:var(--mut); padding:0 16px 30px; }
+  .tabs2 { display:flex; gap:8px; margin:0 0 12px; }
+  .tabs2 .tab { flex:1; background:var(--card); color:var(--fg); box-shadow:0 3px 0 rgba(0,0,0,.08); opacity:.6; }
+  .tabs2 .tab.active { background:var(--voc); color:#fff; opacity:1; }
+  .resrow { display:flex; justify-content:space-between; align-items:center; gap:8px; border-top:1px solid var(--line); padding:8px 0; }
+  .resrow .rd { color:var(--mut); font-size:14px; margin-left:8px; }
+  .resrow .mn { color:var(--mut); font-size:13px; margin-top:2px; }
+  .resrow button { padding:7px 12px; flex:none; }
+  .card .rd { color:var(--mut); font-size:15px; font-weight:400; }
+  .card .rm { float:right; background:#a33; padding:2px 10px; }
+  h3.cards { font-size:15px; margin:14px 0 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wanikanki</h1>
+  <p>WaniKani mnemonics, inside your Anki deck.</p>
+</header>
+<main>
+  <div class="tabs2" id="tabs">
+    <button class="tab active" data-mode="enhance">Enhance a deck</button>
+    <button class="tab" data-mode="create">Create cards</button>
+  </div>
+  <section class="step" id="s1">
+    <h2><span class="num">1</span>Choose your deck</h2>
+    <label class="pick" id="pick"><span id="pickTxt">Tap to choose an .apkg file</span><input id="file" type="file" accept=".apkg"></label>
+    <div class="msg" id="m1">Works with Kaishi 1.5k and most Japanese vocab decks.</div>
+    <details class="more" id="adv" hidden>
+      <summary>Field settings</summary>
+      <div class="fld">Word <select id="fWord"></select></div>
+      <div class="fld">Reading <select id="fRead"></select></div>
+      <div class="fld">Meaning <select id="fMean"></select></div>
+    </details>
+  </section>
+
+  <section class="step" id="s2">
+    <h2><span class="num">2</span>Connect WaniKani</h2>
+    <div class="row"><input id="token" type="password" placeholder="Paste your API token" autocomplete="off"><button id="connect">Connect</button></div>
+    <label class="chk"><input id="remember" type="checkbox"> Remember on this device</label>
+    <div class="msg" id="m2">Get a token at <a href="https://www.wanikani.com/settings/personal_access_tokens" target="_blank" rel="noopener">WaniKani → Settings → API Tokens</a>. Read-only is fine.</div>
+  </section>
+
+  <section class="step" id="s3">
+    <h2><span class="num">3</span>Get your new deck</h2>
+    <div id="ready" hidden>
+      <div class="tiles">
+        <div class="tile v"><b id="tV">0</b><span>words with WaniKani vocab mnemonics</span></div>
+        <div class="tile k"><b id="tK">0</b><span>words with every kanji covered</span></div>
+      </div>
+      <div class="modes" id="modes" role="radiogroup">
+        <label class="mode"><input type="radio" name="mode" value="update" checked>
+          <span><b>Update my deck</b><small>Adds WaniKani to the deck you already study and keeps your progress. Also fine for a first import.</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="separate">
+          <span><b>Make a new deck</b><small>Imports next to your current one as “<span id="sepName">…</span>”. Starts from zero. Your old deck isn't touched.</small></span></label>
+      </div>
+      <div class="note" id="copyNote" hidden>This is already a Wanikanki deck. Building again updates it with the latest WaniKani data.</div>
+      <button class="big" id="build">Build deck</button>
+      <div class="row" id="dl" hidden>
+        <button class="big" id="save">Download .apkg</button>
+        <button class="big grey" id="share" hidden>Open in Anki…</button>
+      </div>
+      <div class="msg" id="m3"></div>
+      <div class="howto" id="howto" hidden>
+        <b>Importing</b>
+        <ol id="howUpdate">
+          <li>Open the file with Anki.</li>
+          <li>If you already have this deck, set the import options: turn on <b>Merge note types</b> and set <b>Update notes</b> to <b>Always</b>. Your progress stays.</li>
+          <li>Mnemonics show up on the back of each card under <b>WaniKani</b>.</li>
+        </ol>
+        <ol id="howNew">
+          <li>Open the file with Anki. The default import options are fine.</li>
+          <li>Study the new <b id="sepName2"></b> deck. Mnemonics are on the back of each card under <b>WaniKani</b>.</li>
+          <li>Rebuilding later and importing again updates this same deck.</li>
+        </ol>
+      </div>
+      <details class="more" id="prevBox">
+        <summary>Preview cards</summary>
+        <div class="row"><input id="q" type="search" placeholder="Search…"></div>
+        <div id="list"></div>
+        <div class="pager"><button id="prev">←</button><span id="page"></span><button id="next">→</button></div>
+      </details>
+    </div>
+    <div class="msg" id="wait">Finish steps 1 and 2 first.</div>
+  </section>
+
+  <section class="step" id="s4" hidden>
+    <h2><span class="num">2</span>Build cards from a dictionary</h2>
+    <div class="msg" id="c_wait">Connect WaniKani above first.</div>
+    <div id="c_body" hidden>
+      <div class="row"><input id="c_search" type="search" placeholder="Search a word — 日本語 or English…"></div>
+      <div class="msg" id="c_msg">Results come from WaniKani, so each card gets its kanji and mnemonics pulled in automatically.</div>
+      <div id="c_results"></div>
+      <details class="more" id="c_manualBox">
+        <summary>Add a word manually (for words not in WaniKani)</summary>
+        <div class="row"><input id="mw_word" type="search" placeholder="Word (kanji)"></div>
+        <div class="row"><input id="mw_read" type="search" placeholder="Reading (kana)"></div>
+        <div class="row"><input id="mw_mean" type="search" placeholder="Meaning"></div>
+        <button id="mw_add">Add this word</button>
+        <div class="msg" id="mw_msg">Any kanji WaniKani knows still get mnemonics pulled in.</div>
+      </details>
+      <h3 class="cards">Your new cards (<span id="c_count">0</span>)</h3>
+      <div id="c_list"></div>
+      <div class="row">Deck name <input id="c_deck" type="search" value="my words" style="flex:1"></div>
+      <button class="big" id="c_build" disabled>Build deck</button>
+      <div class="row" id="c_dl" hidden>
+        <button class="big" id="c_save">Download .apkg</button>
+        <button class="big grey" id="c_share" hidden>Open in Anki…</button>
+      </div>
+      <div class="msg" id="c_m"></div>
+      <div class="howto" id="c_howto" hidden>
+        <b>Importing</b>
+        <ol>
+          <li>Open the file with Anki. The default import options are fine.</li>
+          <li>Study your new deck. Mnemonics are on the back of each card under <b>WaniKani</b>.</li>
+          <li>Add more words later and import again to update the same deck.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>Unofficial. Not affiliated with WaniKani or Tofugu.<br>Everything runs in your browser. Your token only goes to WaniKani.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js"></script>
+<script id="core">
+// ---- Core (no DOM; testable in Node) ----
+const ZSTD_MAGIC = [0x28, 0xb5, 0x2f, 0xfd];
+const isZstd = b => b && b.length > 4 && ZSTD_MAGIC.every((v, i) => b[i] === v);
+const COLS = ["collection.anki21b", "collection.anki21", "collection.anki2"];
+const enc = new TextEncoder(), dec = new TextDecoder();
+const esc = t => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function openCollection(files, SQL) {
+  const name = COLS.find(n => files[n]);
+  if (!name) throw new Error("No Anki collection found in this file.");
+  const z = isZstd(files[name]);
+  return { name, z, db: new SQL.Database(z ? fzstd.decompress(files[name]) : files[name]) };
+}
+const rows = (db, s, p) => { const r = db.exec(s, p)[0]; return r ? r.values : []; };
+const isNewSchema = db => rows(db, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fields'").length > 0;
+
+async function readApkg(bytes, SQL) {
+  const { name, db } = openCollection(fflate.unzipSync(bytes, { filter: f => COLS.includes(f.name) }), SQL);
+  const notetypes = {};
+  if (isNewSchema(db)) {
+    for (const [id, nm] of rows(db, "SELECT id, name FROM notetypes")) notetypes[id] = { name: nm, fields: [] };
+    for (const [ntid, ord, nm] of rows(db, "SELECT ntid, ord, name FROM fields ORDER BY ntid, ord"))
+      if (notetypes[ntid]) notetypes[ntid].fields[ord] = nm;
+  } else {
+    for (const m of Object.values(JSON.parse(rows(db, "SELECT models FROM col")[0][0])))
+      notetypes[m.id] = { name: m.name, fields: m.flds.sort((a, b) => a.ord - b.ord).map(f => f.name) };
+  }
+  const notes = rows(db, `SELECT n.id, n.mid, n.flds, MIN(c.due) d FROM notes n LEFT JOIN cards c ON c.nid = n.id
+                          GROUP BY n.id ORDER BY d, n.id`).map(([id, mid, flds]) => ({ id, mid, fields: flds.split("\x1f") }));
+  // Name of the deck holding most cards (shown in the "new deck" option).
+  const did = rows(db, "SELECT did FROM cards GROUP BY did ORDER BY COUNT(*) DESC LIMIT 1")[0]?.[0];
+  let deckName = "Deck";
+  try {
+    deckName = isNewSchema(db) ? rows(db, "SELECT name FROM decks WHERE id=?", [did])[0][0]
+                               : JSON.parse(rows(db, "SELECT decks FROM col")[0][0])[did].name;
+  } catch {}
+  db.close();
+  return { notetypes, notes, format: name, deckName };
+}
+
+// ---- WaniKani ----
+async function fetchWK(token, onProgress) {
+  let url = "https://api.wanikani.com/v2/subjects?types=radical,kanji,vocabulary,kana_vocabulary";
+  const out = [];
+  while (url) {
+    const r = await fetch(url, { headers: { Authorization: "Bearer " + token } });
+    if (r.status === 401) throw new Error("WaniKani didn't accept that token.");
+    if (!r.ok) throw new Error("WaniKani error " + r.status);
+    const page = await r.json();
+    for (const s of page.data) out.push(slimSubject(s));
+    onProgress && onProgress(out.length, page.total_count);
+    url = page.pages.next_url;
+  }
+  return out;
+}
+
+function slimSubject(s) {
+  const d = s.data;
+  const svg = (d.character_images || []).find(i => i.content_type === "image/svg+xml");
+  return {
+    id: s.id, type: s.object, chars: d.characters, level: d.level,
+    meanings: (d.meanings || []).map(m => m.meaning),
+    readings: (d.readings || []).map(r => ({ type: r.type, reading: r.reading, primary: r.primary })),
+    parts: d.component_subject_ids || [], img: svg ? svg.url : null,
+    mm: d.meaning_mnemonic || "", rm: d.reading_mnemonic || "",
+  };
+}
+
+function indexWK(subjects) {
+  const byId = new Map(), kanji = new Map(), vocab = new Map(), byReading = new Map();
+  for (const s of subjects) {
+    byId.set(s.id, s);
+    if (s.type === "kanji") kanji.set(s.chars, s);
+    if ((s.type === "vocabulary" || s.type === "kana_vocabulary") && s.chars) {
+      const key = s.chars.replace(/^〜/, "");
+      if (!vocab.has(key)) vocab.set(key, s);
+      const rds = s.type === "kana_vocabulary" ? [s.chars] : s.readings.map(r => r.reading);
+      for (const r of rds) (byReading.get(r) || byReading.set(r, []).get(r)).push(s);
+    }
+  }
+  return { byId, kanji, vocab, byReading };
+}
+
+const KANJI_RE = /[一-鿿々]/g;
+const STOP = new Set("the and for with that this one get put not out off you your our are was has its day days time times thing things way person kind some any also".split(" "));
+const meaningWords = t => new Set(String(t).toLowerCase().match(/[a-z]{3,}/g)?.filter(w => !STOP.has(w)) || []);
+// Exact match first; else a WK word with the same reading that contains every kanji of the deck word
+// and shares a meaning word (見つける -> 見付ける), so homophones like さん/三 don't match.
+function matchVocab(idx, word, reading, meaning) {
+  if (idx.vocab.has(word)) return { subj: idx.vocab.get(word), how: "exact" };
+  if (!reading || !meaning) return null;
+  const ks = word.match(KANJI_RE) || [], mine = meaningWords(meaning);
+  for (const s of idx.byReading.get(reading) || []) {
+    const wk = s.chars.replace(/^〜/, "");
+    if (!ks.every(k => wk.includes(k))) continue;
+    if ([...meaningWords(s.meanings.join(" "))].some(w => mine.has(w))) return { subj: s, how: "variant" };
+  }
+  return null;
+}
+
+function breakdown(idx, word, reading, meaning) {
+  const kanji = [...new Set(word.match(KANJI_RE) || [])].filter(c => c !== "々").map(c => {
+    const k = idx.kanji.get(c);
+    return k ? { char: c, subj: k, radicals: k.parts.map(id => idx.byId.get(id)).filter(Boolean) } : { char: c, subj: null, radicals: [] };
+  });
+  return { vocab: matchVocab(idx, word, reading, meaning), kanji };
+}
+
+const WK_TAG_CLASS = { radical: "t-rad", kanji: "t-kan", vocabulary: "t-voc", reading: "t-read", ja: "", meaning: "t-kan" };
+function fmtMnemonic(t) {
+  let s = esc(t).replace(/&quot;/g, '"');
+  for (const [tag, cls] of Object.entries(WK_TAG_CLASS))
+    s = s.replace(new RegExp(`&lt;${tag}&gt;([\\s\\S]*?)&lt;/${tag}&gt;`, "g"), `<span class="${cls}">$1</span>`);
+  return s.replace(/&lt;\/?\w+&gt;/g, "").replace(/\n/g, "<br>");
+}
+
+function clean(s) {
+  return String(s || "")
+    .replace(/\[sound:[^\]]*\]/g, "").replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/ ?([^ \[\]]+)\[[^\]]*\]/g, "$1").replace(/\s+/g, " ").trim();
+}
+
+// The WaniKani block that goes into the new field (and the preview).
+function bdHTML(b, imgSrc = u => u) {
+  const out = [];
+  if (b.vocab) {
+    const v = b.vocab.subj, alt = b.vocab.how === "variant" ? ` · WK spells it ${esc(v.chars)}` : "";
+    out.push(`<div class="wk-b v"><div class="wk-h"><span class="wk-c voc">${esc(v.chars)}</span>${esc(v.meanings.slice(0, 3).join(", "))}<span class="wk-lv">Lv ${v.level}${alt}</span></div>` +
+      `<p><span class="lbl">${v.rm ? "Meaning" : "Mnemonic"}</span>${fmtMnemonic(v.mm)}</p>` +
+      (v.rm ? `<p><span class="lbl">Reading</span>${fmtMnemonic(v.rm)}</p>` : "") + `</div>`);
+  }
+  for (const k of b.kanji) {
+    if (!k.subj) { out.push(`<div class="wk-b"><div class="wk-h"><span class="wk-c kan">${esc(k.char)}</span><span class="wk-lv">not in WaniKani</span></div></div>`); continue; }
+    const s = k.subj, rd = t => s.readings.filter(r => r.type === t).map(r => r.primary ? `<b>${esc(r.reading)}</b>` : esc(r.reading)).join("、");
+    const rads = k.radicals.map(r => `<span class="wk-c rad">${r.chars ? esc(r.chars) : r.img ? `<img src="${esc(imgSrc(r.img))}" alt="">` : "?"}</span>${esc(r.meanings[0])}`).join(" + ");
+    const on = rd("onyomi"), kun = rd("kunyomi");
+    out.push(`<div class="wk-b"><div class="wk-h"><span class="wk-c kan">${esc(k.char)}</span>${esc(s.meanings.slice(0, 2).join(", "))}<span class="wk-lv">Lv ${s.level}</span></div>` +
+      (rads ? `<div class="wk-s">${rads}</div>` : "") +
+      `<div class="wk-s">${on ? "On: " + on : ""}${on && kun ? " · " : ""}${kun ? "Kun: " + kun : ""}</div>` +
+      `<p><span class="lbl">Meaning</span>${fmtMnemonic(s.mm)}</p><p><span class="lbl">Reading</span>${fmtMnemonic(s.rm)}</p></div>`);
+  }
+  return out.join("");
+}
+
+// Card styling, shared by the page preview and the Anki note type (works in Anki's night mode too).
+const WK_CSS = `.wkb{text-align:left;font-size:16px;line-height:1.55;max-width:640px;margin:16px auto 0}
+.wkb>summary{cursor:pointer;font-weight:700;color:#a0f;padding:6px 0}
+.wkb .wk-b{border-left:4px solid #f0a;background:rgba(128,128,128,.1);border-radius:0 8px 8px 0;padding:8px 12px;margin:8px 0}
+.wkb .wk-b.v{border-color:#a0f}
+.wkb .wk-h{font-size:18px;font-weight:700;margin-bottom:4px}
+.wkb .wk-c{display:inline-block;color:#fff;border-radius:5px;padding:0 6px;margin-right:6px;font-weight:600;min-width:1.4em;text-align:center}
+.wkb .wk-c.rad{background:#0af}.wkb .wk-c.kan{background:#f0a}.wkb .wk-c.voc{background:#a0f}
+.wkb .wk-c img{height:1em;vertical-align:-.12em;filter:invert(1)}
+.wkb .wk-lv{font-size:12px;font-weight:400;opacity:.6;margin-left:4px}
+.wkb .wk-s{font-size:14px;margin:4px 0}
+.wkb .wk-s .wk-c{font-size:15px;margin-right:3px}
+.wkb p{margin:6px 0}
+.wkb .lbl{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.5px;opacity:.55;margin-right:6px}
+.wkb .t-rad,.wkb .t-kan,.wkb .t-voc,.wkb .t-read{color:#fff;padding:0 3px;border-radius:3px}
+.wkb .t-rad{background:#0af}.wkb .t-kan{background:#f0a}.wkb .t-voc{background:#a0f}.wkb .t-read{background:#555}`;
+
+// ---- Writing the new .apkg ----
+// Minimal protobuf read/write, enough to edit Anki's note type config blobs.
+function pbRead(b) {
+  const out = []; let i = 0;
+  const vint = () => { let r = 0n, s = 0n, x; do { x = b[i++]; r |= BigInt(x & 127) << s; s += 7n; } while (x & 128); return r; };
+  while (i < b.length) {
+    const k = Number(vint()), f = k >> 3, wt = k & 7; let v;
+    if (wt === 0) v = vint();
+    else if (wt === 2) { const n = Number(vint()); v = b.slice(i, i + n); i += n; }
+    else if (wt === 1) { v = b.slice(i, i + 8); i += 8; }
+    else if (wt === 5) { v = b.slice(i, i + 4); i += 4; }
+    else throw new Error("Unexpected protobuf data");
+    out.push({ f, wt, v });
+  }
+  return out;
+}
+function pbWrite(list) {
+  const bytes = [];
+  const vint = n => { n = BigInt(n); do { let x = Number(n & 127n); n >>= 7n; if (n) x |= 128; bytes.push(x); } while (n); };
+  for (const { f, wt, v } of list) {
+    vint(f * 8 + wt);
+    if (wt === 0) vint(v); else { if (wt === 2) vint(v.length); for (const x of v) bytes.push(x); }
+  }
+  return Uint8Array.from(bytes);
+}
+function pbEditStr(blob, field, fn) {
+  const list = pbRead(blob), e = list.find(x => x.f === field && x.wt === 2);
+  if (e) e.v = enc.encode(fn(dec.decode(e.v))); else list.push({ f: field, wt: 2, v: enc.encode(fn("")) });
+  return pbWrite(list);
+}
+// Zstd frame made of raw (stored) blocks: valid zstd, no compressor library needed.
+function zstdRaw(data) {
+  const B = 131072, n = Math.max(1, Math.ceil(data.length / B)), out = new Uint8Array(6 + data.length + 3 * n);
+  out.set([0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x38]); let o = 6;
+  for (let k = 0; k < n; k++) {
+    const s = data.subarray(k * B, (k + 1) * B), h = (s.length << 3) | (k === n - 1 ? 1 : 0);
+    out[o++] = h & 255; out[o++] = (h >> 8) & 255; out[o++] = (h >> 16) & 255; out.set(s, o); o += s.length;
+  }
+  return out;
+}
+function fnv64(s) { let h = 0xcbf29ce484222325n; for (const c of enc.encode(s)) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn; return h & 0x3fffffffffffffffn; }
+
+const FIELD = "WaniKani", MARK = "<!--wanikanki-->";
+const addCss = c => c.replace(/\n?\/\*wanikanki\*\/[\s\S]*?\/\*\/wanikanki\*\//, "") + `\n/*wanikanki*/\n${WK_CSS}\n/*/wanikanki*/`;
+const addBack = a => a.includes(MARK) ? a : a + `\n${MARK}{{#${FIELD}}}<details class="wkb"><summary>WaniKani</summary>{{${FIELD}}}</details>{{/${FIELD}}}`;
+
+// "update": same note type ID and note GUIDs as the original plus one new field, so importing
+// over an existing copy updates it in place and keeps review history.
+// "separate": new note type, GUIDs and deck name derived from the originals, so it imports next to
+// the original. Both are deterministic, so rebuilding later re-imports over the same deck.
+const SUFFIX = " + WaniKani";
+const altId = (kind, id) => 1e15 + Number(fnv64(`wanikanki-${kind}:${id}`) % 1000000000000000n);
+const renameDeck = n => { const sep = n.includes("\x1f") ? "\x1f" : "::", p = n.split(sep); if (!p[0].endsWith(SUFFIX)) p[0] += SUFFIX; return p.join(sep); };
+async function buildApkg(bytes, SQL, ntid, makeField, separate) {
+  const files = fflate.unzipSync(bytes);
+  let { name, z, db } = openCollection(files, SQL);
+  const now = Math.floor(Date.now() / 1000), modern = isNewSchema(db);
+  // sql.js lacks Anki's "unicase" collation, so swap it for NOCASE while editing and put it back after.
+  const collate = (a, b, reopen) => {
+    db.run("PRAGMA writable_schema=ON"); db.run("UPDATE sqlite_master SET sql=replace(sql, ?, ?)", [a, b]); db.run("PRAGMA writable_schema=OFF");
+    if (reopen) { const x = db.export(); db.close(); db = new SQL.Database(x); }
+  };
+  let pos;
+  if (modern) {
+    collate("COLLATE unicase", "COLLATE NOCASE", true);
+    const names = rows(db, "SELECT name FROM fields WHERE ntid=? ORDER BY ord", [ntid]).map(r => r[0]);
+    pos = names.indexOf(FIELD);
+    if (pos < 0) {
+      pos = names.length;
+      const cfg = pbWrite([{ f: 3, wt: 2, v: enc.encode("Arial") }, { f: 4, wt: 0, v: 20n }, { f: 9, wt: 0, v: fnv64("wanikanki:" + ntid) }]);
+      db.run("INSERT INTO fields (ntid, ord, name, config) VALUES (?,?,?,?)", [ntid, pos, FIELD, cfg]);
+    }
+    const ncfg = rows(db, "SELECT config FROM notetypes WHERE id=?", [ntid])[0][0];
+    db.run("UPDATE notetypes SET config=?, mtime_secs=?, usn=-1 WHERE id=?", [pbEditStr(ncfg, 3, addCss), now, ntid]);
+    for (const [ord, tc] of rows(db, "SELECT ord, config FROM templates WHERE ntid=?", [ntid]))
+      db.run("UPDATE templates SET config=?, mtime_secs=?, usn=-1 WHERE ntid=? AND ord=?", [pbEditStr(tc, 2, addBack), now, ntid, ord]);
+  } else {
+    const models = JSON.parse(rows(db, "SELECT models FROM col")[0][0]), m = models[ntid];
+    pos = m.flds.findIndex(f => f.name === FIELD);
+    if (pos < 0) { pos = m.flds.length; const f = { ...m.flds[pos - 1], name: FIELD, ord: pos, sticky: false }; delete f.id; m.flds.push(f); }
+    m.css = addCss(m.css); m.tmpls.forEach(t => t.afmt = addBack(t.afmt)); m.mod = now; m.usn = -1;
+    db.run("UPDATE col SET models=?", [JSON.stringify(models)]);
+  }
+  const st = db.prepare("UPDATE notes SET flds=?, mod=?, usn=-1 WHERE id=?");
+  for (const [id, flds] of rows(db, "SELECT id, flds FROM notes WHERE mid=?", [ntid])) {
+    const f = flds.split("\x1f");
+    const val = makeField(f.slice());
+    while (f.length <= pos) f.push("");
+    f[pos] = val;
+    st.run([f.join("\x1f"), now, id]);
+  }
+  st.free();
+  if (separate) {
+    const nm = modern ? rows(db, "SELECT name FROM notetypes WHERE id=?", [ntid])[0][0] : JSON.parse(rows(db, "SELECT models FROM col")[0][0])[ntid].name;
+    if (!nm.endsWith(SUFFIX)) {  // already a separate copy? then leave its IDs alone
+      const nid = altId("nt", ntid);
+      const dids = rows(db, "SELECT DISTINCT c.did FROM cards c JOIN notes n ON c.nid = n.id WHERE n.mid=? AND c.did != 1", [ntid]).map(r => r[0]);
+      db.run("UPDATE notes SET mid=?, guid='wk' || guid WHERE mid=?", [nid, ntid]);
+      if (modern) {
+        db.run("UPDATE notetypes SET id=?, name=? WHERE id=?", [nid, nm + SUFFIX, ntid]);
+        db.run("UPDATE fields SET ntid=? WHERE ntid=?", [nid, ntid]);
+        db.run("UPDATE templates SET ntid=? WHERE ntid=?", [nid, ntid]);
+        for (const did of dids) db.run("UPDATE decks SET name=? WHERE id=?", [renameDeck(rows(db, "SELECT name FROM decks WHERE id=?", [did])[0][0]), did]);
+      } else {
+        const models = JSON.parse(rows(db, "SELECT models FROM col")[0][0]), m = models[ntid];
+        delete models[ntid]; m.id = nid; m.name += SUFFIX; models[nid] = m;
+        const decks = JSON.parse(rows(db, "SELECT decks FROM col")[0][0]);
+        for (const did of dids) if (decks[did]) decks[did].name = renameDeck(decks[did].name);
+        db.run("UPDATE col SET models=?, decks=?", [JSON.stringify(models), JSON.stringify(decks)]);
+      }
+    }
+  }
+  db.run("UPDATE col SET mod=?", [now * 1000]);
+  if (modern) collate("COLLATE NOCASE", "COLLATE unicase", false);
+  const out = db.export(); db.close();
+  files[name] = z ? zstdRaw(out) : out;
+  return fflate.zipSync(files, { level: 0 });
+}
+</script>
+<script id="newdeck">
+const TEMPLATE_B64="UEsDBBQAAAAAAKZglF1/d1iOAPAAAADwAAAQAAAAY29sbGVjdGlvbi5hbmtpMlNRTGl0ZSBmb3JtYXQgMwAQAAEBAEAgIAAAAA4AAAAPAAAAAAAAAAAAAAAMAAAABAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAulckNAAAADAOKAA31C5MHxQY6BZYFTwUIBL0EdgQfA9QDigAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgMBhcnFwFhaW5kZXhpeF9ub3Rlc19jc3Vtbm90ZXMNQ1JFQVRFIElOREVYIGl4X25vdGVzX2NzdW0gb24gbm90ZXMgKGNzdW0pSQsGFycZAWFpbmRleGl4X3JldmxvZ19jaWRyZXZsb2cMQ1JFQVRFIElOREVYIGl4X3JldmxvZ19jaWQgb24gcmV2bG9nIChjaWQpVQoGFykXAXlpbmRleGl4X2NhcmRzX3NjaGVkY2FyZHMLQ1JFQVRFIElOREVYIGl4X2NhcmRzX3NjaGVkIG9uIGNhcmRzIChkaWQsIHF1ZXVlLCBkdWUpRQkGFyUXAV1pbmRleGl4X2NhcmRzX25pZGNhcmRzCkNSRUFURSBJTkRFWCBpeF9jYXJkc19uaWQgb24gY2FyZHMgKG5pZClJCAYXJxkBYWluZGV4aXhfcmV2bG9nX3VzbnJldmxvZwlDUkVBVEUgSU5ERVggaXhfcmV2bG9nX3VzbiBvbiByZXZsb2cgKHVzbilFBwYXJRcBXWluZGV4aXhfY2FyZHNfdXNuY2FyZHMIQ1JFQVRFIElOREVYIGl4X2NhcmRzX3VzbiBvbiBjYXJkcyAodXNuKUUGBhclFwFdaW5kZXhpeF9ub3Rlc191c25ub3RlcwdDUkVBVEUgSU5ERVggaXhfbm90ZXNfdXNuIG9uIG5vdGVzICh1c24pgSEFBxcZGQGCHXRhYmxlZ3JhdmVzZ3JhdmVzBkNSRUFURSBUQUJMRSBncmF2ZXMgKAogICAgdXNuICAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsCiAgICBvaWQgICAgICAgICAgICAgaW50ZWdlciBub3QgbnVsbCwKICAgIHR5cGUgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsCimDCAQHFxkZAYVrdGFibGVyZXZsb2dyZXZsb2cFQ1JFQVRFIFRBQkxFIHJldmxvZyAoCiAgICBpZCAgICAgICAgICAgICAgaW50ZWdlciBwcmltYXJ5IGtleSwKICAgIGNpZCAgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLAogICAgdXNuICAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsCiAgICBlYXNlICAgICAgICAgICAgaW50ZWdlciBub3QgbnVsbCwKICAgIGl2bCAgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLAogICAgbGFzdEl2bCAgICAgICAgIGludGVnZXIgbm90IG51bGwsCiAgICBmYWN0b3IgICAgICAgICAgaW50ZWdlciBub3QgbnVsbCwKICAgIHRpbWUgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLAogICAgdHlwZSAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwKKYdLAwcXFxcBjnV0YWJsZWNhcmRzY2FyZHMEQ1JFQVRFIFRBQkxFIGNhcmRzICgKICAgIGlkICAgICAgICAgICAgICBpbnRlZ2VyIHByaW1hcnkga2V5LCAgIC8qIDAgKi8KICAgIG5pZCAgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDEgKi8KICAgIGRpZCAgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDIgKi8KICAgIG9yZCAgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDMgKi8KICAgIG1vZCAgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDQgKi8KICAgIHVzbiAgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDUgKi8KICAgIHR5cGUgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDYgKi8KICAgIHF1ZXVlICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDcgKi8KICAgIGR1ZSAgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDggKi8KICAgIGl2bCAgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDkgKi8KICAgIGZhY3RvciAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDEwICovCiAgICByZXBzICAgICAgICAgICAgaW50ZWdlciBub3QgbnVsbCwgICAgICAvKiAxMSAqLwogICAgbGFwc2VzICAgICAgICAgIGludGVnZXIgbm90IG51bGwsICAgICAgLyogMTIgKi8KICAgIGxlZnQgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDEzICovCiAgICBvZHVlICAgICAgICAgICAgaW50ZWdlciBub3QgbnVsbCwgICAgICAvKiAxNCAqLwogICAgb2RpZCAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsICAgICAgLyogMTUgKi8KICAgIGZsYWdzICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLCAgICAgIC8qIDE2ICovCiAgICBkYXRhICAgICAgICAgICAgdGV4dCBub3QgbnVsbCAgICAgICAgICAvKiAxNyAqLwophF8CBxcXFwGJHXRhYmxlbm90ZXNub3RlcwNDUkVBVEUgVEFCTEUgbm90ZXMgKAogICAgaWQgICAgICAgICAgICAgIGludGVnZXIgcHJpbWFyeSBrZXksICAgLyogMCAqLwogICAgZ3VpZCAgICAgICAgICAgIHRleHQgbm90IG51bGwsICAgICAgICAgLyogMSAqLwogICAgbWlkICAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsICAgICAgLyogMiAqLwogICAgbW9kICAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsICAgICAgLyogMyAqLwogICAgdXNuICAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsICAgICAgLyogNCAqLwogICAgdGFncyAgICAgICAgICAgIHRleHQgbm90IG51bGwsICAgICAgICAgLyogNSAqLwogICAgZmxkcyAgICAgICAgICAgIHRleHQgbm90IG51bGwsICAgICAgICAgLyogNiAqLwogICAgc2ZsZCAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsICAgICAgLyogNyAqLwogICAgY3N1bSAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsICAgICAgLyogOCAqLwogICAgZmxhZ3MgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsICAgICAgLyogOSAqLwogICAgZGF0YSAgICAgICAgICAgIHRleHQgbm90IG51bGwgICAgICAgICAgLyogMTAgKi8KKYQIAQcXExMBh3d0YWJsZWNvbGNvbAJDUkVBVEUgVEFCTEUgY29sICgKICAgIGlkICAgICAgICAgICAgICBpbnRlZ2VyIHByaW1hcnkga2V5LAogICAgY3J0ICAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsCiAgICBtb2QgICAgICAgICAgICAgaW50ZWdlciBub3QgbnVsbCwKICAgIHNjbSAgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLAogICAgdmVyICAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsCiAgICBkdHkgICAgICAgICAgICAgaW50ZWdlciBub3QgbnVsbCwKICAgIHVzbiAgICAgICAgICAgICBpbnRlZ2VyIG5vdCBudWxsLAogICAgbHMgICAgICAgICAgICAgIGludGVnZXIgbm90IG51bGwsCiAgICBjb25mICAgICAgICAgICAgdGV4dCBub3QgbnVsbCwKICAgIG1vZGVscyAgICAgICAgICB0ZXh0IG5vdCBudWxsLAogICAgZGVja3MgICAgICAgICAgIHRleHQgbm90IG51bGwsCiAgICBkY29uZiAgICAgICAgICAgdGV4dCBub3QgbnVsbCwKICAgIHRhZ3MgICAgICAgICAgICB0ZXh0IG5vdCBudWxsCikNAAAAAQ4QAA4QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkGEBEQAEBQUBCAgIhgURiU2RSxFUHAywAUvZQe5OAUvZQe5KC3sKICAgICAgICAiYWN0aXZlRGVja3MiOiBbCiAgICAgICAgICAgIDEKICAgICAgICBdLAogICAgICAgICJhZGRUb0N1ciKPdgERAAQFBQEICAiGBRGHd5FLEVQcDLABS9lB7k4BS9lB7koLewogICAgICAgICJhY3RpdmVEZWNrcyI6IFsKICAgICAgICAgICAgMQogICAgICAgIF0sCiAgICAgICAgImFkZFRvQ3VyIjogdHJ1ZSwKICAgICAgICAiY29sbGFwc2VUaW1lIjogMTIwMCwKICAgICAgICAiY3VyRGVjayI6IDEsCiAgICAgICAgImN1ck1vZGVsIjogIjE0MjUyNzkxNTE2OTEiLAogICAgICAgICJkdWVDb3VudHMiOiB0cnVlLAogICAgICAgICJlc3RUaW1lcyI6IHRydWUsCiAgICAgICAgIm5ld0J1cnkiOiB0cnVlLAogICAgICAgICJuZXdTcHJlYWQiOiAwLAogICAgICAgICJuZXh0UG9zIjogMSwKICAgICAgICAic29ydEJhY2t3YXJkcyI6IGZhbHNlLAogICAgICAgICJzb3J0VHlwZSI6ICJub3RlRmxkIiwKICAgICAgICAidGltZUxpbSI6IDAKICAgIH17fXsiMSI6IHsiY29sbGFwc2VkIjogZmFsc2UsICJjb25mIjogMSwgImRlc2MiOiAiIiwgImR5biI6IDAsICJleHRlbmROZXciOiAxMCwgImV4dGVuZFJldiI6IDUwLCAiaWQiOiAxLCAibHJuVG9kYXkiOiBbMCwgMF0sICJtb2QiOiAxNDI1Mjc5MTUxLCAibmFtZSI6ICJEZWZhdWx0IiwgIm5ld1RvZGF5IjogWzAsIDBdLCAicmV2VG9kYXkiOiBbMCwgMF0sICJ0aW1lVG9kYXkiOiBbMCwgMF0sICJ1c24iOiAwfSwgIjE5OTUwMDAxMDAwMDIiOiB7ImNvbGxhcHNlZCI6IGZhbHNlLCAiY29uZiI6IDEsICJkZXNjIjogIiIsICJkeW4iOiAwLCAiZXh0ZW5kTmV3IjogMCwgImV4dGVuZFJldiI6IDUwLCAiaWQiOiAxOTk1MDAwMTAwMDAyLCAibHJuVG9kYXkiOiBbMTYzLCAyXSwgIm1vZCI6IDE0MjUyNzgwNTEsICJuYW1lIjogIm15IHdvcmRzIiwgIm5ld1RvZGF5IjogWzE2MywgMl0sICJyZXZUb2RheSI6IFsxNjMsIDBdLCAidGltZVRvZGF5IjogWzE2MywgMjM1OThdLCAidXNuIjogLTF9fXsKICAgICAgICAiMSI6IHsKICAgICAgICAgICAgImF1dG9wbGF5IjogdHJ1ZSwKICAgICAgICAgICAgImlkIjogMSwKICAgICAgICAgICAgImxhcHNlIjogewogICAgICAgICAgICAgICAgImRlbGF5cyI6IFsKICAgICAgICAgICAgICAgICAgICAxMAogICAgICAgICAgICAgICAgXSwKICAgICAgICAgICAgICAgICJsZWVjaEFjdGlvbiI6IDAsCiAgICAgICAgICAgICAgICAibGVlY2hGYWlscyI6IDgsCiAgICAgICAgICAgICAgICAibWluSW50IjogMSwKICAgICAgICAgICAgICAgICJtdWx0IjogMAogICAgICAgICAgICB9LAogICAgICAgICAgICAibWF4VGFrZW4iOiA2MCwKICAgICAgICAgICAgIm1vZCI6IDAsCiAgICAgICAgICAgICJuYW1lIjogIkRlZmF1bHQiLAogICAgICAgICAgICAibmV3IjogewogICAgICAgICAgICAgICAgImJ1cnkiOiB0cnVlLAogICAgICAgICAgICAgICAgImRlbGF5cyI6IFsKICAgICAgICAgICAgICAgICAgICAxLAogICAgICAgICAgICAgICAgICAgIDEwCiAgICAgICAgICAgICAgICBdLAogICAgICAgICAgICAgICAgImluaXRpYWxGYWN0b3IiOiAyNTAwLAogICAgICAgICAgICAgICAgImludHMiOiBbCiAgICAgICAgICAgICAgICAgICAgMSwKICAgICAgICAgICAgICDAGQESAAQFBQEICAiGBeBVh3eRSxFUHAywAUvZQe5OAUvZQe5KC3sKICAgICAgICAiYWN0aXZlRGVja3MiOiBbCiAgICAgICAgICAgIDEKICAgICAgICBdLAogICAgICAgICJhZGRUb0N1ciI6IHRydWUsCiAgICAgICAgImNvbGxhcHNlVGltZSI6IDEyMDAsCiAgICAgICAgImN1ckRlY2siOiAxLAogICAgICAgICJjdXJNb2RlbCI6ICIxNDI1Mjc5MTUxNjkxIiwKICAgICAgICAiZHVlQ291bnRzIjogdHJ1ZSwKICAgICAgICAiZXN0VGltZXMiOiB0cnVlLAogICAgICAgICJuZXdCdXJ5IjogdHJ1ZSwKICAgICAgICAibmV3U3ByZWFkIjogMCwKICAgICAgICAibmV4dFBvcyI6IDEsCiAgICAgICAgInNvcnRCYWNrd2FyZHMiOiBmYWxzZSwKICAgICAgICAic29ydFR5cGUiOiAibm90ZUZsZCIsCiAgICAgICAgInRpbWVMaW0iOiAwCiAgICB9eyIxOTk1MDAwMTAwMDAxIjogeyJjc3MiOiAiLmNhcmQge1xuIGZvbnQtZmFtaWx5OiBcIlx1MzBkMlx1MzBlOVx1MzBhZVx1MzAAAAAODQAAAAEPqQAPqQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFC0qaOowzUMACEFBAERSSsICA10UVVjT3N1YFROAdB/RbShaygKyf8gIF9fcGxhY2Vob2xkZXJfXx8fHx8fHx8fHx8fHx8fH19fcGxhY2Vob2xkZXJfXw0AAAABD9UAD9UAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACS0qaOowzYTAAUFCAQBCAgICAgICAgICAgNAaKUaiG1AdB/RbSiaygKyf8NAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADQAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAAAABD/UAD/UAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACgMBBf8BopRqIbUKAAAAAQ/1AA/1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoDAQX/AaKUaiG2CgAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAAAABD/AAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8DBQUBopRqIbUBopRqIbYKAAAAAQ/uAA/uAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQUFCAgFAdB/RbSiAaKUaiG2CgAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAAAABD/YAD/YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkDCAUBopRqIbUAAAAPY2VcdTg5ZDJcdTMwYjQgUHJvIFczXCIsIFwiSGlyYWdpbm8gS2FrdSBHb3RoaWMgUHJvXCIsIFwiTm90byBTYW5zIEpQXCIsIFwiTm90byBTYW5zIENKSyBKUFwiLCBPc2FrYSwgXCJcdTMwZTFcdTMwYTRcdTMwZWFcdTMwYWFcIiwgTWVpcnlvLCBcIlx1ZmYyZFx1ZmYzMyBcdWZmMzBcdTMwYjRcdTMwYjdcdTMwYzNcdTMwYWZcIiwgXCJNUyBQR290aGljXCIsIFwiTVMgVUkgR290aGljXCIsIHNhbnMtc2VyaWY7XG4gZm9udC1zaXplOiA0NHB4O1xuIHRleHQtYWxpZ246IGNlbnRlcjtcbn1cblxuaW1nIHtcbm1heC13aWR0aDogMzAwcHg7XG5tYXgtaGVpZ2h0OiAyNTBweDtcbn1cblxuLm1vYmlsZSBpbWcge1xubWF4LXdpZHRoOiA1MHZ3O1xufVxuXG4vKiBQcmV2ZW50cyB0aGUgZnVyaWdhbmEgZnJvbSBiZWluZyBzZWxlY3RlZCAqL1xucnVieSA+IHJ0IHtcblx0dXNlci1zZWxlY3Q6IG5vbmU7XG59XG5cbi8qIFRoaXMgcGFydCBkZWZpbmVzIHRoZSBib2xkIGNvbG9yLiAqL1xuYntjb2xvcjogIzU1ODZjZH1cbi5rYntmb250LXNpemU6MTdweDt0ZXh0LWFsaWduOmxlZnQ7bWF4LXdpZHRoOjY0MHB4O21hcmdpbjoxNnB4IGF1dG8gMDtsaW5lLWhlaWdodDoxLjV9XG4ua2Igc3VtbWFyeXtmb250LXNpemU6MjBweDtjdXJzb3I6cG9pbnRlcjt0ZXh0LWFsaWduOmNlbnRlcjtwYWRkaW5nOjZweH1cbi5rYi1rLC5rYi12e2JvcmRlci10b3A6MXB4IHNvbGlkICM4ODg0O3BhZGRpbmc6MTBweCA0cHh9XG4ua2ItdntiYWNrZ3JvdW5kOiNhMGYxO2JvcmRlci1yYWRpdXM6NnB4fVxuLmtoe2ZvbnQtc2l6ZToyMnB4O2ZvbnQtd2VpZ2h0OmJvbGR9XG4ubHZ7Zm9udC1zaXplOjEzcHg7Zm9udC13ZWlnaHQ6bm9ybWFsO29wYWNpdHk6Ljc7bWFyZ2luLWxlZnQ6NnB4fVxuLnJhZCwucmR7Zm9udC1zaXplOjE1cHg7b3BhY2l0eTouODV9XG4ucmNoaXB7ZGlzcGxheTppbmxpbmUtYmxvY2s7bWFyZ2luOjJweCAwO3doaXRlLXNwYWNlOm5vd3JhcH1cbi5yY3tkaXNwbGF5OmlubGluZS1ibG9jaztiYWNrZ3JvdW5kOiMwYWY7Y29sb3I6I2ZmZjtib3JkZXItcmFkaXVzOjRweDtwYWRkaW5nOjAgNnB4O21hcmdpbi1yaWdodDo0cHg7Zm9udC1zaXplOjIwcHg7bGluZS1oZWlnaHQ6MS40fVxuLnJjLXh7b3BhY2l0eTouNX1cbi5tbnttYXJnaW4tdG9wOjZweH1cblxuLyp3YW5pa2Fua2kqL1xuLndrYnt0ZXh0LWFsaWduOmxlZnQ7Zm9udC1zaXplOjE2cHg7bGluZS1oZWlnaHQ6MS41NTttYXgtd2lkdGg6NjQwcHg7bWFyZ2luOjE2cHggYXV0byAwfVxuLndrYj5zdW1tYXJ5e2N1cnNvcjpwb2ludGVyO2ZvbnQtd2VpZ2h0OjcwMDtjb2xvcjojYTBmO3BhZGRpbmc6NnB4IDB9XG4ud2tiIC53ay1ie2JvcmRlci1sZWZ0OjRweCBzb2xpZCAjZjBhO2JhY2tncm91bmQ6cmdiYSgxMjgsMTI4LDEyOCwuMSk7Ym9yZGVyLXJhZGl1czowIDhweCA4cHggMDtwYWRkaW5nOjhweCAxMnB4O21hcmdpbjo4cHggMH1cbi53a2IgLndrLWIudntib3JkZXItY29sb3I6I2EwZn1cbi53a2IgLndrLWh7Zm9udC1zaXplOjE4cHg7Zm9udC13ZWlnaHQ6NzAwO21hcmdpbi1ib3R0b206NHB4fVxuLndrYiAud2stY3tkaXNwbGF5OmlubGluZS1ibG9jaztjb2xvcjojZmZmO2JvcmRlci1yYWRpdXM6NXB4O3BhZGRpbmc6MCA2cHg7bWFyZ2luLXJpZ2h0OjZweDtmb250LXdlaWdodDo2MDA7bWluLXdpZHRoOjEuNGVtO3RleHQtYWxpZ246Y2VudGVyfVxuLndrYiAud2stYy5yYWR7YmFja2dyb3VuZDojMGFmfS53a2IgLndrLWMua2Fue2JhY2tncm91bmQ6I2YwYX0ud2tiIC53ay1jLnZvY3tiYWNrZ3JvdW5kOiNhMGZ9XG4ud2tiIC53ay1jIGltZ3toZWlnaHQ6MWVtO3ZlcnRpY2FsLWFsaWduOi0uMTJlbTtmaWx0ZXI6aW52ZXJ0KDEpfVxuLndrYiAud2stbHZ7Zm9udC1zaXplOjEycHg7Zm9udC13ZWlnaHQ6NDAwO29wYWNpdHk6LjY7bWFyZ2luLWxlZnQ6NHB4fVxuLndrYiAud2stc3tmb250LXNpemU6MTRweDttYXJnaW46NHB4IDB9XG4ud2tiIC53ay1zIC53ay1je2ZvbnQtc2l6ZToxNXB4O21hcmdpbi1yaWdodDozcHh9XG4ud2tiIHB7bWFyZ2luOjZweCAwfVxuLndrYiAubGJse2ZvbnQtd2VpZ2h0OjcwMDtmb250LXNpemU6MTJweDt0ZXh0LXRyYW5zZm9ybTp1cHBlcmNhc2U7bGV0dGVyLXNwYWNpbmc6LjVweDtvcGFjaXR5Oi41NTttYXJnaW4tcmlnaHQ6NnB4fVxuLndrYiAudC1yYWQsLndrYiAudC1rYW4sLndrYiAudC12b2MsLndrYiAudC1yZWFke2NvbG9yOiNmZmY7cGFkZGluZzowIDNweDtib3JkZXItcmFkaXVzOjNweH1cbi53a2IgLnQtcmFke2JhY2tncm91bmQ6IzBhZn0ud2tiIC50LWthbntiYWNrZ3JvdW5kOiNmMGF9LndrYiAudC12b2N7YmFja2dyb3VuZDojYTBmfS53a2IgLnQtcmVhZHtiYWNrZ3JvdW5kOiM1NTV9XG4vKi93YW5pa2Fua2kqLyIsICJkaWQiOiAxOTk1MDAwMTAwMDAyLCAiZmxkcyI6IFt7Im5hbWUiOiAiV29yZCIsICJvcmQiOiAwLCAiZm9udCI6ICJMaWJlcmF0aW9uIFNhbnMiLCAibWVkaWEiOiBbXSwgInJ0bCI6IGZhbHNlLCAic2l6ZSI6IDIwLCAic3RpY2t5IjogZmFsc2V9LCB7Im5hbWUiOiAiV29yZCBSZWFkaW5nIiwgIm9yZCI6IDEsICJmb250IjogIkxpYmVyYXRpb24gU2FucyIsICJtZWRpYSI6IFtdLCAicnRsIjogZmFsc2UsICJzaXplIjogMjAsICJzdGlja3kiOiBmYWxzZX0sIHsibmFtZSI6ICJXb3JkIE1lYW5pbmciLCAib3JkIjogMiwgImZvbnQiOiAiTGliZXJhdGlvbiBTYW5zIiwgIm1lZGlhIjogW10sICJydGwiOiBmYWxzZSwgInNpemUiOiAyMCwgInN0aWNreSI6IGZhbHNlfSwgeyJuYW1lIjogIldvcmQgRnVyaWdhbmEiLCAib3JkIjogMywgImZvbnQiOiAiTGliZXJhdGlvbiBTYW5zIiwgIm1lZGlhIjogW10sICJydGwiOiBmYWxzZSwgInNpemUiOiAyMCwgInN0aWNreSI6IGZhbHNlfSwgeyJuYW1lIjogIldvcmQgQXVkaW8iLCAib3JkIjogNCwgImZvbnQiOiAiTGliZXJhdGlvbiBTYW5zIiwgIm1lZGlhIjogW10sICJydGwiOiBmYWxzZSwgInNpemUiOiAyMCwgInN0aWNreSI6IGZhbHNlfSwgeyJuYW1lIjogIlNlbnRlbmNlIiwgIm9yZCI6IDUsICJmb250IjogIkxpYmVyYXRpb24gU2FucyIsICJtZWRpYSI6IFtdLCAicnRsIjogZmFsc2UsICJzaXplIjogMjAsICJzdGlja3kiOiBmYWxzZX0sIHsibmFtZSI6ICJTZW50ZW5jZSBNZWFuaW5nIiwgIm9yZCI6IDYsICJmb250IjogIkxpYmVyYXRpb24gU2FucyIsICJtZWRpYSI6IFtdLCAicnRsIjogZmFsc2UsICJzaXplIjogMjAsICJzdGlja3kiOiBmYWxzZX0sIHsibmFtZSI6ICJTZW50ZW5jZSBGdXJpZ2FuYSIsICJvcmQiOiA3LCAiZm9udCI6ICJMaWJlcmF0aW9uIFNhbnMiLCAibWVkaWEiOiBbXSwgInJ0bCI6IGZhbHNlLCAic2l6ZSI6IDIwLCAic3RpY2t5IjogZmFsc2V9LCB7Im5hbWUiOiAiU2VudGVuY2UgQXVkaW8iLCAib3JkIjogOCwgImZvbnQiOiAiTGliZXJhdGlvbiBTYW5zIiwgIm1lZGlhIjogW10sICJydGwiOiBmYWxzZSwgInNpemUiOiAyMCwgInN0aWNreSI6IGZhbHNlfSwgeyJuYW1lIjogIk5vdGVzIiwgIm9yZCI6IDksICJmb250IjogIkxpYmVyYXRpb24gU2FucyIsICJtZWRpYSI6IFtdLCAicnRsIjogZmFsc2UsICJzaXplIjogMjAsICJzdGlja3kiOiBmYWxzZX0sIHsibmFtZSI6ICJQaXRjaCBBY2NlbnQiLCAib3JkIjogMTAsICJmb250IjogIkxpYmVyYXRpb24gU2FucyIsICJtZWRpYSI6IFtdLCAicnRsIjogZmFsc2UsICJzaXplIjogMjAsICJzdGlja3kiOiBmYWxzZX0sIHsibmFtZSI6ICJQaXRjaCBBY2NlbnQgTm90ZXMiLCAib3JkIjogMTEsICJmb250IjogIkxpYmVyYXRpb24gU2FucyIsICJtZWRpYSI6IFtdLCAicnRsIjogZmFsc2UsICJzaXplIjogMjAsICJzdGlja3kiOiBmYWxzZX0sIHsibmFtZSI6ICJGcmVxdWVuY3kiLCAib3JkIjogMTIsICJmb250IjogIkxpYmVyYXRpb24gU2FucyIsICJtZWRpYSI6IFtdLCAicnRsIjogZmFsc2UsICJzaXplIjogMjAsICJzdGlja3kiOiBmYWxzZX0sIHsibmFtZSI6ICJQaWN0dXJlIiwgIm9yZCI6IDEzLCAiZm9udCI6ICJMaWJlcmF0aW9uIFNhbnMiLCAibWVkaWEiOiBbXSwgInJ0bCI6IGZhbHNlLCAic2l6ZSI6IDIwLCAic3RpY2t5IjogZmFsc2V9LCB7Im5hAAAAAG1lIjogIkthbmppIEJyZWFrZG93biIsICJvcmQiOiAxNCwgImZvbnQiOiAiTGliZXJhdGlvbiBTYW5zIiwgIm1lZGlhIjogW10sICJydGwiOiBmYWxzZSwgInNpemUiOiAyMCwgInN0aWNreSI6IGZhbHNlfSwgeyJuYW1lIjogIldhbmlLYW5pIiwgIm9yZCI6IDE1LCAiZm9udCI6ICJMaWJlcmF0aW9uIFNhbnMiLCAibWVkaWEiOiBbXSwgInJ0bCI6IGZhbHNlLCAic2l6ZSI6IDIwLCAic3RpY2t5IjogZmFsc2V9XSwgImlkIjogIjE5OTUwMDAxMDAwMDEiLCAibGF0ZXhQb3N0IjogIlxcZW5ke2RvY3VtZW50fSIsICJsYXRleFByZSI6ICJcXGRvY3VtZW50Y2xhc3NbMTJwdF17YXJ0aWNsZX1cblxcc3BlY2lhbHtwYXBlcnNpemU9M2luLDVpbn1cblxcdXNlcGFja2FnZVt1dGY4XXtpbnB1dGVuY31cblxcdXNlcGFja2FnZXthbXNzeW1iLGFtc21hdGh9XG5cXHBhZ2VzdHlsZXtlbXB0eX1cblxcc2V0bGVuZ3Roe1xccGFyaW5kZW50fXswaW59XG5cXGJlZ2lue2RvY3VtZW50fVxuIiwgImxhdGV4c3ZnIjogZmFsc2UsICJtb2QiOiAxNzk3Nzg2MzEzLCAibmFtZSI6ICJLYWlzaGkgMS41ayArIFdLIE1uZW1vbmljcysrIChteSB3b3JkcykiLCAicmVxIjogW1swLCAiYW55IiwgWzAsIDVdXV0sICJzb3J0ZiI6IDAsICJ0YWdzIjogW10sICJ0bXBscyI6IFt7Im5hbWUiOiAiQ2FyZCAxIiwgInFmbXQiOiAiPGRpdiBsYW5nPVwiamFcIj5cbnt7V29yZH19XG48ZGl2IHN0eWxlPSdmb250LXNpemU6IDIwcHg7Jz57e1NlbnRlbmNlfX08L2Rpdj5cbjwvZGl2PiIsICJhZm10IjogIjxkaXYgbGFuZz1cImphXCI+XG57e2Z1cmlnYW5hOldvcmQgRnVyaWdhbmF9fVxuXG48IS0tIFRoaXMgcGFydCBlbmFibGVzIHBpdGNoIGFjY2VudC5cblxue3sjUGl0Y2ggQWNjZW50fX1cblx0PGJyPjxkaXYgc3R5bGU9J2ZvbnQtc2l6ZTogMjRweCc+e3tQaXRjaCBBY2NlbnR9fTwvZGl2Plxue3svUGl0Y2ggQWNjZW50fX0gXG5cbi0tPlxuXG48ZGl2IHN0eWxlPSdmb250LXNpemU6IDI1cHg7IHBhZGRpbmctYm90dG9tOjIwcHgnPnt7V29yZCBNZWFuaW5nfX08L2Rpdj5cbjxkaXYgc3R5bGU9J2ZvbnQtc2l6ZTogMjVweDsnPnt7ZnVyaWdhbmE6U2VudGVuY2UgRnVyaWdhbmF9fTwvZGl2PlxuPGRpdiBzdHlsZT0nZm9udC1zaXplOiAyNXB4OyBwYWRkaW5nLWJvdHRvbToxMHB4Jz57e1NlbnRlbmNlIE1lYW5pbmd9fTwvZGl2PlxuXG57e1dvcmQgQXVkaW99fVxue3tTZW50ZW5jZSBBdWRpb319XG48YnI+XG57e1BpY3R1cmV9fVxuXG57eyNOb3Rlc319XG5cdDxicj5cblx0PGRpdiBzdHlsZT1cImZvbnQtc2l6ZTogMjBweDsgcGFkZGluZy10b3A6MTJweFwiPk5vdGU6IHt7Tm90ZXN9fTwvZGl2Plxue3svTm90ZXN9fVxuXG48IS0tIFRoaXMgcGFydCBlbmFibGVzIHBpdGNoIGFjY2VudCBub3Rlcy5cblxue3sjUGl0Y2ggQWNjZW50IE5vdGVzfX1cbjxkaXYgc3R5bGU9XCJmb250LXNpemU6IDIwcHg7IHdpZHRoOiBmaXQtY29udGVudDsgbWF4LXdpZHRoOjQwdnc7IG1hcmdpbjogYXV0b1wiPlxuXHQ8ZGV0YWlscz48c3VtbWFyeT5QaXRjaCBBY2NlbnQgTm90ZXM8L3N1bW1hcnk+XG5cdFx0PGJyPnt7UGl0Y2ggQWNjZW50IE5vdGVzfX1cblx0PC9kZXRhaWxzPlxuPC9kaXY+XG57ey9QaXRjaCBBY2NlbnQgTm90ZXN9fVxuXG4tLT5cblxuXG57eyNLYW5qaSBCcmVha2Rvd259fVxuPGRldGFpbHMgY2xhc3M9XCJrYlwiPjxzdW1tYXJ5Pk1uZW1vbmljczwvc3VtbWFyeT57e0thbmppIEJyZWFrZG93bn19PC9kZXRhaWxzPlxue3svS2FuamkgQnJlYWtkb3dufX1cbjwvZGl2PlxuPCEtLXdhbmlrYW5raS0tPnt7I1dhbmlLYW5pfX08ZGV0YWlscyBjbGFzcz1cIndrYlwiPjxzdW1tYXJ5PldhbmlLYW5pPC9zdW1tYXJ5Pnt7V2FuaUthbml9fTwvZGV0YWlscz57ey9XYW5pS2FuaX19IiwgIm9yZCI6IDAsICJiYWZtdCI6ICIiLCAiYnFmbXQiOiAiIiwgImJmb250IjogIiIsICJic2l6ZSI6IDAsICJkaWQiOiBudWxsfV0sICJ0eXBlIjogMCwgInVzbiI6IC0xLCAidmVycyI6IFtdfX17IjEiOiB7ImNvbGxhcHNlZCI6IGZhbHNlLCAiY29uZiI6IDEsICJkZXNjIjogIiIsICJkeW4iOiAwLCAiZXh0ZW5kTmV3IjogMTAsICJleHRlbmRSZXYiOiA1MCwgImlkIjogMSwgImxyblRvZGF5IjogWzAsIDBdLCAibW9kIjogMTQyNTI3OTE1MSwgIm5hbWUiOiAiRGVmYXVsdCIsICJuZXdUb2RheSI6IFswLCAwXSwgInJldlRvZGF5IjogWzAsIDBdLCAidGltZVRvZGF5IjogWzAsIDBdLCAidXNuIjogMH0sICIxOTk1MDAwMTAwMDAyIjogeyJjb2xsYXBzZWQiOiBmYWxzZSwgImNvbmYiOiAxLCAiZGVzYyI6ICIiLCAiZHluIjogMCwgImV4dGVuZE5ldyI6IDAsICJleHRlbmRSZXYiOiA1MCwgImlkIjogMTk5NTAwMDEwMDAwMiwgImxyblRvZGF5IjogWzE2MywgMl0sICJtb2QiOiAxNDI1Mjc4MDUxLCAibmFtZSI6ICJteSB3b3JkcyIsICJuZXdUb2RheSI6IFsxNjMsIDJdLCAicmV2VG9kYXkiOiBbMTYzLCAwXSwgInRpbWVUb2RheSI6IFsxNjMsIDIzNTk4XSwgInVzbiI6IC0xfX17CiAgICAgICAgIjEiOiB7CiAgICAgICAgICAgICJhdXRvcGxheSI6IHRydWUsCiAgICAgICAgICAgICJpZCI6IDEsCiAgICAgICAgICAgICJsYXBzZSI6IHsKICAgICAgICAgICAgICAgICJkZWxheXMiOiBbCiAgICAgICAgICAgICAgICAgICAgMTAKICAgICAgICAgICAgICAgIF0sCiAgICAgICAgICAgICAgICAibGVlY2hBY3Rpb24iOiAwLAogICAgICAgICAgICAgICAgImxlZWNoRmFpbHMiOiA4LAogICAgICAgICAgICAgICAgIm1pbkludCI6IDEsCiAgICAgICAgICAgICAgICAibXVsdCI6IDAKICAgICAgICAgICAgfSwKICAgICAgICAgICAgIm1heFRha2VuIjogNjAsCiAgICAgICAgICAgICJtb2QiOiAwLAogICAgICAgICAgICAibmFtZSI6ICJEZWZhdWx0IiwKICAgICAgICAgICAgIm5ldyI6IHsKICAgICAgICAgICAgICAgICJidXJ5IjogdHJ1ZSwKICAgICAgICAgICAgICAgICJkZWxheXMiOiBbCiAgICAgICAgICAgICAgICAgICAgMSwKICAgICAgICAgICAgICAgICAgICAxMAogICAgICAgICAgICAgICAgXSwKICAgICAgICAgICAgICAgICJpbml0aWFsRmFjdG9yIjogMjUwMCwKICAgICAgICAgICAgICAgICJpbnRzIjogWwogICAgICAgICAgICAgICAgICAgIDEsCiAgICAgICAgICAgICAgICAgICAgNCwKICAgICAgICAgICAgICAgICAgICA3CiAgICAgICAgICAgICAgICBdLAogICAgICAgICAgICAgICAgIm9yZGVyIjogMSwKICAgICAgICAgICAgICAgICJwZXJEYXkiOiAyMCwKICAgICAgICAgICAgICAgICJzZXBhcmF0ZSI6IHRydWUKICAgICAgICAgICAgfSwKICAgICAgICAgICAgInJlcGxheXEiOiB0cnVlLAogICAgICAgICAgICAicmV2IjogewogICAgICAgICAgICAgICAgImJ1cnkiOiB0cnVlLAogICAgICAgICAgICAgICAgImVhc2U0IjogMS4zLAogICAgICAgICAgICAgICAgImZ1enoiOiAwLjA1LAogICAgICAgICAgICAgICAgIml2bEZjdCI6IDEsCiAgICAgICAgICAgICAgICAibWF4SXZsIjogMzY1MDAsCiAgICAgICAgICAgICAgICAibWluU3BhY2UiOiAxLAogICAgICAgICAgICAgICAgInBlckRheSI6IDEwMAogICAgICAgICAgICB9LAogICAgICAgICAgICAidGltZXIiOiAwLAogICAgICAgICAgICAidXNuIjogMAogICAgICAgIH0KICAgIH17fQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFBLAwQUAAAAAACmYJRdQ7+mowIAAAACAAAABQAAAG1lZGlhe31QSwECFAMUAAAAAACmYJRdf3dYjgDwAAAA8AAAEAAAAAAAAAAAAAAAgIEAAAAAY29sbGVjdGlvbi5hbmtpMlBLAQIUAxQAAAAAAKZglF1Dv6ajAgAAAAIAAAAFAAAAAAAAAAAAAACAAS7wAABtZWRpYVBLBQYAAAAAAgACAHEAAABT8AAAAAA=";
+// ---- Build a brand-new deck from scratch (create-cards mode) ----
+const b64ToBytes = b64 => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+const wkFuri = (w, r) => (!w || w === r) ? (r || "") : `${w}[${r}]`;
+// Starts from the embedded empty "my words" note type (same layout as the Kaishi WK deck,
+// with the WaniKani field + styling baked in) and inserts one note + card per word.
+async function buildNewDeckApkg(cards, SQL, deckName) {
+  const files = fflate.unzipSync(b64ToBytes(TEMPLATE_B64));
+  const name = COLS.find(n => files[n]);
+  const db = new SQL.Database(files[name]);
+  const models = JSON.parse(rows(db, "SELECT models FROM col")[0][0]);
+  const mid = Object.keys(models).find(k => /my words/i.test(models[k].name)) || Object.keys(models)[0];
+  const flds = models[mid].flds.slice().sort((a, b) => a.ord - b.ord).map(f => f.name);
+  const decks = JSON.parse(rows(db, "SELECT decks FROM col")[0][0]);
+  const did = Object.keys(decks).find(k => k !== "1");
+  if (deckName) { decks[did].name = deckName; db.run("UPDATE col SET decks=?", [JSON.stringify(decks)]); }
+  const iW = flds.indexOf("Word"), iR = flds.indexOf("Word Reading"), iM = flds.indexOf("Word Meaning"), iF = flds.indexOf("Word Furigana"), iWK = flds.indexOf("WaniKani");
+  db.run("DELETE FROM notes"); db.run("DELETE FROM cards");
+  const now = Math.floor(Date.now() / 1000), base = Date.now();
+  const stN = db.prepare("INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?)");
+  const stC = db.prepare("INSERT INTO cards VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+  for (let i = 0; i < cards.length; i++) {
+    const c = cards[i], arr = new Array(flds.length).fill("");
+    arr[iW] = c.word || ""; arr[iR] = c.reading || ""; arr[iM] = c.meaning || ""; arr[iF] = wkFuri(c.word, c.reading || ""); if (iWK >= 0) arr[iWK] = c.wk || "";
+    const nid = base + i * 2, cid = base + i * 2 + 1;
+    const guid = "mw" + fnv64((c.word || "") + "|" + (c.reading || "")).toString(36);
+    stN.run([nid, guid, Number(mid), now, -1, "", arr.join("\x1f"), c.word || "", 0, 0, ""]);
+    stC.run([cid, nid, Number(did), 0, now, -1, 0, 0, i + 1, 0, 0, 0, 0, 0, 0, 0, 0, ""]);
+  }
+  stN.free(); stC.free();
+  db.run("UPDATE col SET mod=?", [base]);
+  const out = db.export(); db.close();
+  files[name] = out;
+  return fflate.zipSync(files, { level: 0 });
+}
+</script>
+<script>
+// ---- UI ----
+const $ = id => document.getElementById(id);
+document.head.append(Object.assign(document.createElement("style"), { textContent: WK_CSS }));
+const sqlReady = initSqlJs();
+const PER = 20;
+let file = null, deck = null, idx = null, ntid = null, built = null, shown = [], page = 0;
+try { const t = localStorage.getItem("wkToken"); if (t) { $("token").value = t; $("remember").checked = true; } } catch {}
+
+const msg = (id, html, err) => { $(id).innerHTML = html; $(id).className = "msg" + (err ? " err" : ""); };
+const mainNotes = () => deck.notes.filter(n => n.mid == ntid);
+const W = f => clean(f[+$("fWord").value]).replace(/\s/g, "");
+const R = f => +$("fRead").value < 0 ? "" : clean(f[+$("fRead").value]).replace(/\s/g, "");
+const M = f => +$("fMean").value < 0 ? "" : clean(f[+$("fMean").value]);
+const bd = f => breakdown(idx, W(f), R(f), M(f));
+
+$("file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  file = f; deck = null; resetBuild(); $("s1").classList.remove("done");
+  $("pickTxt").textContent = f.name; $("pick").classList.add("ok");
+  msg("m1", `Reading… (${(f.size / 1048576).toFixed(0)} MB)`);
+  try {
+    deck = await readApkg(new Uint8Array(await f.arrayBuffer()), await sqlReady);
+    const cnt = {}; for (const n of deck.notes) cnt[n.mid] = (cnt[n.mid] || 0) + 1;
+    ntid = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+    msg("m1", `<b>${esc(deck.notetypes[ntid].name)}</b> · ${cnt[ntid]} cards`);
+    fillPickers(); $("adv").hidden = false; $("s1").classList.add("done");
+    const isCopy = deck.notetypes[ntid].name.endsWith(SUFFIX);
+    $("modes").hidden = isCopy; $("copyNote").hidden = !isCopy;
+    $("sepName").textContent = $("sepName2").textContent = deck.deckName.split(/\x1f|::/)[0].replace(SUFFIX, "") + SUFFIX;
+    if (!idx && $("token").value.trim()) connect(); else update();
+  } catch (err) { console.error(err); deck = null; msg("m1", "Couldn't read that file: " + esc(err.message), true); }
+};
+
+function fillPickers() {
+  const names = deck.notetypes[ntid].fields;
+  for (const [id, want] of [["fWord", /^(word|expression|vocab|front)$/i], ["fRead", /reading|kana/i], ["fMean", /meaning|english|back/i]]) {
+    const sel = $(id); sel.innerHTML = "";
+    names.forEach((nm, i) => { if (nm !== FIELD) sel.add(new Option(nm, i)); });
+    if (id !== "fWord") sel.add(new Option("(none)", -1));
+    const hit = names.findIndex(nm => want.test(nm));
+    sel.value = hit >= 0 ? hit : (id === "fWord" ? 0 : -1);
+    sel.onchange = () => { resetBuild(); update(); };
+  }
+}
+
+$("connect").onclick = () => connect();
+$("token").onkeydown = e => { if (e.key === "Enter") connect(); };
+async function connect() {
+  const token = $("token").value.trim();
+  if (!token) return msg("m2", "Paste your token first.", true);
+  try { $("remember").checked ? localStorage.setItem("wkToken", token) : localStorage.removeItem("wkToken"); } catch {}
+  $("connect").disabled = true;
+  try {
+    const subs = await fetchWK(token, (n, t) => msg("m2", `Downloading WaniKani data… ${Math.round(n / t * 100)}%`));
+    idx = indexWK(subs);
+    msg("m2", `Connected · <b>${subs.length}</b> WaniKani items`); $("s2").classList.add("done");
+    update(); cUpdate();
+  } catch (err) { console.error(err); msg("m2", esc(err.message), true); }
+  $("connect").disabled = false;
+}
+$("remember").onchange = () => { try { if (!$("remember").checked) localStorage.removeItem("wkToken"); } catch {} };
+
+function update() {
+  const ok = deck && idx;
+  $("ready").hidden = !ok; $("wait").hidden = ok;
+  if (!ok) return;
+  let v = 0, k = 0, kt = 0;
+  const ns = mainNotes();
+  for (const n of ns) { const b = bd(n.fields); if (b.vocab) v++; if (b.kanji.length) { kt++; if (b.kanji.every(x => x.subj)) k++; } }
+  $("tV").textContent = `${v}/${ns.length}`; $("tK").textContent = `${k}/${kt}`;
+  filter();
+}
+
+const mode = () => $("modes").hidden ? "update" : document.querySelector("input[name=mode]:checked").value;
+try { const m = localStorage.getItem("wkMode"); if (m) document.querySelector(`input[name=mode][value=${m}]`).checked = true; } catch {}
+document.querySelectorAll("input[name=mode]").forEach(r => r.onchange = () => { try { localStorage.setItem("wkMode", r.value); } catch {} resetBuild(); });
+
+function resetBuild() { built = null; $("s3").classList.remove("done"); $("build").hidden = false; $("build").disabled = false; $("dl").hidden = true; $("howto").hidden = true; msg("m3", ""); }
+
+$("build").onclick = async () => {
+  $("build").disabled = true; msg("m3", "Building… phones can take a minute.");
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    // Embed WaniKani's image-only radicals so they work offline; fall back to links.
+    const urls = new Set();
+    for (const n of mainNotes()) for (const k of bd(n.fields).kanji) for (const r of k.radicals) if (!r.chars && r.img) urls.add(r.img);
+    const imgs = new Map(await Promise.all([...urls].map(async u => {
+      try { const r = await fetch(u); if (!r.ok) throw 0; return [u, "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(await r.text())))]; }
+      catch { return [u, u]; }
+    })));
+    const out = await buildApkg(new Uint8Array(await file.arrayBuffer()), await sqlReady, ntid, f => bdHTML(bd(f), u => imgs.get(u) || u), mode() === "separate");
+    const base = file.name.replace(/\.apkg$/i, "").replace(/ \+ WaniKani.*$/, "");
+    built = new File([out], base + (mode() === "separate" ? " + WaniKani (new deck).apkg" : " + WaniKani.apkg"), { type: "application/octet-stream" });
+    $("howUpdate").hidden = mode() === "separate"; $("howNew").hidden = mode() !== "separate";
+    $("build").hidden = true; $("dl").hidden = false; $("howto").hidden = false;
+    $("share").hidden = !(navigator.canShare && navigator.canShare({ files: [built] }));
+    msg("m3", `Ready · ${(built.size / 1048576).toFixed(0)} MB`); $("s3").classList.add("done");
+  } catch (err) { console.error(err); msg("m3", "Build failed: " + esc(err.message), true); $("build").disabled = false; }
+};
+$("save").onclick = () => {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(built); a.download = built.name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$("share").onclick = () => navigator.share({ files: [built] }).catch(() => {});
+
+// ---- Preview ----
+function filter() {
+  const t = $("q").value.trim().toLowerCase(), ns = mainNotes();
+  shown = !t ? ns : ns.filter(n => n.fields.some(f => clean(f).toLowerCase().includes(t)));
+  page = 0; render();
+}
+function render() {
+  const pages = Math.max(1, Math.ceil(shown.length / PER));
+  $("list").innerHTML = shown.slice(page * PER, page * PER + PER).map(n => {
+    const h = bdHTML(bd(n.fields));
+    return `<div class="card"><div class="w">${esc(W(n.fields)) || "(empty)"}</div><div class="m">${esc(R(n.fields))} ${esc(M(n.fields))}</div>` +
+      (h ? `<details class="wkb"><summary>WaniKani</summary>${h}</details>` : `<div class="none">No WaniKani match</div>`) + `</div>`;
+  }).join("");
+  $("page").textContent = `${page + 1} / ${pages}`;
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
+}
+$("q").oninput = filter;
+$("prev").onclick = () => { page--; render(); };
+$("next").onclick = () => { page++; render(); };
+
+// ---- Create-cards mode ----
+let cCards = [], cBuilt = null, cRes = [];
+const cUpdate = () => { const ok = !!idx; $("c_body").hidden = !ok; $("c_wait").hidden = ok; };
+function setMode(m) {
+  const create = m === "create";
+  document.querySelectorAll("#tabs .tab").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
+  $("s1").hidden = create; $("s3").hidden = create; $("s4").hidden = !create;
+  $("s2").querySelector(".num").textContent = create ? "1" : "2";
+  if (create) $("s4").querySelector(".num").textContent = "2";
+  cUpdate();
+}
+document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => setMode(t.dataset.mode));
+
+function cSearch() {
+  const q = $("c_search").value.trim().toLowerCase(), box = $("c_results");
+  cRes = [];
+  if (!idx || !q) { box.innerHTML = ""; return; }
+  for (const s of idx.vocab.values()) {
+    if (!s.chars) continue;
+    const read = s.readings.map(r => r.reading).join(" ");
+    const mean = s.meanings.join(" ").toLowerCase();
+    if (s.chars.includes(q) || read.includes(q) || mean.includes(q)) { cRes.push(s); if (cRes.length >= 20) break; }
+  }
+  box.innerHTML = cRes.length ? cRes.map((s, i) => {
+    const read = (s.readings.find(r => r.primary) || s.readings[0] || {}).reading || "";
+    return `<div class="resrow"><div><b>${esc(s.chars)}</b><span class="rd">${esc(read)}</span><div class="mn">${esc(s.meanings.slice(0, 3).join(", "))}</div></div><button data-i="${i}">Add</button></div>`;
+  }).join("") : '<div class="none">No WaniKani match — use "Add a word manually" below.</div>';
+  box.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => {
+    const s = cRes[+b.dataset.i], read = (s.readings.find(r => r.primary) || s.readings[0] || {}).reading || "";
+    addCard({ word: s.chars.replace(/^〜/, ""), reading: read, meaning: s.meanings.slice(0, 3).join(", ") });
+  });
+}
+$("c_search").oninput = cSearch;
+
+function addCard(c) { if (!cCards.some(x => x.word === c.word && x.reading === c.reading)) { cCards.push(c); renderCardList(); } }
+$("mw_add").onclick = () => {
+  const w = $("mw_word").value.trim(); if (!w) return msg("mw_msg", "Enter a word first.", true);
+  addCard({ word: w, reading: $("mw_read").value.trim(), meaning: $("mw_mean").value.trim() });
+  $("mw_word").value = $("mw_read").value = $("mw_mean").value = ""; msg("mw_msg", "Added below.");
+};
+function resetCBuild() { cBuilt = null; $("c_dl").hidden = true; $("c_howto").hidden = true; }
+function renderCardList() {
+  $("c_count").textContent = cCards.length;
+  $("c_list").innerHTML = cCards.map((c, i) => {
+    const b = idx ? bdHTML(breakdown(idx, c.word, c.reading, c.meaning)) : "";
+    return `<div class="card"><div class="w">${esc(c.word)} <span class="rd">${esc(c.reading)}</span><button class="rm" data-i="${i}">✕</button></div><div class="m">${esc(c.meaning)}</div>` +
+      (b ? `<details class="wkb"><summary>WaniKani</summary>${b}</details>` : '<div class="none">No WaniKani mnemonics (not in WK)</div>') + `</div>`;
+  }).join("");
+  $("c_list").querySelectorAll(".rm").forEach(b => b.onclick = () => { cCards.splice(+b.dataset.i, 1); renderCardList(); });
+  $("c_build").disabled = !cCards.length;
+  resetCBuild();
+}
+$("c_build").onclick = async () => {
+  if (!cCards.length) return;
+  $("c_build").disabled = true; msg("c_m", "Building… phones can take a moment.");
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const urls = new Set();
+    for (const c of cCards) for (const k of breakdown(idx, c.word, c.reading, c.meaning).kanji) for (const r of k.radicals) if (!r.chars && r.img) urls.add(r.img);
+    const imgs = new Map(await Promise.all([...urls].map(async u => {
+      try { const r = await fetch(u); if (!r.ok) throw 0; return [u, "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(await r.text())))]; }
+      catch { return [u, u]; }
+    })));
+    const built = cCards.map(c => ({ word: c.word, reading: c.reading, meaning: c.meaning, wk: bdHTML(breakdown(idx, c.word, c.reading, c.meaning), u => imgs.get(u) || u) }));
+    const deckName = $("c_deck").value.trim() || "my words";
+    const out = await buildNewDeckApkg(built, await sqlReady, deckName);
+    cBuilt = new File([out], deckName + ".apkg", { type: "application/octet-stream" });
+    $("c_dl").hidden = false; $("c_howto").hidden = false;
+    $("c_share").hidden = !(navigator.canShare && navigator.canShare({ files: [cBuilt] }));
+    msg("c_m", `Ready · ${cCards.length} cards`);
+  } catch (err) { console.error(err); msg("c_m", "Build failed: " + esc(err.message), true); }
+  $("c_build").disabled = false;
+};
+$("c_save").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(cBuilt); a.download = cBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+$("c_share").onclick = () => navigator.share({ files: [cBuilt] }).catch(() => {});
+setMode("enhance");
+</script>
+</body>
+</html>
