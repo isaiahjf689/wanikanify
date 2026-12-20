@@ -154,8 +154,8 @@
     <h2><span class="num">2</span>Build cards from a dictionary</h2>
     <div class="msg" id="c_wait">Connect WaniKani above first.</div>
     <div id="c_body" hidden>
-      <div class="row"><input id="c_search" type="search" placeholder="Search a word — 日本語 or English…"></div>
-      <div class="msg" id="c_msg">Search any Japanese or English word. If it's in WaniKani you get the full vocab mnemonic; either way the kanji breakdown is pulled from WaniKani.</div>
+      <div class="row"><input id="c_search" type="search" placeholder="Search a word, or several: 猫, 魚, 図書館"></div>
+      <div class="msg" id="c_msg">Search any Japanese or English word — or several at once, comma-separated, for a "Queue all" bulk add. If a word's in WaniKani you get the full vocab mnemonic; either way the kanji breakdown is pulled from WaniKani.</div>
       <details class="more" id="c_cfg">
         <summary>"→ Anki" one-tap settings</summary>
         <div class="row">Deck <input id="ak_deck" type="search" value="my words" style="flex:1"></div>
@@ -659,7 +659,7 @@ document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => setMode(t
 // Build an anki:// URL that drops one note straight into AnkiMobile (no deck file).
 function ankiAddUrl(c) {
   const deck = ($("ak_deck").value.trim() || "my words");
-  const type = ($("ak_type").value.trim() || "Kaishi 1.5k + WK Mnemonics++");
+  const type = ($("ak_type").value.trim() || "Kaishi 1.5k + WK Mnemonics++ (my words)");
   const mnemField = /my words|wanikani/i.test(type) ? "WaniKani" : "Kanji Breakdown";
   const flds = { "Word": c.word || "", "Word Reading": c.reading || "", "Word Meaning": c.meaning || "", "Word Furigana": wkFuri(c.word, c.reading || "") };
   if ($("ak_mnem").checked) { const h = idx ? bdHTML(breakdown(idx, c.word, c.reading, c.meaning)) : ""; if (h) flds[mnemField] = h; }
@@ -679,48 +679,70 @@ function toAnki(c, bt) {
   } catch (e) { console.error(e); msg("c_added", "Couldn't build the Anki link: " + esc(e.message), true); }
 }
 
+async function jotoba(q) {
+  const r = await fetch("https://jotoba.de/api/search/words", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query: q, language: "English", no_english: false })
+  });
+  if (!r.ok) throw new Error("dictionary " + r.status);
+  return (await r.json()).words || [];
+}
+const mapWord = w => ({
+  word: (w.reading && (w.reading.kanji || w.reading.kana)) || "",
+  reading: (w.reading && w.reading.kana) || "",
+  meaning: (w.senses || []).flatMap(s => s.glosses || []).slice(0, 4).join(", "),
+  common: !!w.common
+});
+function cRowHTML(c, i) {
+  if (c.nomatch) return `<div class="resrow"><div><b>${esc(c.word)}</b> <span class="wkt n">no dictionary match</span><div class="mn">add it manually below</div></div></div>`;
+  const b = idx ? breakdown(idx, c.word, c.reading, c.meaning) : { vocab: null, kanji: [] };
+  const tag = b.vocab ? '<span class="wkt v">WK vocab + kanji</span>'
+    : (b.kanji.some(k => k.subj) ? '<span class="wkt">kanji only</span>' : '<span class="wkt n">no WK data</span>');
+  return `<div class="resrow"><div><b>${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span> ${tag}<div class="mn">${esc(c.meaning)}</div></div><div class="racts"><button class="ak" data-i="${i}">\u2192 Anki</button><button class="aq" data-i="${i}">Queue</button></div></div>`;
+}
+
+// One word = all its dictionary options. Several comma-separated words = the best match of each.
 async function cSearch() {
-  const q = $("c_search").value.trim(), box = $("c_results");
+  const raw = $("c_search").value.trim(), box = $("c_results");
   cRes = [];
-  if (!q) { box.innerHTML = ""; return; }
+  if (!raw) { box.innerHTML = ""; return; }
+  const terms = raw.split(/[,\u3001\uFF0C]/).map(s => s.trim()).filter(Boolean).slice(0, 40);
+  const multi = terms.length > 1;
   const seq = ++cSeq;
-  box.innerHTML = '<div class="none">Searching\u2026</div>';
-  let words = [];
+  box.innerHTML = '<div class="none">Searching' + (multi ? " " + terms.length + " words" : "") + "\u2026</div>";
   try {
-    const r = await fetch("https://jotoba.de/api/search/words", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: q, language: "English", no_english: false })
-    });
-    if (!r.ok) throw new Error("dictionary " + r.status);
-    words = (await r.json()).words || [];
+    if (!multi) {
+      const words = await jotoba(terms[0]);
+      if (seq !== cSeq) return;
+      cRes = words.map(mapWord).filter(x => x.word);
+      cRes.sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0));
+      cRes = cRes.slice(0, 25);
+    } else {
+      cRes = await Promise.all(terms.map(async t => {
+        try {
+          const sorted = (await jotoba(t)).map(mapWord).filter(x => x.word).sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0));
+          return sorted[0] || { word: t, reading: "", meaning: "", nomatch: true };
+        } catch { return { word: t, reading: "", meaning: "", nomatch: true }; }
+      }));
+      if (seq !== cSeq) return;
+    }
   } catch (err) {
     if (seq !== cSeq) return;
     box.innerHTML = '<div class="none">Couldn\'t reach the dictionary (offline or blocked). Use "Add a word manually" below \u2014 WaniKani kanji will still be pulled in.</div>';
     return;
   }
-  if (seq !== cSeq) return;
-  cRes = words.map(w => ({
-    word: (w.reading && (w.reading.kanji || w.reading.kana)) || "",
-    reading: (w.reading && w.reading.kana) || "",
-    meaning: (w.senses || []).flatMap(s => s.glosses || []).slice(0, 4).join(", "),
-    common: !!w.common
-  })).filter(x => x.word);
-  cRes.sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0));
-  cRes = cRes.slice(0, 25);
   if (!cRes.length) { box.innerHTML = '<div class="none">No matches. Try another form, or add manually.</div>'; return; }
-  box.innerHTML = cRes.map((c, i) => {
-    const b = idx ? breakdown(idx, c.word, c.reading, c.meaning) : { vocab: null, kanji: [] };
-    const tag = b.vocab ? '<span class="wkt v">WK vocab + kanji</span>'
-      : (b.kanji.some(k => k.subj) ? '<span class="wkt">kanji only</span>' : '<span class="wkt n">no WK data</span>');
-    return `<div class="resrow"><div><b>${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span> ${tag}<div class="mn">${esc(c.meaning)}</div></div><div class="racts"><button class="ak" data-i="${i}">\u2192 Anki</button><button class="aq" data-i="${i}">Queue</button></div></div>`;
-  }).join("");
+  const matched = cRes.filter(x => !x.nomatch).length;
+  const head = multi ? `<div class="row"><button class="big" id="c_qall">Queue all ${matched}</button></div>` : "";
+  box.innerHTML = head + cRes.map((c, i) => cRowHTML(c, i)).join("");
+  if (multi && $("c_qall")) $("c_qall").onclick = () => { let n = 0; cRes.forEach(c => { if (!c.nomatch) { const before = cCards.length; addCard(c); if (cCards.length > before) n++; } }); msg("c_added", "\u2713 Queued " + n + " words \u00b7 " + cCards.length + " in the list below."); };
   box.querySelectorAll("button.ak").forEach(bt => bt.onclick = () => toAnki(cRes[+bt.dataset.i], bt));
   box.querySelectorAll("button.aq").forEach(bt => bt.onclick = () => {
     try { const c = cRes[+bt.dataset.i]; addCard(c); bt.textContent = "\u2713 Queued"; bt.disabled = true; msg("c_added", "\u2713 Queued " + esc(c.word) + " \u00b7 " + cCards.length + " in the list below."); }
     catch (e) { console.error(e); msg("c_added", "Error: " + esc(e.message), true); }
   });
 }
-$("c_search").oninput = () => { clearTimeout(cTimer); cTimer = setTimeout(cSearch, 300); };
+$("c_search").oninput = () => { clearTimeout(cTimer); cTimer = setTimeout(cSearch, 350); };
 
 function addCard(c) { if (!cCards.some(x => x.word === c.word && x.reading === c.reading)) { cCards.push({ word: c.word, reading: c.reading, meaning: c.meaning }); renderCardList(); } }
 $("mw_add").onclick = () => {
