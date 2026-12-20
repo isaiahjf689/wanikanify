@@ -115,6 +115,29 @@
   .pick.ok { border-color:#8a5aa0; color:var(--fg); }
   footer { position:relative; padding-top:120px; }
   footer::before { content:""; position:absolute; left:50%; bottom:40px; transform:translateX(-50%); width:140px; height:110px; opacity:.14; pointer-events:none; background:url("torii.svg") no-repeat center/contain; }
+  /* ===== Library + reader ===== */
+  .tabs2 .tab { font-size:13px; padding:10px 4px; }
+  #lib_list { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .book { background:var(--card); border-radius:12px; box-shadow:0 4px 14px rgba(74,52,38,.08); overflow:hidden; border:1px solid #efe8d9; }
+  .book .cover { position:relative; width:100%; aspect-ratio:3/4; background:#ece6da; display:flex; align-items:center; justify-content:center; cursor:pointer; overflow:hidden; }
+  .book .cover img { width:100%; height:100%; object-fit:cover; }
+  .book .cover .nocov { color:var(--mut); font-weight:700; }
+  .book .cover .lvlpill { position:absolute; top:6px; left:6px; }
+  .lvlpill { display:inline-block; font-size:11px; font-weight:700; color:#fff; background:#6e4f93; border-radius:6px; padding:1px 7px; }
+  .book .bk-b { padding:8px 10px; }
+  .book .bk-t { font-size:13px; font-weight:600; line-height:1.3; height:2.6em; overflow:hidden; }
+  .book .bk-row { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:6px; }
+  .book .bk-row select { font-size:13px; padding:4px 6px; flex:1; }
+  .book .del { background:#b4544a; padding:4px 10px; font-size:12px; box-shadow:none; }
+  #reader { position:fixed; inset:0; z-index:100; background:#1c1915; display:flex; flex-direction:column; }
+  .rd-bar { display:flex; align-items:center; gap:10px; padding:12px; background:#2a241f; color:#fff; }
+  .rd-bar #rd_title { flex:1; font-size:14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .rd-bar #rd_page { font-size:13px; opacity:.85; white-space:nowrap; }
+  .rd-stage { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:10px; }
+  .rd-stage canvas { background:#fff; box-shadow:0 6px 24px rgba(0,0,0,.5); border-radius:4px; }
+  .rd-nav { display:flex; gap:10px; padding:12px; background:#2a241f; }
+  .rd-nav button { flex:1; background:#6e4f93; }
+  .rd-nav button:disabled { opacity:.35; }
 </style>
 </head>
 <body>
@@ -127,6 +150,7 @@
     <button class="tab active" data-mode="enhance">Enhance</button>
     <button class="tab" data-mode="create">Create</button>
     <button class="tab" data-mode="breakdown">Breakdown</button>
+    <button class="tab" data-mode="library">Library</button>
   </div>
   <section class="step" id="s1">
     <h2><span class="num">1</span>Choose your deck</h2>
@@ -269,6 +293,19 @@
       </div>
     </div>
   </section>
+
+  <section class="step" id="s6" hidden>
+    <h2>📚 Your reader library</h2>
+    <label class="pick" id="lib_pick"><span id="lib_pickTxt">Add PDF books (pick several at once)</span><input id="lib_file" type="file" accept="application/pdf,.pdf" multiple></label>
+    <div class="msg" id="lib_msg">Books are stored on this device, in the app — upload once and they stay. Set each book's level, then tap a cover to read it (pictures and all).</div>
+    <div class="row">Sort by <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option></select></div>
+    <div id="lib_list"></div>
+  </section>
+  <div id="reader" hidden>
+    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><span id="rd_page"></span></div>
+    <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
+    <div class="rd-nav"><button id="rd_prev">‹ Prev</button><button id="rd_next">Next ›</button></div>
+  </div>
 </main>
 <footer>Unofficial. Not affiliated with WaniKani or Tofugu.<br>Everything runs in your browser. Your token only goes to WaniKani.</footer>
 
@@ -763,13 +800,15 @@ let cCards = [], cBuilt = null, cRes = [], cTimer = null, cSeq = 0;
 const cUpdate = () => { const ok = !!idx; $("c_body").hidden = !ok; $("c_wait").hidden = ok; };
 function setMode(m) {
   document.querySelectorAll("#tabs .tab").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
-  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown";
+  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library";
   $("s1").hidden = !enhance; $("s3").hidden = !enhance;
-  $("s4").hidden = !create; $("s5").hidden = !breakdown;
+  $("s2").hidden = library; // reading books needs no WaniKani connection
+  $("s4").hidden = !create; $("s5").hidden = !breakdown; $("s6").hidden = !library;
   $("s2").querySelector(".num").textContent = enhance ? "2" : "1";
   if (create) $("s4").querySelector(".num").textContent = "2";
   if (breakdown) $("s5").querySelector(".num").textContent = "2";
   cUpdate(); if (typeof c5Update === "function") c5Update();
+  if (library && typeof libRender === "function") libRender();
 }
 document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => setMode(t.dataset.mode));
 
@@ -1131,6 +1170,67 @@ $("c5_addsel").onclick = () => {
   for (const w of picks) { const wk = idx && idx.vocab.get(w.word); addToSet({ word: w.word, reading: wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading, meaning: wk ? wk.meanings.slice(0, 3).join(", ") : "" }); }
   msg("c5_pmsg", `Added ${picks.length} to your set below \u2014 scroll down and hit "Break it down".`);
 };
+
+// ---- Library: upload PDFs -> IndexedDB -> sort -> in-app reader ----
+const LIB_DB = "wk_library", LIB_STORE = "books", LEVELS = ["Start", "0", "1", "2", "3", "4", "5", "?"];
+let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1;
+function libIdb() { return new Promise((res, rej) => { const r = indexedDB.open(LIB_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(LIB_STORE, { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function libPut(b) { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readwrite"); tx.objectStore(LIB_STORE).put(b); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+async function libAll() { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readonly"); const q = tx.objectStore(LIB_STORE).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); }
+async function libGet(id) { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readonly"); const q = tx.objectStore(LIB_STORE).get(id); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function libDel(id) { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readwrite"); tx.objectStore(LIB_STORE).delete(id); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+
+async function makeCover(bytes) {
+  try {
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
+    const page = await pdf.getPage(1), vp = page.getViewport({ scale: 0.6 });
+    const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    return { cover: c.toDataURL("image/jpeg", 0.72), pages: pdf.numPages };
+  } catch (e) { return { cover: "", pages: 0 }; }
+}
+$("lib_file").onchange = async e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  if (!window.pdfjsLib) return msg("lib_msg", "PDF library didn't load \u2014 reload and try again.", true);
+  msg("lib_msg", `Adding ${files.length} book(s)\u2026`);
+  for (const f of files) {
+    try {
+      const bytes = await f.arrayBuffer(), { cover, pages } = await makeCover(bytes);
+      await libPut({ id: "b" + Date.now() + Math.random().toString(36).slice(2, 6), name: f.name.replace(/\.pdf$/i, ""), level: "0", bytes, cover, pages, added: Date.now() });
+    } catch (err) { console.error(err); }
+  }
+  e.target.value = ""; await libRender(); msg("lib_msg", "Added \u2014 set each book's level, then tap a cover to read.");
+};
+async function libRender() {
+  try { libBooks = await libAll(); } catch (e) { msg("lib_msg", "Couldn't open on-device storage: " + esc(e.message), true); return; }
+  const sort = $("lib_sort").value, rank = l => { const i = LEVELS.indexOf(l); return i < 0 ? 99 : i; };
+  libBooks.sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : sort === "added" ? b.added - a.added : rank(a.level) - rank(b.level));
+  $("lib_list").innerHTML = libBooks.length ? libBooks.map(b => `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span></div><div class="bk-b"><div class="bk-t">${esc(b.name)}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${l}</option>`).join("")}</select><button class="del" data-id="${b.id}">✕</button></div></div></div>`).join("") : '<div class="none">No books yet \u2014 add some PDFs above.</div>';
+  $("lib_list").querySelectorAll(".cover").forEach(im => im.onclick = () => openReader(im.dataset.id));
+  $("lib_list").querySelectorAll("select[data-id]").forEach(s => s.onchange = async () => { const b = libBooks.find(x => x.id === s.dataset.id); if (b) { b.level = s.value; await libPut(b); if ($("lib_sort").value === "level") libRender(); } });
+  $("lib_list").querySelectorAll("button.del").forEach(bt => bt.onclick = async () => { if (confirm("Delete this book from your library?")) { await libDel(bt.dataset.id); libRender(); } });
+}
+$("lib_sort").onchange = () => libRender();
+
+async function openReader(id) {
+  const b = await libGet(id); if (!b) return;
+  $("reader").hidden = false; $("rd_title").textContent = b.name;
+  try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; rdPage = 1; renderPage(); }
+  catch (e) { console.error(e); $("rd_title").textContent = "Couldn't open: " + e.message; }
+}
+async function renderPage() {
+  if (!rdPdf) return;
+  const page = await rdPdf.getPage(rdPage), base = page.getViewport({ scale: 1 });
+  const maxW = Math.min(window.innerWidth - 16, 820), vp = page.getViewport({ scale: (maxW / base.width) * 2 });
+  const c = $("rd_canvas"); c.width = vp.width; c.height = vp.height;
+  c.style.width = maxW + "px"; c.style.height = (maxW * base.height / base.width) + "px";
+  await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+  $("rd_page").textContent = rdPage + " / " + rdPages;
+  $("rd_prev").disabled = rdPage <= 1; $("rd_next").disabled = rdPage >= rdPages;
+}
+$("rd_prev").onclick = () => { if (rdPage > 1) { rdPage--; renderPage(); } };
+$("rd_next").onclick = () => { if (rdPage < rdPages) { rdPage++; renderPage(); } };
+$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; };
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
 <script>
