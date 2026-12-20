@@ -72,6 +72,10 @@
   .wkt { font-size:11px; padding:1px 7px; border-radius:6px; background:#e2e2e2; color:#666; white-space:nowrap; }
   .wkt.v { background:var(--voc); color:#fff; }
   .wkt.n { background:#eee; color:#aaa; }
+  .racts { display:flex; flex-direction:column; gap:5px; flex:none; }
+  .racts button { padding:7px 10px; font-size:13px; min-width:80px; }
+  .ak, .ak2 { background:var(--voc); }
+  .card .ak2 { float:right; margin-right:6px; padding:2px 10px; font-size:13px; background:var(--voc); }
 </style>
 </head>
 <body>
@@ -152,7 +156,15 @@
     <div id="c_body" hidden>
       <div class="row"><input id="c_search" type="search" placeholder="Search a word — 日本語 or English…"></div>
       <div class="msg" id="c_msg">Search any Japanese or English word. If it's in WaniKani you get the full vocab mnemonic; either way the kanji breakdown is pulled from WaniKani.</div>
+      <details class="more" id="c_cfg">
+        <summary>"→ Anki" one-tap settings</summary>
+        <div class="row">Deck <input id="ak_deck" type="search" value="my words" style="flex:1"></div>
+        <div class="row">Note type <input id="ak_type" type="search" value="Kaishi 1.5k + WK Mnemonics++" style="flex:1"></div>
+        <label class="chk"><input id="ak_mnem" type="checkbox" checked> Include WaniKani mnemonics</label>
+        <div class="msg">The note type must already exist in AnkiMobile (the deck is created if missing). Mnemonics use image links to stay under iOS URL limits — if a long word fails to add, untick this for it.</div>
+      </details>
       <div id="c_results"></div>
+      <div class="msg" id="c_added"></div>
       <details class="more" id="c_manualBox">
         <summary>Add a word manually (for words not in WaniKani)</summary>
         <div class="row"><input id="mw_word" type="search" placeholder="Word (kanji)"></div>
@@ -644,14 +656,35 @@ function setMode(m) {
 }
 document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => setMode(t.dataset.mode));
 
-// Look any Japanese (or English) word up in the Jotoba dictionary; the kanji/radical
-// breakdown and mnemonics still come from the WaniKani data (idx) at card-build time.
+// Build an anki:// URL that drops one note straight into AnkiMobile (no deck file).
+function ankiAddUrl(c) {
+  const deck = ($("ak_deck").value.trim() || "my words");
+  const type = ($("ak_type").value.trim() || "Kaishi 1.5k + WK Mnemonics++");
+  const mnemField = /my words|wanikani/i.test(type) ? "WaniKani" : "Kanji Breakdown";
+  const flds = { "Word": c.word || "", "Word Reading": c.reading || "", "Word Meaning": c.meaning || "", "Word Furigana": wkFuri(c.word, c.reading || "") };
+  if ($("ak_mnem").checked) { const h = idx ? bdHTML(breakdown(idx, c.word, c.reading, c.meaning)) : ""; if (h) flds[mnemField] = h; }
+  const p = ["type=" + encodeURIComponent(type), "deck=" + encodeURIComponent(deck)];
+  for (const k in flds) p.push("fld" + encodeURIComponent(k) + "=" + encodeURIComponent(flds[k]));
+  p.push("tags=" + encodeURIComponent("wanikanify"));
+  p.push("x-success=" + encodeURIComponent(location.href));
+  return "anki://x-callback-url/addnote?" + p.join("&");
+}
+function toAnki(c, bt) {
+  try {
+    const u = ankiAddUrl(c);
+    if (u.length > 60000) { msg("c_added", "That card's mnemonics are too big for a direct add — untick \u201cInclude WaniKani mnemonics\u201d for it, or build a deck instead.", true); return; }
+    if (bt) bt.textContent = "\u2192 Anki \u2713";
+    msg("c_added", "Opening Anki for " + esc(c.word) + "\u2026 if nothing happens, make sure the Note type name matches one you already have in AnkiMobile.");
+    location.href = u;
+  } catch (e) { console.error(e); msg("c_added", "Couldn't build the Anki link: " + esc(e.message), true); }
+}
+
 async function cSearch() {
   const q = $("c_search").value.trim(), box = $("c_results");
   cRes = [];
   if (!q) { box.innerHTML = ""; return; }
   const seq = ++cSeq;
-  box.innerHTML = '<div class="none">Searching…</div>';
+  box.innerHTML = '<div class="none">Searching\u2026</div>';
   let words = [];
   try {
     const r = await fetch("https://jotoba.de/api/search/words", {
@@ -662,10 +695,10 @@ async function cSearch() {
     words = (await r.json()).words || [];
   } catch (err) {
     if (seq !== cSeq) return;
-    box.innerHTML = '<div class="none">Couldn\'t reach the dictionary (offline or blocked). Use "Add a word manually" below — WaniKani kanji will still be pulled in.</div>';
+    box.innerHTML = '<div class="none">Couldn\'t reach the dictionary (offline or blocked). Use "Add a word manually" below \u2014 WaniKani kanji will still be pulled in.</div>';
     return;
   }
-  if (seq !== cSeq) return; // a newer search started
+  if (seq !== cSeq) return;
   cRes = words.map(w => ({
     word: (w.reading && (w.reading.kanji || w.reading.kana)) || "",
     reading: (w.reading && w.reading.kana) || "",
@@ -678,11 +711,14 @@ async function cSearch() {
   box.innerHTML = cRes.map((c, i) => {
     const b = idx ? breakdown(idx, c.word, c.reading, c.meaning) : { vocab: null, kanji: [] };
     const tag = b.vocab ? '<span class="wkt v">WK vocab + kanji</span>'
-      : (b.kanji.some(k => k.subj) ? '<span class="wkt">kanji only</span>'
-        : '<span class="wkt n">no WK data</span>');
-    return `<div class="resrow"><div><b>${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span> ${tag}<div class="mn">${esc(c.meaning)}</div></div><button data-i="${i}">Add</button></div>`;
+      : (b.kanji.some(k => k.subj) ? '<span class="wkt">kanji only</span>' : '<span class="wkt n">no WK data</span>');
+    return `<div class="resrow"><div><b>${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span> ${tag}<div class="mn">${esc(c.meaning)}</div></div><div class="racts"><button class="ak" data-i="${i}">\u2192 Anki</button><button class="aq" data-i="${i}">Queue</button></div></div>`;
   }).join("");
-  box.querySelectorAll("button[data-i]").forEach(bt => bt.onclick = () => addCard(cRes[+bt.dataset.i]));
+  box.querySelectorAll("button.ak").forEach(bt => bt.onclick = () => toAnki(cRes[+bt.dataset.i], bt));
+  box.querySelectorAll("button.aq").forEach(bt => bt.onclick = () => {
+    try { const c = cRes[+bt.dataset.i]; addCard(c); bt.textContent = "\u2713 Queued"; bt.disabled = true; msg("c_added", "\u2713 Queued " + esc(c.word) + " \u00b7 " + cCards.length + " in the list below."); }
+    catch (e) { console.error(e); msg("c_added", "Error: " + esc(e.message), true); }
+  });
 }
 $("c_search").oninput = () => { clearTimeout(cTimer); cTimer = setTimeout(cSearch, 300); };
 
@@ -697,16 +733,17 @@ function renderCardList() {
   $("c_count").textContent = cCards.length;
   $("c_list").innerHTML = cCards.map((c, i) => {
     const b = idx ? bdHTML(breakdown(idx, c.word, c.reading, c.meaning)) : "";
-    return `<div class="card"><div class="w">${esc(c.word)} <span class="rd">${esc(c.reading)}</span><button class="rm" data-i="${i}">✕</button></div><div class="m">${esc(c.meaning)}</div>` +
+    return `<div class="card"><div class="w">${esc(c.word)} <span class="rd">${esc(c.reading)}</span><button class="rm" data-i="${i}">\u2715</button><button class="ak2" data-i="${i}">\u2192 Anki</button></div><div class="m">${esc(c.meaning)}</div>` +
       (b ? `<details class="wkb"><summary>WaniKani</summary>${b}</details>` : '<div class="none">No WaniKani data for this word</div>') + `</div>`;
   }).join("");
   $("c_list").querySelectorAll(".rm").forEach(bt => bt.onclick = () => { cCards.splice(+bt.dataset.i, 1); renderCardList(); });
+  $("c_list").querySelectorAll(".ak2").forEach(bt => bt.onclick = () => toAnki(cCards[+bt.dataset.i]));
   $("c_build").disabled = !cCards.length;
   resetCBuild();
 }
 $("c_build").onclick = async () => {
   if (!cCards.length) return;
-  $("c_build").disabled = true; msg("c_m", "Building… phones can take a moment.");
+  $("c_build").disabled = true; msg("c_m", "Building\u2026 phones can take a moment.");
   await new Promise(r => setTimeout(r, 30));
   try {
     const urls = new Set();
@@ -721,7 +758,7 @@ $("c_build").onclick = async () => {
     cBuilt = new File([out], deckName + ".apkg", { type: "application/octet-stream" });
     $("c_dl").hidden = false; $("c_howto").hidden = false;
     $("c_share").hidden = !(navigator.canShare && navigator.canShare({ files: [cBuilt] }));
-    msg("c_m", `Ready · ${cCards.length} cards`);
+    msg("c_m", `Ready \u00b7 ${cCards.length} cards`);
   } catch (err) { console.error(err); msg("c_m", "Build failed: " + esc(err.message), true); }
   $("c_build").disabled = false;
 };
