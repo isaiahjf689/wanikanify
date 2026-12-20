@@ -660,7 +660,7 @@ async function connect() {
     const subs = await fetchWK(token, (n, t) => msg("m2", `Downloading WaniKani data… ${Math.round(n / t * 100)}%`));
     idx = indexWK(subs);
     msg("m2", `Connected · <b>${subs.length}</b> WaniKani items`); $("s2").classList.add("done");
-    update(); cUpdate();
+    update(); cUpdate(); if (typeof c5Update === "function") c5Update();
   } catch (err) { console.error(err); msg("m2", esc(err.message), true); }
   $("connect").disabled = false;
 }
