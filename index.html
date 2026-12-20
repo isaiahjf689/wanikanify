@@ -674,7 +674,10 @@ function ankiAddUrl(c) {
   const p = ["type=" + encodeURIComponent(type), "deck=" + encodeURIComponent(deck)];
   for (const k in flds) p.push("fld" + encodeURIComponent(k) + "=" + encodeURIComponent(flds[k]));
   p.push("tags=" + encodeURIComponent("wanikanify"));
-  p.push("x-success=" + encodeURIComponent(location.href));
+  // In an installed PWA, x-success would reopen the https URL in Safari (iOS can't deep-link back
+  // into a standalone app), kicking you out of the PWA. So only ask Anki to return in a browser tab.
+  const standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  if (!standalone) p.push("x-success=" + encodeURIComponent(location.href));
   return "anki://x-callback-url/addnote?" + p.join("&");
 }
 function toAnki(c, bt) {
