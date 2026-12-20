@@ -1,6 +1,6 @@
 // Wanikanify service worker — offline shell + update-on-reload.
 // Bump VERSION on every deploy so clients detect and pull the new build.
-const VERSION = "2026-12-20e";
+const VERSION = "2026-12-20f";
 const CACHE = "wanikanify-" + VERSION;
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 const LIBS = [
@@ -32,7 +32,7 @@ self.addEventListener("fetch", e => {
   let url;
   try { url = new URL(req.url); } catch (_) { return; }
   // Live data: always hit the network, never cache (WaniKani API/images, Jotoba dictionary).
-  if (/(^|\.)wanikani\.com$|(^|\.)jotoba\.de$/.test(url.hostname)) return;
+  if (/(^|\.)wanikani\.com$|(^|\.)jotoba\.de$|(^|\.)kanjiapi\.dev$/.test(url.hostname)) return;
   // App HTML: network-first so new deploys show immediately; fall back to cache offline.
   if (req.mode === "navigate" || req.destination === "document") {
     e.respondWith((async () => {

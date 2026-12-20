@@ -218,8 +218,8 @@
     <h2><span class="num">2</span>Break a vocab set into radicals, kanji & vocab</h2>
     <div class="msg" id="c5_wait">Connect WaniKani above first.</div>
     <div id="c5_body" hidden>
-      <div class="row"><input id="c5_search" type="search" placeholder="Find WaniKani vocab — 日本, 食べる… (commas for bulk)"></div>
-      <div class="msg" id="c5_msg">Pick the vocab you want. It'll pull every kanji and radical they're built from.</div>
+      <div class="row"><input id="c5_search" type="search" placeholder="Find any word — 日本, 食べる, English… (commas for bulk)"></div>
+      <div class="msg" id="c5_msg">Pick any words. WaniKani supplies the kanji & radicals it teaches; a kanji it doesn't teach still gets a basic card.</div>
       <div id="c5_results"></div>
       <h3 class="cards">Your vocab set (<span id="c5_count">0</span>)</h3>
       <div id="c5_set"></div>
@@ -878,11 +878,11 @@ $("c_build").onclick = async () => {
 $("c_save").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(cBuilt); a.download = cBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 $("c_share").onclick = () => navigator.share({ files: [cBuilt] }).catch(() => {});
 
-// ---- Breakdown mode (radicals -> kanji -> vocab) ----
+// ---- Breakdown mode (any vocab -> radicals/kanji/vocab via WaniKani) ----
 let bdSet = [], bdRes = [], bdOut = null, bdBuilt = null, wkProg = null;
 const c5Update = () => { const ok = !!idx; $("c5_body").hidden = !ok; $("c5_wait").hidden = ok; };
 const srsName = st => st >= 9 ? "Burned" : st >= 8 ? "Enlightened" : st >= 7 ? "Master" : st >= 5 ? "Guru" : st >= 1 ? "Apprentice" : "Lesson";
-const known = s => { const p = wkProg && wkProg.get(s.id); return !!(p && (p.passed || p.stage >= 5)); };
+const known = s => { const p = s && s.id && wkProg && wkProg.get(s.id); return !!(p && (p.passed || p.stage >= 5)); };
 
 async function fetchAssignments(token) {
   let url = "https://api.wanikani.com/v2/assignments", m = new Map();
@@ -902,58 +902,52 @@ async function ensureProgress() {
   return wkProg;
 }
 
-// WaniKani vocab search (needs the WK subject so we can decompose it).
-function wkVocabBest(t) {
-  const key = t.replace(/^〜/, "");
-  if (idx.vocab.has(key)) return idx.vocab.get(key);
-  const low = t.toLowerCase();
-  for (const s of idx.vocab.values()) if (s.chars && (s.chars.includes(t) || s.meanings.join(" ").toLowerCase() === low)) return s;
-  return null;
-}
-function bdSearch() {
+// Search ANY word via the dictionary (not limited to WaniKani vocab).
+async function bdSearch() {
   const raw = $("c5_search").value.trim(), box = $("c5_results");
-  if (!idx || !raw) { box.innerHTML = ""; return; }
+  if (!raw) { box.innerHTML = ""; return; }
   const terms = raw.split(/[,\u3001\uFF0C]/).map(s => s.trim()).filter(Boolean);
-  if (terms.length > 1) {
-    let n = 0; for (const t of terms) { const s = wkVocabBest(t); if (s) { const b = bdSet.length; addToSet(s); if (bdSet.length > b) n++; } }
-    box.innerHTML = `<div class="none">Added ${n} of ${terms.length} to your set (WaniKani vocab only).</div>`;
-    return;
-  }
-  const q = terms[0].toLowerCase(); bdRes = [];
-  for (const s of idx.vocab.values()) { if (!s.chars) continue; const read = s.readings.map(r => r.reading).join(" "); if (s.chars.includes(terms[0]) || read.includes(terms[0]) || s.meanings.join(" ").toLowerCase().includes(q)) { bdRes.push(s); if (bdRes.length >= 20) break; } }
-  box.innerHTML = bdRes.length ? bdRes.map((s, i) => `<div class="resrow"><div><b>${esc(s.chars)}</b><span class="rd">${esc((s.readings[0] || {}).reading || "")}</span><div class="mn">${esc(s.meanings.slice(0, 3).join(", "))}</div></div><button data-i="${i}">Add</button></div>`).join("") : '<div class="none">No WaniKani vocab match for that.</div>';
+  box.innerHTML = '<div class="none">Searching\u2026</div>';
+  try {
+    if (terms.length > 1) {
+      let n = 0;
+      for (const t of terms) { try { const w = (await jotoba(t)).map(mapWord).filter(x => x.word).sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0))[0]; if (w) { const b = bdSet.length; addToSet(w); if (bdSet.length > b) n++; } } catch (_) {} }
+      box.innerHTML = `<div class="none">Added ${n} of ${terms.length} to your set.</div>`; return;
+    }
+    const words = (await jotoba(terms[0])).map(mapWord).filter(x => x.word);
+    words.sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0));
+    bdRes = words.slice(0, 20);
+  } catch (e) { box.innerHTML = '<div class="none">Couldn\'t reach the dictionary. Try again or add from WaniKani.</div>'; return; }
+  box.innerHTML = bdRes.length ? bdRes.map((c, i) => `<div class="resrow"><div><b>${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span><div class="mn">${esc(c.meaning)}</div></div><button data-i="${i}">Add</button></div>`).join("") : '<div class="none">No matches.</div>';
   box.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => addToSet(bdRes[+b.dataset.i]));
 }
-$("c5_search").oninput = () => { clearTimeout(window._bdt); window._bdt = setTimeout(bdSearch, 250); };
+$("c5_search").oninput = () => { clearTimeout(window._bdt); window._bdt = setTimeout(bdSearch, 300); };
 
-function addToSet(s) { if (!bdSet.some(x => x.id === s.id)) { bdSet.push(s); renderSet(); } }
+function addToSet(c) { if (!bdSet.some(x => x.word === c.word && x.reading === c.reading)) { bdSet.push({ word: c.word, reading: c.reading, meaning: c.meaning }); renderSet(); } }
 function renderSet() {
   $("c5_count").textContent = bdSet.length;
-  $("c5_set").innerHTML = bdSet.map((s, i) => `<div class="card c-v"><div class="w">${esc(s.chars)} <span class="rd">${esc((s.readings[0] || {}).reading || "")}</span><button class="rm" data-i="${i}">\u2715</button></div><div class="m">${esc(s.meanings.slice(0, 2).join(", "))}</div></div>`).join("");
+  $("c5_set").innerHTML = bdSet.map((c, i) => `<div class="card c-v"><div class="w">${esc(c.word)} <span class="rd">${esc(c.reading)}</span><button class="rm" data-i="${i}">\u2715</button></div><div class="m">${esc(c.meaning)}</div></div>`).join("");
   $("c5_set").querySelectorAll(".rm").forEach(b => b.onclick = () => { bdSet.splice(+b.dataset.i, 1); renderSet(); });
   $("c5_break").disabled = !bdSet.length;
   $("c5_out").hidden = true; bdBuilt = null; $("c5_dl").hidden = true;
 }
 
-function decompose(vocabList) {
-  const rads = new Map(), kanji = new Map(), vocab = new Map();
-  for (const v of vocabList) {
-    vocab.set(v.id, v);
-    const kids = (v.parts || []).map(id => idx.byId.get(id)).filter(k => k && k.type === "kanji");
-    const ks = kids.length ? kids : [...new Set(v.chars.match(KANJI_RE) || [])].map(c => idx.kanji.get(c)).filter(Boolean);
-    for (const k of ks) {
-      kanji.set(k.id, k);
-      for (const rid of (k.parts || [])) { const r = idx.byId.get(rid); if (r) rads.set(r.id, r); }
+function decompose(list) {
+  const rads = new Map(), wk = new Map(), unk = new Map(), vocab = [];
+  for (const it of list) {
+    vocab.push({ chars: it.word, reading: it.reading, meaning: it.meaning, wk: idx.vocab.get(it.word) || null });
+    for (const kc of [...new Set(it.word.match(KANJI_RE) || [])]) {
+      const k = idx.kanji.get(kc);
+      if (k) { wk.set(kc, k); for (const rid of (k.parts || [])) { const r = idx.byId.get(rid); if (r) rads.set(r.id, r); } }
+      else unk.set(kc, kc);
     }
   }
-  return { radical: [...rads.values()], kanji: [...kanji.values()], vocabulary: [...vocab.values()] };
+  return { radical: [...rads.values()], kanji: [...wk.values()], unknown: [...unk.keys()], vocab };
 }
 
 function subjectInfoHTML(s, type, img = u => u) {
   const chip = (x, cls) => `<span class="wk-c ${cls}">${x.chars ? esc(x.chars) : (x.img ? `<img src="${esc(img(x.img))}">` : "?")}</span>${esc((x.meanings || [])[0] || "")}`;
-  if (type === "radical") {
-    return `<div class="wk-b"><div class="wk-h"><span class="wk-c rad">${s.chars ? esc(s.chars) : (s.img ? `<img src="${esc(img(s.img))}">` : "?")}</span>${esc(s.meanings.slice(0, 2).join(", "))}</div>${s.mm ? `<p><span class="lbl">Mnemonic</span>${fmtMnemonic(s.mm)}</p>` : ""}</div>`;
-  }
+  if (type === "radical") return `<div class="wk-b"><div class="wk-h"><span class="wk-c rad">${s.chars ? esc(s.chars) : (s.img ? `<img src="${esc(img(s.img))}">` : "?")}</span>${esc(s.meanings.slice(0, 2).join(", "))}</div>${s.mm ? `<p><span class="lbl">Mnemonic</span>${fmtMnemonic(s.mm)}</p>` : ""}</div>`;
   if (type === "kanji") {
     const rads = (s.parts || []).map(id => idx.byId.get(id)).filter(Boolean).map(r => chip(r, "rad")).join(" + ");
     const rd = t => s.readings.filter(r => r.type === t).map(r => r.primary ? `<b>${esc(r.reading)}</b>` : esc(r.reading)).join("\u3001");
@@ -964,47 +958,56 @@ function subjectInfoHTML(s, type, img = u => u) {
   const rd = s.readings.map(r => esc(r.reading)).join("\u3001");
   return `<div class="wk-b v">${ks ? `<div class="wk-s">${ks}</div>` : ""}<div class="wk-s">Reading: ${rd}</div><p><span class="lbl">Meaning</span>${fmtMnemonic(s.mm)}</p>${s.rm ? `<p><span class="lbl">Reading</span>${fmtMnemonic(s.rm)}</p>` : ""}</div>`;
 }
+const vocabInfoHTML = v => `<div class="wk-b v"><div class="wk-s">Reading: ${esc(v.reading)}</div><div class="wk-s">${esc(v.meaning)}</div><p class="note">Not a WaniKani vocab item \u2014 its kanji & radicals are still pulled from WaniKani; no vocab-level mnemonic.</p></div>`;
 
-function bdItemRow(s, type, i) {
+function wkRow(s, type, i) {
   const col = type === "radical" ? "b" : type === "kanji" ? "k" : "v";
   const ch = s.chars ? esc(s.chars) : (s.img ? `<img class="rimg" src="${esc(s.img)}">` : "?");
   const kn = known(s), p = wkProg && wkProg.get(s.id);
   const badge = kn ? `<span class="knownbadge">${p ? srsName(p.stage) : "known"}</span>` : "";
   return `<div class="bdi c-${col}"><label class="bdihdr"><input type="checkbox" data-t="${type}" data-i="${i}" ${kn ? "" : "checked"}><span class="ch">${ch}</span><b>${esc(s.meanings.slice(0, 2).join(", "))}</b>${badge}</label><details><summary>info</summary>${subjectInfoHTML(s, type)}</details></div>`;
 }
+const unkRow = (ch, i) => `<div class="bdi c-k"><label class="bdihdr"><input type="checkbox" data-t="unknown" data-i="${i}" checked><span class="ch">${esc(ch)}</span><b>not taught by WaniKani</b><span class="knownbadge">basic card</span></label><div class="note" style="padding:4px 0 0">Meanings/readings come from a kanji dictionary; no radicals or mnemonic.</div></div>`;
+function vocRow(v, i) {
+  if (v.wk) return wkRow(v.wk, "vocab", i).replace('data-t="vocab"', 'data-t="vocab"');
+  return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-t="vocab" data-i="${i}" checked><span class="ch">${esc(v.chars)}</span><b>${esc(v.meaning.split(", ").slice(0, 2).join(", "))}</b><span class="knownbadge">not in WK</span></label><details><summary>info</summary>${vocabInfoHTML(v)}</details></div>`;
+}
 
 $("c5_break").onclick = async () => {
   if (!bdSet.length) return;
   $("c5_break").disabled = true; msg("c5_bmsg", "Breaking down & checking your WaniKani progress\u2026");
-  try { await ensureProgress(); } catch (e) { console.error(e); msg("c5_bmsg", "Couldn't load your WaniKani progress (" + esc(e.message) + ") \u2014 nothing will be pre-unticked.", true); wkProg = new Map(); }
+  try { await ensureProgress(); } catch (e) { console.error(e); msg("c5_bmsg", "Couldn't load your WaniKani progress (" + esc(e.message) + ") \u2014 nothing pre-unticked.", true); wkProg = new Map(); }
   bdOut = decompose(bdSet);
-  const fill = (id, arr, type, cntId) => {
-    $(cntId).textContent = arr.length;
-    $(id).innerHTML = arr.map((s, i) => bdItemRow(s, type, i)).join("");
-  };
-  fill("c5_rads", bdOut.radical, "radical", "c5_nr");
-  fill("c5_kanji", bdOut.kanji, "kanji", "c5_nk");
-  fill("c5_vocab", bdOut.vocabulary, "vocabulary", "c5_nv");
+  $("c5_nr").textContent = bdOut.radical.length;
+  $("c5_nk").textContent = bdOut.kanji.length + bdOut.unknown.length;
+  $("c5_nv").textContent = bdOut.vocab.length;
+  $("c5_rads").innerHTML = bdOut.radical.map((s, i) => wkRow(s, "radical", i)).join("");
+  $("c5_kanji").innerHTML = bdOut.kanji.map((s, i) => wkRow(s, "kanji", i)).join("") + bdOut.unknown.map((ch, i) => unkRow(ch, i)).join("");
+  $("c5_vocab").innerHTML = bdOut.vocab.map((v, i) => vocRow(v, i)).join("");
   $("c5_out").hidden = false; $("c5_dl").hidden = true; bdBuilt = null;
-  const kn = [...bdOut.radical, ...bdOut.kanji, ...bdOut.vocabulary].filter(known).length;
-  msg("c5_bmsg", `${bdOut.radical.length} radicals \u00b7 ${bdOut.kanji.length} kanji \u00b7 ${bdOut.vocabulary.length} vocab \u2014 ${kn} already learned (unticked).`);
+  const kn = [...bdOut.radical, ...bdOut.kanji, ...bdOut.vocab.map(v => v.wk).filter(Boolean)].filter(known).length;
+  msg("c5_bmsg", `${bdOut.radical.length} radicals \u00b7 ${bdOut.kanji.length + bdOut.unknown.length} kanji (${bdOut.unknown.length} not in WK) \u00b7 ${bdOut.vocab.length} vocab \u2014 ${kn} already learned.`);
   $("c5_break").disabled = false;
 };
 
-function checkedOf(type, listId) {
-  const arr = type === "radical" ? bdOut.radical : type === "kanji" ? bdOut.kanji : bdOut.vocabulary;
+function checkedOf(type, listId, arr) {
   const out = [];
-  $(listId).querySelectorAll('input[type=checkbox]').forEach(cb => { if (cb.checked) out.push(arr[+cb.dataset.i]); });
+  $(listId).querySelectorAll('input[data-t="' + type + '"]').forEach(cb => { if (cb.checked) out.push(arr[+cb.dataset.i]); });
   return out;
+}
+async function kanjiApiCard(ch) {
+  let meanings = [], on = [], kun = [];
+  try { const r = await fetch("https://kanjiapi.dev/v1/kanji/" + encodeURIComponent(ch)); if (r.ok) { const d = await r.json(); meanings = d.meanings || []; on = d.on_readings || []; kun = d.kun_readings || []; } } catch (_) {}
+  const info = `<div class="wk-b"><div class="wk-s">${on.length ? "On: " + on.map(esc).join("\u3001") : ""}${on.length && kun.length ? " \u00b7 " : ""}${kun.length ? "Kun: " + kun.map(esc).join("\u3001") : ""}</div><p class="note">Not in WaniKani \u2014 no radical breakdown or mnemonic.</p></div>`;
+  return { chars: ch, reading: (on[0] || kun[0] || ""), meaning: meanings.slice(0, 3).join(", ") || "(not in WaniKani)", type: "kanji", info };
 }
 $("c5_build").onclick = async () => {
   if (!bdOut) return;
-  const selR = checkedOf("radical", "c5_rads"), selK = checkedOf("kanji", "c5_kanji"), selV = checkedOf("vocabulary", "c5_vocab");
-  if (!selR.length && !selK.length && !selV.length) return msg("c5_m", "Nothing ticked to build.", true);
+  const selR = checkedOf("radical", "c5_rads", bdOut.radical), selK = checkedOf("kanji", "c5_kanji", bdOut.kanji), selU = checkedOf("unknown", "c5_kanji", bdOut.unknown), selV = checkedOf("vocab", "c5_vocab", bdOut.vocab);
+  if (!selR.length && !selK.length && !selU.length && !selV.length) return msg("c5_m", "Nothing ticked to build.", true);
   $("c5_build").disabled = true; msg("c5_m", "Building\u2026 phones can take a moment.");
   await new Promise(r => setTimeout(r, 30));
   try {
-    // embed radical images (front + inside kanji info)
     const urls = new Set();
     for (const s of selR) if (!s.chars && s.img) urls.add(s.img);
     for (const s of selK) for (const rid of (s.parts || [])) { const r = idx.byId.get(rid); if (r && !r.chars && r.img) urls.add(r.img); }
@@ -1013,13 +1016,14 @@ $("c5_build").onclick = async () => {
     const cards = [];
     for (const s of selR) cards.push({ chars: s.chars || `<img src="${im(s.img)}">`, reading: "", meaning: s.meanings.slice(0, 3).join(", "), type: "radical", info: subjectInfoHTML(s, "radical", im) });
     for (const s of selK) { const pr = (s.readings.find(r => r.primary) || s.readings[0] || {}).reading || ""; cards.push({ chars: s.chars, reading: pr, meaning: s.meanings.slice(0, 3).join(", "), type: "kanji", info: subjectInfoHTML(s, "kanji", im) }); }
-    for (const s of selV) cards.push({ chars: s.chars, reading: (s.readings[0] || {}).reading || "", meaning: s.meanings.slice(0, 3).join(", "), type: "vocabulary", info: subjectInfoHTML(s, "vocabulary", im) });
+    for (const ch of selU) cards.push(await kanjiApiCard(ch));
+    for (const v of selV) { if (v.wk) { const s = v.wk; cards.push({ chars: s.chars, reading: (s.readings[0] || {}).reading || "", meaning: s.meanings.slice(0, 3).join(", "), type: "vocabulary", info: subjectInfoHTML(s, "vocabulary", im) }); } else cards.push({ chars: v.chars, reading: v.reading, meaning: v.meaning, type: "vocabulary", info: vocabInfoHTML(v) }); }
     const deckName = $("c5_deck").value.trim() || "WK breakdown";
     const out = await buildBreakdownApkg(cards, await sqlReady, deckName);
     bdBuilt = new File([out], deckName + ".apkg", { type: "application/octet-stream" });
     $("c5_dl").hidden = false;
     $("c5_share").hidden = !(navigator.canShare && navigator.canShare({ files: [bdBuilt] }));
-    msg("c5_m", `Ready \u00b7 ${cards.length} cards (${selR.length} radical, ${selK.length} kanji, ${selV.length} vocab)`);
+    msg("c5_m", `Ready \u00b7 ${cards.length} cards (${selR.length} radical, ${selK.length + selU.length} kanji, ${selV.length} vocab)`);
   } catch (err) { console.error(err); msg("c5_m", "Build failed: " + esc(err.message), true); }
   $("c5_build").disabled = false;
 };
