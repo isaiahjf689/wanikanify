@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#ff00aa">
+<meta name="theme-color" content="#6e4f93">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -96,6 +96,25 @@
   .bdi details > summary { cursor:pointer; color:var(--mut); font-size:13px; margin-top:6px; }
   .card.c-v { border-left:4px solid var(--voc); }
   h3.sec-b { color:var(--rad); } h3.sec-k { color:var(--kan); } h3.sec-v { color:var(--voc); }
+  /* ===== Japanese theme (washi + torii, keeps WK type colors) ===== */
+  :root { --bg:#f3efe6; --card:#fffdf8; --fg:#34302a; --mut:#9c9484; --line:#eae2d2; }
+  body { background:var(--bg); }
+  header { background:linear-gradient(135deg,#6e4f93 0%,#9b5887 52%,#c56f84 100%); }
+  header h1 { letter-spacing:2px; }
+  .step { box-shadow:0 8px 24px rgba(74,52,38,.07); border:1px solid #efe8d9; }
+  button { background:#6e4f93; box-shadow:0 4px 12px rgba(110,79,147,.22); }
+  button:active { box-shadow:0 2px 6px rgba(110,79,147,.22); }
+  button.big { background:#8a5aa0; box-shadow:0 5px 16px rgba(138,90,160,.24); }
+  button.grey { background:#7d7467; }
+  .ak, .ak2, .card .ak2 { background:#8a5aa0; }
+  .tabs2 .tab { box-shadow:0 3px 10px rgba(74,52,38,.06); }
+  .tabs2 .tab.active { background:#6e4f93; }
+  #s1 .num { background:#6f9bb0; } #s2 .num { background:#9b5887; } #s3 .num { background:#6e4f93; }
+  .tile.v { background:#8a5aa0; } .tile.k { background:#9b5887; }
+  #updateBar { background:#c8574a; box-shadow:0 4px 16px rgba(200,87,74,.32); }
+  .pick.ok { border-color:#8a5aa0; color:var(--fg); }
+  footer { position:relative; padding-top:120px; }
+  footer::before { content:""; position:absolute; left:50%; bottom:40px; transform:translateX(-50%); width:140px; height:110px; opacity:.14; pointer-events:none; background:url("torii.svg") no-repeat center/contain; }
 </style>
 </head>
 <body>
@@ -219,7 +238,7 @@
     <div class="msg" id="c5_wait">Connect WaniKani above first.</div>
     <div id="c5_body" hidden>
       <details class="more" id="c5_pdfbox">
-        <summary>\uD83D\uDCC4 Import vocab from a PDF</summary>
+        <summary>📄 Import vocab from a PDF</summary>
         <label class="pick" id="c5_pick"><span id="c5_pickTxt">Tap to choose a PDF</span><input id="c5_file" type="file" accept="application/pdf,.pdf"></label>
         <div class="msg" id="c5_pmsg">Pulls the text, splits it into words, and lists them to pick from. Needs a text PDF (not a scan). First run downloads a ~15MB tokenizer dictionary.</div>
         <div id="c5_parsed"></div>
