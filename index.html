@@ -877,7 +877,6 @@ $("c_build").onclick = async () => {
 };
 $("c_save").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(cBuilt); a.download = cBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 $("c_share").onclick = () => navigator.share({ files: [cBuilt] }).catch(() => {});
-setMode("enhance");
 
 // ---- Breakdown mode (radicals -> kanji -> vocab) ----
 let bdSet = [], bdRes = [], bdOut = null, bdBuilt = null, wkProg = null;
@@ -1026,6 +1025,9 @@ $("c5_build").onclick = async () => {
 };
 $("c5_save").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(bdBuilt); a.download = bdBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 $("c5_share").onclick = () => navigator.share({ files: [bdBuilt] }).catch(() => {});
+
+// Set the initial tab last, once every mode's handlers (incl. c5Update) are defined.
+setMode("enhance");
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
 <script>
