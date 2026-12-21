@@ -149,6 +149,7 @@
   .kw button { background: none; color: var(--mut); border: none; padding: 0 2px; font-size: 13px; box-shadow: none; min-width: 0; }
   .fieldpick { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid #eee5d4; font-size: 14px; }
   .fieldpick .rd { color: var(--mut); }
+  .tdk { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #c08a3e; border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
   .bdi .pgbtn { display: inline-block; margin: 2px 0 2px 30px; background: #efe7d6; color: var(--ink); border: 1px solid #e0d6c2; border-radius: 8px; padding: 3px 11px; font-size: 12px; font-weight: 600; box-shadow: none; }
   .seenrow { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); margin: 10px 0; }
 </style>
@@ -1378,13 +1379,18 @@ async function pdfPages(file) {
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
   _c5pdf = pdf;
+  // Boilerplate detection is conservative so it is safe on non-Tadoku PDFs: only the
+  // first 2 / last 3 pages count, and a page is flagged on a STRONG marker alone or
+  // two+ WEAK ones (a lone footer URL won't flag a page). Pages are flagged, not skipped.
+  const STRONG = /Tadoku|tadoku\.org|creativecommons|クリエイティブ・コモンズ|CC\s*BY|改変禁止|多読|発行日/i;
+  const WEAK = [/読む前に/, /ライセンス/i, /licensed/i, /https?:\/\//i, /監修/, /NPO/];
   const pages = [];
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
     const items = (await page.getTextContent()).items.filter(i => i.str && i.str.trim());
-    // Skip Tadoku boilerplate pages (rules / how-to / license) — never in the story.
     const rawPage = items.map(i => i.str).join(" ");
-    if (/多読|読む前に|Tadoku|クリエイティブ・コモンズ|creativecommons|ライセンス|licensed|CC\s*BY|https?:\/\//i.test(rawPage)) continue;
+    const edge = p <= 2 || p > pdf.numPages - 3;
+    const boiler = edge && (STRONG.test(rawPage) || WEAK.filter(re => re.test(rawPage)).length >= 2);
     // Drop furigana: small kana runs printed above kanji. Body = most common size.
     const hist = new Map();
     for (const i of items) { const key = Math.round((i.height || 0) * 2) / 2; hist.set(key, (hist.get(key) || 0) + i.str.length); }
@@ -1392,7 +1398,7 @@ async function pdfPages(file) {
     for (const [k, n] of hist) if (n > best) { best = n; body = k; }
     const kept = body > 0 ? items.filter(i => (i.height || 0) >= body * 0.8) : items;
     const text = kept.map(i => i.str).join(" ").trim();
-    if (text) pages.push({ page: p, text });
+    if (text) pages.push({ page: p, text, boiler });
   }
   return pages;
 }
@@ -1417,14 +1423,15 @@ async function buildVocab(pages) {
     const words = toks ? kuromojiWords(toks) : tinyWords(pg.text);
     for (const { word, reading } of words) {
       let e = map.get(word);
-      if (!e) { e = { word, reading, freq: 0, page: pg.page }; map.set(word, e); }
+      if (!e) { e = { word, reading, freq: 0, page: pg.page, boilerOnly: true }; map.set(word, e); }
       e.freq++;
+      if (!pg.boiler) e.boilerOnly = false; // seen in real content -> not boilerplate-only
     }
   }
   const kanjiReadings = new Set();
   for (const e of map.values()) if (/[\u4e00-\u9faf]/.test(e.word) && e.reading) kanjiReadings.add(e.reading);
   for (const [k, e] of [...map]) if (!/[\u4e00-\u9faf]/.test(e.word) && kanjiReadings.has(e.word)) map.delete(k);
-  return [...map.values()].sort((a, b) => b.freq - a.freq);
+  return [...map.values()].sort((a, b) => (a.page - b.page) || (b.freq - a.freq));
 }
 // Fallback if the dictionary can't load: dictionary-free split, no POS/readings.
 function tinyWords(text) {
@@ -1451,7 +1458,7 @@ $("c5_file").onchange = async e => {
     pdfVocab = await buildVocab(pages);
     try { await ensureProgress(); } catch (_) {}
     renderParsed();
-    msg("c5_pmsg", `Found ${pdfVocab.length} words (most frequent first). Tap a page tag to see the word in the book; untick junk & words you know, then add.`);
+    msg("c5_pmsg", `Found ${pdfVocab.length} words (in page order). Tap a page tag to see the word in the book. Words likely from front/back matter are flagged "Tadoku?" and pre-unticked \u2014 re-tick if you want them.`);
   } catch (err) { console.error(err); msg("c5_pmsg", "Couldn't parse that PDF: " + esc(err.message), true); }
 };
 function renderParsed() {
@@ -1461,9 +1468,11 @@ function renderParsed() {
     const reading = wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading;
     const mean = wk ? wk.meanings.slice(0, 2).join(", ") : "";
     const kn = (wk && known(wk)) || knownWords.has(w.word);
+    const untick = kn || w.boilerOnly;
     const badge = kn ? `<span class="knownbadge">${(wk && known(wk)) ? srsName(wkProg.get(wk.id).stage) : "known"}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
+    const tdk = w.boilerOnly ? `<span class="tdk">Tadoku?</span>` : "";
     const pg = w.page ? `<button class="pgbtn" data-pg="${w.page}">p${w.page}</button>` : "";
-    return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${kn ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}<span class="knownbadge">\u00d7${w.freq}</span></label>${pg}</div>`;
+    return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span></label>${pg}</div>`;
   }).join("");
   $("c5_parsed").querySelectorAll("button.pgbtn").forEach(b => b.onclick = () => viewParsePage(+b.dataset.pg));
 }
