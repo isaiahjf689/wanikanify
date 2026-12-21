@@ -1285,6 +1285,49 @@ setMode("enhance");
 const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
 let pdfVocab = [];
+const KUROMOJI_JS = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js";
+const KUROMOJI_DICT = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/";
+let _kuroWorker = null;
+// Run kuromoji in a Web Worker: the 15MB dictionary downloads + builds off the
+// main thread, so the UI never freezes and iOS won't kill the app mid-build.
+function kuroTokenize(text) {
+  return new Promise((resolve, reject) => {
+    if (!_kuroWorker) {
+      const code = `
+        var TK=null, BUILDING=false, Q=[];
+        self.onmessage=function(ev){
+          var d=ev.data;
+          if(TK){ send(d.text); return; }
+          Q.push(d.text);
+          if(BUILDING) return;
+          BUILDING=true;
+          try{ importScripts(d.js); }catch(e){ self.postMessage({error:"dictionary script failed to load"}); BUILDING=false; return; }
+          kuromoji.builder({dicPath:d.dict}).build(function(err,tk){
+            BUILDING=false;
+            if(err){ self.postMessage({error:String(err&&err.message||err)}); return; }
+            TK=tk; self.postMessage({ready:true});
+            var p=Q.splice(0); for(var i=0;i<p.length;i++) send(p[i]);
+          });
+          function send(t){
+            try{
+              var toks=TK.tokenize(t).map(function(x){return {pos:x.pos,pd1:x.pos_detail_1,base:x.basic_form,surf:x.surface_form,read:x.reading};});
+              self.postMessage({tokens:toks});
+            }catch(e){ self.postMessage({error:String(e&&e.message||e)}); }
+          }
+        };`;
+      _kuroWorker = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+    }
+    const w = _kuroWorker;
+    const onmsg = e => {
+      if (e.data && e.data.ready) { msg("c5_pmsg", "Dictionary ready \u2014 tokenizing\u2026"); return; }
+      w.removeEventListener("message", onmsg); w.removeEventListener("error", onerr);
+      if (e.data && e.data.error) reject(new Error(e.data.error)); else resolve(e.data.tokens);
+    };
+    const onerr = e => { w.removeEventListener("message", onmsg); w.removeEventListener("error", onerr); reject(new Error(e.message || "worker error")); };
+    w.addEventListener("message", onmsg); w.addEventListener("error", onerr);
+    w.postMessage({ text, js: KUROMOJI_JS, dict: KUROMOJI_DICT });
+  });
+}
 const kataToHira = s => (s || "").replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
 async function pdfText(file) {
@@ -1294,17 +1337,31 @@ async function pdfText(file) {
   for (let p = 1; p <= pdf.numPages; p++) { const page = await pdf.getPage(p); const tc = await page.getTextContent(); text += tc.items.map(i => i.str).join(" ") + "\n"; }
   return text;
 }
-function extractVocab(text) {
+function extractVocab(tokens) {
+  const map = new Map();
+  for (const t of tokens) {
+    if (!/^(名詞|動詞|形容詞|副詞)/.test(t.pos)) continue;
+    if (["非自立", "代名詞", "数", "接尾"].includes(t.pd1)) continue;
+    const base = (t.base && t.base !== "*") ? t.base : t.surf;
+    if (!/[\u4e00-\u9faf\u3040-\u30ff]/.test(base)) continue;
+    if (/^[\u3040-\u309f]$/.test(base)) continue; // lone hiragana = usually noise
+    const e = map.get(base) || { word: base, reading: kataToHira(t.read && t.read !== "*" ? t.read : ""), freq: 0 };
+    e.freq++; map.set(base, e);
+  }
+  return [...map.values()].sort((a, b) => b.freq - a.freq);
+}
+// Fallback if the dictionary can't load: dictionary-free split, no POS/readings.
+function extractVocabTiny(text) {
   const seg = new TinySegmenter().segment(text), map = new Map();
   for (const raw of seg) {
     const w = (raw || "").trim();
     if (!w) continue;
-    if (!/^[\u3040-\u30ff\u4e00-\u9faf\u30fc]+$/.test(w)) continue;   // JP only: drop latin/digits/punct/space
+    if (!/^[\u3040-\u30ff\u4e00-\u9faf\u30fc]+$/.test(w)) continue;
     const hasKanji = /[\u4e00-\u9faf]/.test(w);
     const isKata = /^[\u30a1-\u30ff\u30fc]{2,}$/.test(w);
-    if (w.length < 2 && !hasKanji) continue;                             // drop lone kana
+    if (w.length < 2 && !hasKanji) continue;
     const kanaOnly = !hasKanji && !isKata;
-    if (kanaOnly && !(idx && idx.vocab.get(w))) continue;                // hiragana words: keep only if WaniKani knows them
+    if (kanaOnly && !(idx && idx.vocab.get(w))) continue;
     const e = map.get(w) || { word: w, reading: "", freq: 0 };
     e.freq++; map.set(w, e);
   }
@@ -1314,11 +1371,13 @@ $("c5_file").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   if (!window.pdfjsLib) return msg("c5_pmsg", "PDF library didn't load \u2014 check your connection and reload.", true);
   $("c5_pickTxt").textContent = f.name; $("c5_pick").classList.add("ok");
-  msg("c5_pmsg", "Reading the PDF\u2026");
+  msg("c5_pmsg", "Reading the PDF & loading the dictionary (~15MB, once per session)\u2026 the app stays responsive, so give it a moment.");
   try {
     const text = await pdfText(f);
     if (!text.replace(/\s/g, "")) { msg("c5_pmsg", "No selectable text found \u2014 looks like a scanned/image PDF, which would need OCR first.", true); return; }
-    pdfVocab = extractVocab(text);
+    let tokens = null;
+    try { tokens = await kuroTokenize(text); } catch (e) { console.warn("kuromoji unavailable, using fallback:", e); }
+    pdfVocab = tokens ? extractVocab(tokens) : extractVocabTiny(text);
     try { await ensureProgress(); } catch (_) {}
     renderParsed();
     msg("c5_pmsg", `Found ${pdfVocab.length} words (most frequent first). Untick junk & words you know, then add.`);
