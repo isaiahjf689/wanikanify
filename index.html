@@ -149,6 +149,8 @@
   .kw button { background: none; color: var(--mut); border: none; padding: 0 2px; font-size: 13px; box-shadow: none; min-width: 0; }
   .fieldpick { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid #eee5d4; font-size: 14px; }
   .fieldpick .rd { color: var(--mut); }
+  .bdi.is-known { background: #edf6ed; }
+  .kmark { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #4a9d5b; border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
   .tdk { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #c08a3e; border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
   .blbtn { background: none; border: none; color: #b4544a; font-size: 14px; padding: 0 4px; box-shadow: none; min-width: 0; opacity: .7; vertical-align: middle; }
   .kresolve { margin: 3px 0 2px 30px; background: #ece3f2; color: #7a3fb0; border: 1px solid #ddcfe6; border-radius: 8px; padding: 3px 11px; font-size: 12px; font-weight: 600; box-shadow: none; }
@@ -1527,14 +1529,14 @@ function renderParsed() {
     const formKnown = w.form && (knownWords.has(w.form) || (fwk && known(fwk)));
     const kn = (wk && known(wk)) || knownWords.has(w.word) || formKnown;
     const untick = kn || w.boilerOnly;
-    const badge = kn ? `<span class="knownbadge">${(wk && known(wk)) ? srsName(wkProg.get(wk.id).stage) : "known"}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
+    const badge = kn ? `<span class="kmark">\u2713 ${(wk && known(wk)) ? srsName(wkProg.get(wk.id).stage) : "known"}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
     const tdk = w.boilerOnly ? `<span class="tdk">Tadoku?</span>` : "";
     const pg = (w.pages && w.pages.length) ? `<div class="pgrow">${w.pages.map(p => `<button class="pgbtn" data-pg="${p}">p${p}</button>`).join("")}</div>` : "";
     const kana = !/[一-鿿々]/.test(w.word);
     const formUI = !kana ? "" : (w.form
       ? `<div class="kform">\u2192 <b>${esc(w.form)}</b> <button class="kclear" data-i="${i}">\u2715</button></div>`
       : `<button class="kresolve" data-i="${i}">kanji form?</button><div class="kpick" id="kpick${i}"></div>`);
-    return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span><button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button></label>${pg}${formUI}</div>`;
+    return `<div class="bdi c-v${kn ? " is-known" : ""}"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span><button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button></label>${pg}${formUI}</div>`;
   }).join("");
   $("c5_parsed").querySelectorAll("button.pgbtn").forEach(b => b.onclick = () => viewParsePage(+b.dataset.pg));
   $("c5_parsed").querySelectorAll("button.blbtn").forEach(b => b.onclick = async () => {
