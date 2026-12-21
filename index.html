@@ -150,7 +150,10 @@
   .fieldpick { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid #eee5d4; font-size: 14px; }
   .fieldpick .rd { color: var(--mut); }
   .tdk { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #c08a3e; border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
-  .bdi .pgbtn { display: inline-block; margin: 2px 0 2px 30px; background: #efe7d6; color: var(--ink); border: 1px solid #e0d6c2; border-radius: 8px; padding: 3px 11px; font-size: 12px; font-weight: 600; box-shadow: none; }
+  .pgrow { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 4px 30px; margin-top: 2px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .pgrow::-webkit-scrollbar { height: 5px; }
+  .pgrow::-webkit-scrollbar-thumb { background: #d8cfbf; border-radius: 3px; }
+  .pgbtn { flex: 0 0 auto; background: #efe7d6; color: var(--ink); border: 1px solid #e0d6c2; border-radius: 8px; padding: 3px 11px; font-size: 12px; font-weight: 600; box-shadow: none; }
   .seenrow { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); margin: 10px 0; }
 </style>
 </head>
@@ -1423,20 +1426,16 @@ async function buildVocab(pages) {
     const words = toks ? kuromojiWords(toks) : tinyWords(pg.text);
     for (const { word, reading } of words) {
       let e = map.get(word);
-      if (!e) { e = { word, reading, freq: 0, page: pg.page, pageBoiler: pg.boiler, storySeen: false }; map.set(word, e); }
-      e.freq++;
-      if (!pg.boiler) {
-        // first time we see it in real content: re-anchor page/sort to the story page
-        if (!e.storySeen && e.pageBoiler) { e.page = pg.page; e.pageBoiler = false; }
-        e.storySeen = true;
-      }
+      if (!e) { e = { word, reading, freq: 0, pages: new Set(), storySeen: false }; map.set(word, e); }
+      e.freq++; e.pages.add(pg.page);
+      if (!pg.boiler) e.storySeen = true;
     }
   }
   const kanjiReadings = new Set();
   for (const e of map.values()) if (/[\u4e00-\u9faf]/.test(e.word) && e.reading) kanjiReadings.add(e.reading);
   for (const [k, e] of [...map]) if (!/[\u4e00-\u9faf]/.test(e.word) && kanjiReadings.has(e.word)) map.delete(k);
-  for (const e of map.values()) e.boilerOnly = !e.storySeen; // flag only words that never appear in real content
-  return [...map.values()].sort((a, b) => (a.page - b.page) || (b.freq - a.freq));
+  const out = [...map.values()].map(e => ({ word: e.word, reading: e.reading, freq: e.freq, pages: [...e.pages].sort((a, b) => a - b), boilerOnly: !e.storySeen }));
+  return out.sort((a, b) => (a.pages[0] - b.pages[0]) || (b.freq - a.freq));
 }
 // Fallback if the dictionary can't load: dictionary-free split, no POS/readings.
 function tinyWords(text) {
@@ -1463,7 +1462,7 @@ $("c5_file").onchange = async e => {
     pdfVocab = await buildVocab(pages);
     try { await ensureProgress(); } catch (_) {}
     renderParsed();
-    msg("c5_pmsg", `Found ${pdfVocab.length} words (in page order). Tap a page tag to see the word in the book. Words likely from front/back matter are flagged "Tadoku?" and pre-unticked \u2014 re-tick if you want them.`);
+    msg("c5_pmsg", `Found ${pdfVocab.length} words (in page order). Each word lists every page it appears on \u2014 tap one to see it in the book. Words only in front/back matter are flagged "Tadoku?" and pre-unticked.`);
   } catch (err) { console.error(err); msg("c5_pmsg", "Couldn't parse that PDF: " + esc(err.message), true); }
 };
 function renderParsed() {
@@ -1476,7 +1475,7 @@ function renderParsed() {
     const untick = kn || w.boilerOnly;
     const badge = kn ? `<span class="knownbadge">${(wk && known(wk)) ? srsName(wkProg.get(wk.id).stage) : "known"}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
     const tdk = w.boilerOnly ? `<span class="tdk">Tadoku?</span>` : "";
-    const pg = w.page ? `<button class="pgbtn" data-pg="${w.page}">p${w.page}</button>` : "";
+    const pg = (w.pages && w.pages.length) ? `<div class="pgrow">${w.pages.map(p => `<button class="pgbtn" data-pg="${p}">p${p}</button>`).join("")}</div>` : "";
     return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span></label>${pg}</div>`;
   }).join("");
   $("c5_parsed").querySelectorAll("button.pgbtn").forEach(b => b.onclick = () => viewParsePage(+b.dataset.pg));
