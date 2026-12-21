@@ -149,6 +149,7 @@
   .kw button { background: none; color: var(--mut); border: none; padding: 0 2px; font-size: 13px; box-shadow: none; min-width: 0; }
   .fieldpick { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid #eee5d4; font-size: 14px; }
   .fieldpick .rd { color: var(--mut); }
+  .seenrow { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); margin: 10px 0; }
 </style>
 </head>
 <body>
@@ -336,6 +337,7 @@
     <div id="ak_opts" hidden>
       <div class="row">Note type <select id="ak_nt" style="flex:1"></select></div>
       <div id="ak_fields"></div>
+      <label class="seenrow"><input type="checkbox" id="ak_seen" checked> Only words I've studied (skip new / unseen cards)</label>
       <button id="ak_import" hidden>Add words from this field</button>
     </div>
   </section>
@@ -1566,21 +1568,21 @@ $("ak_file2").onchange = async e => {
       for (const m of Object.values(JSON.parse(rows(db, "SELECT models FROM col")[0][0]))) notetypes[m.id] = { name: m.name, fields: m.flds.sort((a, b) => a.ord - b.ord).map(x => x.name) };
     }
     const groups = {};
-    for (const [mid, flds] of rows(db, "SELECT mid, flds FROM notes")) {
+    for (const [mid, flds, reps] of rows(db, `SELECT n.mid, n.flds, MAX(c.reps) FROM notes n LEFT JOIN cards c ON c.nid = n.id GROUP BY n.id`)) {
       const g = groups[mid] || (groups[mid] = { mid, name: (notetypes[mid] || {}).name || "Unknown", fields: (notetypes[mid] || {}).fields || [], notes: [] });
-      g.notes.push(String(flds).split("\x1f"));
+      g.notes.push({ f: String(flds).split("\x1f"), seen: (reps || 0) > 0 });
     }
     db.close();
     _ankiGroups = Object.values(groups).sort((a, b) => b.notes.length - a.notes.length);
     if (!_ankiGroups.length) return msg("ak_msg2", "No notes found in that deck.", true);
-    $("ak_nt").innerHTML = _ankiGroups.map((g, i) => `<option value="${i}">${esc(g.name)} (${g.notes.length})</option>`).join("");
+    $("ak_nt").innerHTML = _ankiGroups.map((g, i) => `<option value="${i}">${esc(g.name)} (${g.notes.filter(n => n.seen).length}/${g.notes.length} studied)</option>`).join("");
     $("ak_opts").hidden = false; renderFields(); msg("ak_msg2", "Pick the field that holds the word, then add.");
   } catch (err) { console.error(err); msg("ak_msg2", "Couldn't read that deck: " + esc(err.message), true); }
 };
 $("ak_nt").onchange = () => renderFields();
 function renderFields() {
   const g = _ankiGroups[+$("ak_nt").value];
-  const samp = g.notes.find(n => n.some(v => cleanWord(v))) || g.notes[0] || [];
+  const samp = (g.notes.find(n => n.seen && n.f.some(v => cleanWord(v))) || g.notes.find(n => n.f.some(v => cleanWord(v))) || { f: [] }).f;
   const nf = Math.max(samp.length, g.fields.length);
   let html = "";
   for (let i = 0; i < nf; i++) {
@@ -1593,9 +1595,15 @@ function renderFields() {
 $("ak_import").onclick = async () => {
   const g = _ankiGroups[+$("ak_nt").value];
   const ord = +(($("ak_fields").querySelector("input[name=akf]:checked") || {}).value || 0);
-  let n = 0;
-  for (const note of g.notes) { const w = cleanWord(note[ord] || ""); if (isWordy(w) && !knownWords.has(w)) { knownWords.add(w); n++; } }
-  await saveKnown(); kwRender(); msg("ak_msg2", `Added ${n} new known word(s) from "${esc(g.name)}".`);
+  const onlySeen = $("ak_seen").checked;
+  let n = 0, skipped = 0;
+  for (const nt of g.notes) {
+    if (onlySeen && !nt.seen) { skipped++; continue; }
+    const w = cleanWord(nt.f[ord] || "");
+    if (isWordy(w) && !knownWords.has(w)) { knownWords.add(w); n++; }
+  }
+  await saveKnown(); kwRender();
+  msg("ak_msg2", `Added ${n} new known word(s) from "${esc(g.name)}"${onlySeen && skipped ? ` (skipped ${skipped} unseen)` : ""}.`);
 };
 loadKnown();
 </script>
