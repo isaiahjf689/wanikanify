@@ -70,7 +70,8 @@
   .tabs2 .tab { flex:1; background:var(--card); color:var(--fg); box-shadow:0 3px 0 rgba(0,0,0,.08); opacity:.6; }
   .tabs2 .tab.active { background:var(--voc); color:#fff; opacity:1; }
   .resrow { display:flex; justify-content:space-between; align-items:center; gap:8px; border-top:1px solid var(--line); padding:8px 0; }
-  .resrow .rd { color:var(--mut); font-size:14px; margin-left:8px; }
+  .resrow .rd { color:var(--mut); font-size:14px; white-space:nowrap; }
+  .mn { flex-basis:100%; width:100%; font-size:14px; line-height:1.35; color:#3a342c; margin-top:1px; }
   .resrow .mn { color:var(--mut); font-size:13px; margin-top:2px; }
   .resrow button { padding:7px 12px; flex:none; }
   .card .rd { color:var(--mut); font-size:15px; font-weight:400; }
@@ -87,9 +88,9 @@
   .tabs2 .tab { font-size:14px; padding:11px 6px; }
   .bdi { border-left:5px solid #ccc; background:var(--card); border-radius:0 10px 10px 0; padding:8px 12px; margin:6px 0; box-shadow:0 2px 0 rgba(0,0,0,.05); }
   .bdi.c-b { border-color:var(--rad); } .bdi.c-k { border-color:var(--kan); } .bdi.c-v { border-color:var(--voc); }
-  .bdihdr { display:flex; align-items:center; gap:10px; cursor:pointer; }
+  .bdihdr { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; cursor:pointer; }
   .bdihdr input { width:20px; height:20px; flex:none; accent-color:var(--voc); }
-  .bdihdr .ch { font-size:22px; font-weight:700; }
+  .bdihdr .ch { font-size:20px; font-weight:700; white-space:nowrap; }
   .bdihdr .ch img.rimg { height:24px; vertical-align:-4px; }
   .bdihdr b { flex:1; font-weight:600; font-size:15px; }
   .knownbadge { font-size:11px; background:#e2e2e2; color:#666; padding:1px 7px; border-radius:6px; white-space:nowrap; }
@@ -1536,7 +1537,7 @@ function renderParsed() {
     const formUI = !kana ? "" : (w.form
       ? `<div class="kform">\u2192 <b>${esc(w.form)}</b> <button class="kclear" data-i="${i}">\u2715</button></div>`
       : `<button class="kresolve" data-i="${i}">kanji form?</button><div class="kpick" id="kpick${i}"></div>`);
-    return `<div class="bdi c-v${kn ? " is-known" : ""}"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span><button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button></label>${pg}${formUI}</div>`;
+    return `<div class="bdi c-v${kn ? " is-known" : ""}"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch">${esc(w.word)}</span><span class="rd">${esc(reading)}</span>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span><button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button>${mean ? `<span class="mn">${esc(mean)}</span>` : ""}</label>${pg}${formUI}</div>`;
   }).join("");
   $("c5_parsed").querySelectorAll("button.pgbtn").forEach(b => b.onclick = () => viewParsePage(+b.dataset.pg));
   $("c5_parsed").querySelectorAll("button.blbtn").forEach(b => b.onclick = async () => {
