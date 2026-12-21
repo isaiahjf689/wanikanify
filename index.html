@@ -1334,7 +1334,19 @@ async function pdfText(file) {
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
   let text = "";
-  for (let p = 1; p <= pdf.numPages; p++) { const page = await pdf.getPage(p); const tc = await page.getTextContent(); text += tc.items.map(i => i.str).join(" ") + "\n"; }
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const items = (await page.getTextContent()).items.filter(i => i.str && i.str.trim());
+    // Graded readers print furigana (small kana) above kanji; the PDF text layer
+    // includes it, which would duplicate every kanji word as its hiragana reading.
+    // The body font is the most common size; drop runs much smaller than it.
+    const hist = new Map();
+    for (const i of items) { const key = Math.round((i.height || 0) * 2) / 2; hist.set(key, (hist.get(key) || 0) + i.str.length); }
+    let body = 0, best = -1;
+    for (const [k, n] of hist) if (n > best) { best = n; body = k; }
+    const kept = body > 0 ? items.filter(i => (i.height || 0) >= body * 0.8) : items;
+    text += kept.map(i => i.str).join(" ") + "\n";
+  }
   return text;
 }
 function extractVocab(tokens) {
@@ -1348,6 +1360,9 @@ function extractVocab(tokens) {
     const e = map.get(base) || { word: base, reading: kataToHira(t.read && t.read !== "*" ? t.read : ""), freq: 0 };
     e.freq++; map.set(base, e);
   }
+  const kanjiReadings = new Set();
+  for (const e of map.values()) if (/[\u4e00-\u9faf]/.test(e.word) && e.reading) kanjiReadings.add(e.reading);
+  for (const [k, e] of [...map]) if (!/[\u4e00-\u9faf]/.test(e.word) && kanjiReadings.has(e.word)) map.delete(k);
   return [...map.values()].sort((a, b) => b.freq - a.freq);
 }
 // Fallback if the dictionary can't load: dictionary-free split, no POS/readings.
