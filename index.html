@@ -1257,7 +1257,7 @@ function decompose(list) {
   const rads = new Map(), wk = new Map(), unk = new Map(), vocab = [];
   for (const it of list) {
     vocab.push({ chars: it.word, reading: it.reading, meaning: it.meaning, wk: idx.vocab.get(it.word) || null, form: it.form || "" });
-    for (const kc of [...new Set(it.word.match(KANJI_RE) || [])]) {
+    for (const kc of [...new Set((it.form || it.word).match(KANJI_RE) || [])]) {
       const k = idx.kanji.get(kc);
       if (k) { wk.set(kc, k); for (const rid of (k.parts || [])) { const r = idx.byId.get(rid); if (r) rads.set(r.id, r); } }
       else unk.set(kc, kc);
