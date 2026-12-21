@@ -1276,7 +1276,25 @@ const kanjiBreakdown = chars => {
   const out = [...(String(chars).match(KANJI_RE) || [])].filter(c => !seen.has(c) && seen.add(c)).map(kanjiMini).join("");
   return out ? `<div class="wk-s" style="margin-top:10px"><span class="lbl">Kanji breakdown</span></div>${out}` : "";
 };
-const vocabInfoHTML = v => `<div class="wk-b v"><div class="wk-s">Reading: ${esc(v.reading)}</div><div class="wk-s">${esc(v.meaning)}</div><p class="note">Not a WaniKani vocab item — no vocab-level mnemonic, but here's the kanji breakdown:</p>${kanjiBreakdown(v.chars)}${jishoLink(v.chars)}</div>`;
+const vocabInfoHTML = v => {
+  const hasKanji = /[一-鿿々]/.test(v.chars);
+  // Kana-only word (e.g. しずか): find its kanji form via WaniKani's reading index (静か).
+  const alts = (!hasKanji && idx.byReading)
+    ? (idx.byReading.get(v.reading) || idx.byReading.get(v.chars) || []).filter(s => /[一-鿿々]/.test(s.chars))
+    : [];
+  const head = `<div class="wk-b v"><div class="wk-s">Reading: ${esc(v.reading || v.chars)}</div><div class="wk-s">${esc(v.meaning)}</div>`;
+  if (alts.length) {
+    const pick = alts.slice(0, 3);
+    const forms = pick.map(s => esc(s.chars)).join("、");
+    const kb = [...new Set(pick.flatMap(s => s.chars.match(KANJI_RE) || []))].map(kanjiMini).join("");
+    return `${head}<p class="note">Written in kana here — WaniKani teaches it as <b>${forms}</b>. Kanji breakdown:</p>${kb}${jishoLink(v.chars)}</div>`;
+  }
+  const kb = hasKanji ? kanjiBreakdown(v.chars) : "";
+  const note = kb
+    ? "Not a WaniKani vocab item — no vocab-level mnemonic, but here's the kanji breakdown:"
+    : "Not a WaniKani vocab item, written in kana — no kanji to break down.";
+  return `${head}<p class="note">${note}</p>${kb}${jishoLink(v.chars)}</div>`;
+};
 
 function wkRow(s, type, i) {
   const col = type === "radical" ? "b" : type === "kanji" ? "k" : "v";
