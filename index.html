@@ -149,6 +149,7 @@
   .kw button { background: none; color: var(--mut); border: none; padding: 0 2px; font-size: 13px; box-shadow: none; min-width: 0; }
   .fieldpick { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid #eee5d4; font-size: 14px; }
   .fieldpick .rd { color: var(--mut); }
+  .bdi .pgbtn { display: inline-block; margin: 2px 0 2px 30px; background: #efe7d6; color: var(--ink); border: 1px solid #e0d6c2; border-radius: 8px; padding: 3px 11px; font-size: 12px; font-weight: 600; box-shadow: none; }
   .seenrow { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); margin: 10px 0; }
 </style>
 </head>
@@ -1322,7 +1323,7 @@ setMode("enhance");
 // ---- PDF import (Breakdown): PDF -> text -> words -> pick ----
 const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
-let pdfVocab = [];
+let pdfVocab = [], _c5pdf = null;
 const KUROMOJI_JS = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js";
 const KUROMOJI_DICT = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/";
 let _kuroWorker = null;
@@ -1368,39 +1369,52 @@ function kuroTokenize(text) {
 }
 const kataToHira = s => (s || "").replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
-async function pdfText(file) {
+async function pdfPages(file) {
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
-  let text = "";
+  _c5pdf = pdf;
+  const pages = [];
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
     const items = (await page.getTextContent()).items.filter(i => i.str && i.str.trim());
-    // Skip Tadoku boilerplate pages (cover rules, "how to do Tadoku", license/credits) —
-    // none of these strings appear in the actual story.
+    // Skip Tadoku boilerplate pages (rules / how-to / license) — never in the story.
     const rawPage = items.map(i => i.str).join(" ");
     if (/多読|読む前に|Tadoku|クリエイティブ・コモンズ|creativecommons|ライセンス|licensed|CC\s*BY|https?:\/\//i.test(rawPage)) continue;
-    // Graded readers print furigana (small kana) above kanji; the PDF text layer
-    // includes it, which would duplicate every kanji word as its hiragana reading.
-    // The body font is the most common size; drop runs much smaller than it.
+    // Drop furigana: small kana runs printed above kanji. Body = most common size.
     const hist = new Map();
     for (const i of items) { const key = Math.round((i.height || 0) * 2) / 2; hist.set(key, (hist.get(key) || 0) + i.str.length); }
     let body = 0, best = -1;
     for (const [k, n] of hist) if (n > best) { best = n; body = k; }
     const kept = body > 0 ? items.filter(i => (i.height || 0) >= body * 0.8) : items;
-    text += kept.map(i => i.str).join(" ") + "\n";
+    const text = kept.map(i => i.str).join(" ").trim();
+    if (text) pages.push({ page: p, text });
   }
-  return text;
+  return pages;
 }
-function extractVocab(tokens) {
-  const map = new Map();
+function kuromojiWords(tokens) {
+  const out = [];
   for (const t of tokens) {
     if (!/^(名詞|動詞|形容詞|副詞)/.test(t.pos)) continue;
     if (["非自立", "代名詞", "数", "接尾"].includes(t.pd1)) continue;
     const base = (t.base && t.base !== "*") ? t.base : t.surf;
     if (!/[\u4e00-\u9faf\u3040-\u30ff]/.test(base)) continue;
-    if (/^[\u3040-\u309f]$/.test(base)) continue; // lone hiragana = usually noise
-    const e = map.get(base) || { word: base, reading: kataToHira(t.read && t.read !== "*" ? t.read : ""), freq: 0 };
-    e.freq++; map.set(base, e);
+    if (/^[\u3040-\u309f]$/.test(base)) continue;
+    out.push({ word: base, reading: kataToHira(t.read && t.read !== "*" ? t.read : "") });
+  }
+  return out;
+}
+// Tokenize page by page so each word remembers the page it first appears on.
+async function buildVocab(pages) {
+  const map = new Map();
+  for (const pg of pages) {
+    let toks = null;
+    try { toks = await kuroTokenize(pg.text); } catch (e) { }
+    const words = toks ? kuromojiWords(toks) : tinyWords(pg.text);
+    for (const { word, reading } of words) {
+      let e = map.get(word);
+      if (!e) { e = { word, reading, freq: 0, page: pg.page }; map.set(word, e); }
+      e.freq++;
+    }
   }
   const kanjiReadings = new Set();
   for (const e of map.values()) if (/[\u4e00-\u9faf]/.test(e.word) && e.reading) kanjiReadings.add(e.reading);
@@ -1408,21 +1422,18 @@ function extractVocab(tokens) {
   return [...map.values()].sort((a, b) => b.freq - a.freq);
 }
 // Fallback if the dictionary can't load: dictionary-free split, no POS/readings.
-function extractVocabTiny(text) {
-  const seg = new TinySegmenter().segment(text), map = new Map();
-  for (const raw of seg) {
-    const w = (raw || "").trim();
-    if (!w) continue;
+function tinyWords(text) {
+  const out = [];
+  for (const raw of new TinySegmenter().segment(text)) {
+    const w = (raw || "").trim(); if (!w) continue;
     if (!/^[\u3040-\u30ff\u4e00-\u9faf\u30fc]+$/.test(w)) continue;
-    const hasKanji = /[\u4e00-\u9faf]/.test(w);
-    const isKata = /^[\u30a1-\u30ff\u30fc]{2,}$/.test(w);
+    const hasKanji = /[\u4e00-\u9faf]/.test(w), isKata = /^[\u30a1-\u30ff\u30fc]{2,}$/.test(w);
     if (w.length < 2 && !hasKanji) continue;
     const kanaOnly = !hasKanji && !isKata;
     if (kanaOnly && !(idx && idx.vocab.get(w))) continue;
-    const e = map.get(w) || { word: w, reading: "", freq: 0 };
-    e.freq++; map.set(w, e);
+    out.push({ word: w, reading: "" });
   }
-  return [...map.values()].sort((a, b) => b.freq - a.freq);
+  return out;
 }
 $("c5_file").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -1430,14 +1441,12 @@ $("c5_file").onchange = async e => {
   $("c5_pickTxt").textContent = f.name; $("c5_pick").classList.add("ok");
   msg("c5_pmsg", "Reading the PDF & loading the dictionary (~15MB, once per session)\u2026 the app stays responsive, so give it a moment.");
   try {
-    const text = await pdfText(f);
-    if (!text.replace(/\s/g, "")) { msg("c5_pmsg", "No selectable text found \u2014 looks like a scanned/image PDF, which would need OCR first.", true); return; }
-    let tokens = null;
-    try { tokens = await kuroTokenize(text); } catch (e) { console.warn("kuromoji unavailable, using fallback:", e); }
-    pdfVocab = tokens ? extractVocab(tokens) : extractVocabTiny(text);
+    const pages = await pdfPages(f);
+    if (!pages.length) { msg("c5_pmsg", "No selectable text found \u2014 looks like a scanned/image PDF, which would need OCR first.", true); return; }
+    pdfVocab = await buildVocab(pages);
     try { await ensureProgress(); } catch (_) {}
     renderParsed();
-    msg("c5_pmsg", `Found ${pdfVocab.length} words (most frequent first). Untick junk & words you know, then add.`);
+    msg("c5_pmsg", `Found ${pdfVocab.length} words (most frequent first). Tap a page tag to see the word in the book; untick junk & words you know, then add.`);
   } catch (err) { console.error(err); msg("c5_pmsg", "Couldn't parse that PDF: " + esc(err.message), true); }
 };
 function renderParsed() {
@@ -1448,8 +1457,17 @@ function renderParsed() {
     const mean = wk ? wk.meanings.slice(0, 2).join(", ") : "";
     const kn = (wk && known(wk)) || knownWords.has(w.word);
     const badge = kn ? `<span class="knownbadge">${(wk && known(wk)) ? srsName(wkProg.get(wk.id).stage) : "known"}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
-    return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${kn ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}<span class="knownbadge">\u00d7${w.freq}</span></label></div>`;
+    const pg = w.page ? `<button class="pgbtn" data-pg="${w.page}">p${w.page}</button>` : "";
+    return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${kn ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}<span class="knownbadge">\u00d7${w.freq}</span></label>${pg}</div>`;
   }).join("");
+  $("c5_parsed").querySelectorAll("button.pgbtn").forEach(b => b.onclick = () => viewParsePage(+b.dataset.pg));
+}
+// Jump straight to the page a mined word first appears on (reuses the Library reader).
+function viewParsePage(pg) {
+  if (!_c5pdf) return;
+  rdPdf = _c5pdf; rdPages = _c5pdf.numPages; rdPage = pg;
+  $("rd_title").textContent = "Page " + pg;
+  $("reader").hidden = false; renderPage();
 }
 $("c5_addsel").onclick = () => {
   const picks = [];
