@@ -350,6 +350,12 @@
     <div class="msg" id="wk_status">Checking cache…</div>
     <button id="wk_refresh">Refresh from WaniKani</button>
     <div class="msg" id="wk_rmsg"></div>
+    <h3 style="margin-top:22px">Claude OCR (reading PDFs)</h3>
+    <div class="msg">PDFs are read with Claude vision OCR by default — it handles image-only readers and strips furigana. Your key is stored only on this device and is sent only to Anthropic's API. Results are cached per PDF, so you pay once per reader. No key? It falls back to the PDF text layer.</div>
+    <input id="ocr_key" type="password" placeholder="Anthropic API key (sk-ant-…)" style="width:100%;box-sizing:border-box">
+    <div class="row">Model <input id="ocr_model_in" placeholder="claude-haiku-5-5" style="flex:1"></div>
+    <button id="ocr_save">Save key &amp; model</button>
+    <div class="msg" id="ocr_msg"></div>
     <h3 style="margin-top:22px">Known words</h3>
     <div class="msg">Words you already know (on top of your WaniKani Guru+). Breakdown and PDF parsing auto-untick these so you never re-mine them.</div>
     <div class="row"><b id="kw_count">0 known words</b></div>
@@ -1333,6 +1339,7 @@ function vocRow(v, i) {
 
 $("c5_break").onclick = async () => {
   if (!bdSet.length) return;
+  addParsedToLibrary();
   $("c5_break").disabled = true; msg("c5_bmsg", "Breaking down & checking your WaniKani progress\u2026");
   try { await ensureProgress(); } catch (e) { console.error(e); msg("c5_bmsg", "Couldn't load your WaniKani progress (" + esc(e.message) + ") \u2014 nothing pre-unticked.", true); wkProg = new Map(); }
   bdOut = decompose(bdSet);
@@ -1394,7 +1401,7 @@ setMode("enhance");
 // ---- PDF import (Breakdown): PDF -> text -> words -> pick ----
 const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
-let pdfVocab = [], _c5pdf = null, prunePages = new Set();
+let pdfVocab = [], _c5pdf = null, prunePages = new Set(), _c5file = null;
 const KUROMOJI_JS = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js";
 const KUROMOJI_DICT = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/";
 let _kuroWorker = null;
@@ -1517,10 +1524,13 @@ $("c5_file").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   if (!window.pdfjsLib) return msg("c5_pmsg", "PDF library didn't load \u2014 check your connection and reload.", true);
   $("c5_pickTxt").textContent = f.name; $("c5_pick").classList.add("ok");
-  msg("c5_pmsg", "Reading the PDF & loading the dictionary (~15MB, once per session)\u2026 the app stays responsive, so give it a moment.");
+  _c5file = { name: f.name, bytes: await f.arrayBuffer() };
   try {
-    const pages = await pdfPages(f);
-    if (!pages.length) { msg("c5_pmsg", "No selectable text found \u2014 looks like a scanned/image PDF, which would need OCR first.", true); return; }
+    const key = await anthropicKey();
+    let pages;
+    if (key) { msg("c5_pmsg", "Reading pages with Claude OCR\u2026"); pages = await ocrPdf(f, key, await ocrModelName()); }
+    else { msg("c5_pmsg", "No Anthropic API key in Settings \u2014 using the PDF text layer instead\u2026"); pages = await pdfPages(f); }
+    if (!pages.length) { msg("c5_pmsg", "No text found on any page.", true); return; }
     pdfVocab = (await buildVocab(pages)).filter(w => !blacklist.has(w.word));
     try { await ensureProgress(); } catch (_) {}
     renderParsed();
@@ -1881,6 +1891,78 @@ $("wk_refresh").onclick = async () => {
 bootWK();
 loadKnown();
 loadBlacklist();
+
+// ---- Claude vision OCR (default PDF reader) + per-PDF cache ----
+const OCR_PROMPT = "You are an OCR engine for a page of a Japanese graded reader. Transcribe ONLY the main body text, in natural reading order. EXCLUDE furigana (the small kana printed above kanji), page numbers, headers and footers. Output only the raw Japanese text \u2014 no romaji, no translation, no commentary, no quotation marks. If the page has no sentence text (cover art or illustration only), output nothing.";
+const OCR_STRONG = /多読|tadoku\.org|creativecommons|クリエイティブ・コモンズ|CC\s*BY|改変禁止|発行日|Tadoku/i;
+const OCR_WEAK = [/読む前に/, /ライセンス/i, /licensed/i, /https?:\/\//i, /監修/, /NPO/];
+
+async function anthropicKey() { try { const r = await kvGet("anthropic_key"); return (r && r.v) || ""; } catch (e) { return ""; } }
+async function ocrModelName() { try { const r = await kvGet("ocr_model"); return (r && r.v) || "claude-haiku-5-5"; } catch (e) { return "claude-haiku-5-5"; } }
+
+async function hashBytes(buf) {
+  const d = await crypto.subtle.digest("SHA-256", buf);
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function pageB64(page) {
+  const base = page.getViewport({ scale: 1 }), scale = Math.min(1500 / base.width, 2), vp = page.getViewport({ scale });
+  const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+  await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+  return c.toDataURL("image/jpeg", 0.82).split(",")[1];
+}
+async function claudeOCR(b64, key, model) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true", "content-type": "application/json" },
+    body: JSON.stringify({ model, max_tokens: 1024, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } }, { type: "text", text: OCR_PROMPT }] }] })
+  });
+  if (!r.ok) throw new Error("API " + r.status + ": " + (await r.text()).slice(0, 160));
+  const j = await r.json();
+  return (j.content || []).map(b => b.text || "").join("").trim();
+}
+async function ocrPdf(file, key, model) {
+  const bytes = await file.arrayBuffer();
+  _c5pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
+  const hash = await hashBytes(bytes.slice(0));
+  const cached = await kvGet("ocr:" + hash).catch(() => null);
+  if (cached && cached.pages) { msg("c5_pmsg", "Loaded cached OCR for this PDF \u2014 no new charges."); return cached.pages; }
+  const N = _c5pdf.numPages, texts = new Array(N + 1); let done = 0, idx = 1;
+  const worker = async () => {
+    while (idx <= N) {
+      const p = idx++;
+      try { texts[p] = await claudeOCR(await pageB64(await _c5pdf.getPage(p)), key, model); }
+      catch (e) { if (/API (401|403)/.test(e.message)) throw e; console.warn("OCR p" + p, e); texts[p] = ""; }
+      msg("c5_pmsg", `Reading pages with Claude OCR\u2026 ${++done}/${N}`);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, N) }, worker));
+  const pages = [];
+  for (let p = 1; p <= N; p++) {
+    const text = (texts[p] || "").trim(); if (!text) continue;
+    const edge = p <= 2 || p > N - 3;
+    const boiler = edge && (OCR_STRONG.test(text) || OCR_WEAK.filter(re => re.test(text)).length >= 2);
+    pages.push({ page: p, text, boiler });
+  }
+  try { await kvPut({ k: "ocr:" + hash, pages, ts: Date.now() }); } catch (e) {}
+  return pages;
+}
+// Add the parsed reader to the Library when it's broken down.
+async function addParsedToLibrary() {
+  if (!_c5file || !_c5file.bytes) return;
+  try {
+    const name = _c5file.name.replace(/\.pdf$/i, "");
+    if ((await libAll()).some(b => b.name === name)) return;
+    const { cover, pages } = await makeCover(_c5file.bytes);
+    await libPut({ id: "b" + Date.now() + Math.random().toString(36).slice(2, 6), name, level: "0", bytes: _c5file.bytes, cover, pages, added: Date.now() });
+  } catch (e) { console.warn("library add failed", e); }
+}
+// Settings fields
+(async () => { try { const k = await anthropicKey(); if ($("ocr_key") && k) $("ocr_key").value = k; const m = await ocrModelName(); if ($("ocr_model_in")) $("ocr_model_in").value = m; } catch (e) {} })();
+if ($("ocr_save")) $("ocr_save").onclick = async () => {
+  const k = $("ocr_key").value.trim(), m = $("ocr_model_in").value.trim() || "claude-haiku-5-5";
+  try { await kvPut({ k: "anthropic_key", v: k }); await kvPut({ k: "ocr_model", v: m }); msg("ocr_msg", k ? "Saved \u2014 PDFs will use Claude OCR." : "Cleared \u2014 PDFs will use the text layer.", false); }
+  catch (e) { msg("ocr_msg", "Couldn't save: " + esc(e.message), true); }
+};
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
 <script>
