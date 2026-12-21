@@ -323,7 +323,12 @@
 
   <section class="step" id="s7" hidden>
     <h2>⚙️ Settings</h2>
-    <h3>Known words</h3>
+    <h3>WaniKani</h3>
+    <div class="msg">Your WaniKani data is cached on this device, so you stay connected without re-entering your token. It only updates when you tap refresh.</div>
+    <div class="msg" id="wk_status">Checking cache…</div>
+    <button id="wk_refresh">Refresh from WaniKani</button>
+    <div class="msg" id="wk_rmsg"></div>
+    <h3 style="margin-top:22px">Known words</h3>
     <div class="msg">Words you already know (on top of your WaniKani Guru+). Breakdown and PDF parsing auto-untick these so you never re-mine them.</div>
     <div class="row"><b id="kw_count">0 known words</b></div>
     <textarea id="kw_input" rows="3" placeholder="Add words — one per line or comma-separated, e.g. 猫, 食べる, わたし"></textarea>
@@ -940,7 +945,7 @@ async function connect() {
   $("connect").disabled = true;
   try {
     const subs = await fetchWK(token, (n, t) => msg("m2", `Downloading WaniKani data… ${Math.round(n / t * 100)}%`));
-    idx = indexWK(subs);
+    idx = indexWK(subs); cacheWK(subs);
     msg("m2", `Connected · <b>${subs.length}</b> WaniKani items`); $("s2").classList.add("done");
     update(); cUpdate(); if (typeof c5Update === "function") c5Update();
   } catch (err) { console.error(err); msg("m2", esc(err.message), true); }
@@ -1183,7 +1188,7 @@ async function fetchAssignments(token) {
 async function ensureProgress() {
   if (wkProg) return wkProg;
   const token = $("token").value.trim() || (localStorage.getItem("wkToken") || "");
-  wkProg = await fetchAssignments(token);
+  wkProg = await fetchAssignments(token); cacheProg(wkProg);
   return wkProg;
 }
 
@@ -1648,6 +1653,43 @@ $("ak_import").onclick = async () => {
   await saveKnown(); kwRender();
   msg("ak_msg2", `Added ${n} new known word(s) from "${esc(g.name)}"${tag !== "*" ? ` tagged "${esc(tag)}"` : ""}.`);
 };
+// ---- WaniKani cache (stay connected without re-fetching every session) ----
+async function cacheWK(subs) { try { await kvPut({ k: "wk_subs", subs, ts: Date.now() }); } catch (e) {} wkStatus(); }
+async function cacheProg(map) { try { await kvPut({ k: "wk_prog", rows: [...map], ts: Date.now() }); } catch (e) {} }
+async function wkStatus() {
+  const el = $("wk_status"); if (!el) return;
+  try { const a = await kvGet("wk_subs"); el.textContent = (a && a.ts) ? `Cached: ${a.subs.length} items, updated ${new Date(a.ts).toLocaleString()}` : "Not cached yet — connect once on the Enhance tab."; }
+  catch (e) { el.textContent = "Not cached yet — connect once on the Enhance tab."; }
+}
+async function bootWK() {
+  try {
+    const a = await kvGet("wk_subs");
+    if (a && a.subs && a.subs.length) {
+      idx = indexWK(a.subs);
+      const p = await kvGet("wk_prog");
+      if (p && p.rows) wkProg = new Map(p.rows);
+      $("s2").classList.add("done");
+      msg("m2", `Connected · <b>${a.subs.length}</b> WaniKani items (cached)`);
+      update(); cUpdate(); if (typeof c5Update === "function") c5Update();
+    }
+  } catch (e) { console.warn("WK cache load failed", e); }
+  wkStatus();
+}
+$("wk_refresh").onclick = async () => {
+  const token = ($("token").value.trim()) || (localStorage.getItem("wkToken") || "");
+  if (!token) return msg("wk_rmsg", "No saved token — connect once on the Enhance tab first (tick Remember).", true);
+  $("wk_refresh").disabled = true;
+  try {
+    msg("wk_rmsg", "Refreshing from WaniKani…");
+    const subs = await fetchWK(token, (n, t) => msg("wk_rmsg", `Downloading… ${Math.round(n / t * 100)}%`));
+    idx = indexWK(subs); await cacheWK(subs);
+    wkProg = await fetchAssignments(token); await cacheProg(wkProg);
+    update(); cUpdate(); if (typeof c5Update === "function") c5Update();
+    msg("wk_rmsg", `Updated · ${subs.length} items and your progress.`);
+  } catch (err) { console.error(err); msg("wk_rmsg", "Refresh failed: " + esc(err.message), true); }
+  $("wk_refresh").disabled = false;
+};
+bootWK();
 loadKnown();
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
