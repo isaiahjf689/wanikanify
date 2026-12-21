@@ -138,6 +138,17 @@
   .rd-nav { display:flex; gap:10px; padding:12px; background:#2a241f; }
   .rd-nav button { flex:1; background:#6e4f93; }
   .rd-nav button:disabled { opacity:.35; }
+  /* ===== Settings ===== */
+  .tabs2 { flex-wrap: wrap; }
+  .tabs2 .tab { flex: 1 1 28%; }
+  #s7 h3 { font-size: 15px; color: var(--ink); margin: 6px 0; }
+  #s7 textarea { width: 100%; box-sizing: border-box; font-size: 15px; padding: 9px; border: 1px solid #d8cfbf; border-radius: 9px; background: var(--card); font-family: inherit; margin-bottom: 8px; }
+  #kw_clear { background: #8a8172; flex: 0 0 auto; }
+  .kwlist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 280px; overflow: auto; }
+  .kw { display: inline-flex; align-items: center; gap: 4px; background: var(--card); border: 1px solid #e4dccb; border-radius: 14px; padding: 3px 7px 3px 11px; font-size: 14px; }
+  .kw button { background: none; color: var(--mut); border: none; padding: 0 2px; font-size: 13px; box-shadow: none; min-width: 0; }
+  .fieldpick { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid #eee5d4; font-size: 14px; }
+  .fieldpick .rd { color: var(--mut); }
 </style>
 </head>
 <body>
@@ -151,6 +162,7 @@
     <button class="tab" data-mode="create">Create</button>
     <button class="tab" data-mode="breakdown">Breakdown</button>
     <button class="tab" data-mode="library">Library</button>
+    <button class="tab" data-mode="settings">Settings</button>
   </div>
   <section class="step" id="s1">
     <h2><span class="num">1</span>Choose your deck</h2>
@@ -306,6 +318,27 @@
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div class="rd-nav"><button id="rd_prev">‹ Prev</button><button id="rd_next">Next ›</button></div>
   </div>
+
+  <section class="step" id="s7" hidden>
+    <h2>⚙️ Settings</h2>
+    <h3>Known words</h3>
+    <div class="msg">Words you already know (on top of your WaniKani Guru+). Breakdown and PDF parsing auto-untick these so you never re-mine them.</div>
+    <div class="row"><b id="kw_count">0 known words</b></div>
+    <textarea id="kw_input" rows="3" placeholder="Add words — one per line or comma-separated, e.g. 猫, 食べる, わたし"></textarea>
+    <button id="kw_add">Add words</button>
+    <div class="row"><input id="kw_search" placeholder="Search known words…" style="flex:1"><button id="kw_clear">Clear all</button></div>
+    <div id="kw_list" class="kwlist"></div>
+
+    <h3 style="margin-top:22px">Import from an Anki deck</h3>
+    <div class="msg">Upload a deck (.apkg / .colpkg), pick the field that holds the word (usually the first), and every note's word joins your known list.</div>
+    <label class="pick" id="ak_pick2"><span id="ak_pick2Txt">Choose an Anki deck (.apkg / .colpkg)</span><input id="ak_file2" type="file" accept=".apkg,.colpkg"></label>
+    <div class="msg" id="ak_msg2"></div>
+    <div id="ak_opts" hidden>
+      <div class="row">Note type <select id="ak_nt" style="flex:1"></select></div>
+      <div id="ak_fields"></div>
+      <button id="ak_import" hidden>Add words from this field</button>
+    </div>
+  </section>
 </main>
 <footer>Unofficial. Not affiliated with WaniKani or Tofugu.<br>Everything runs in your browser. Your token only goes to WaniKani.</footer>
 
@@ -978,15 +1011,16 @@ let cCards = [], cBuilt = null, cRes = [], cTimer = null, cSeq = 0;
 const cUpdate = () => { const ok = !!idx; $("c_body").hidden = !ok; $("c_wait").hidden = ok; };
 function setMode(m) {
   document.querySelectorAll("#tabs .tab").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
-  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library";
+  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings";
   $("s1").hidden = !enhance; $("s3").hidden = !enhance;
-  $("s2").hidden = library; // reading books needs no WaniKani connection
-  $("s4").hidden = !create; $("s5").hidden = !breakdown; $("s6").hidden = !library;
+  $("s2").hidden = library || settings; // reading books / settings need no WaniKani connection
+  $("s4").hidden = !create; $("s5").hidden = !breakdown; $("s6").hidden = !library; $("s7").hidden = !settings;
   $("s2").querySelector(".num").textContent = enhance ? "2" : "1";
   if (create) $("s4").querySelector(".num").textContent = "2";
   if (breakdown) $("s5").querySelector(".num").textContent = "2";
   cUpdate(); if (typeof c5Update === "function") c5Update();
   if (library && typeof libRender === "function") libRender();
+  if (settings && typeof kwRender === "function") kwRender();
 }
 document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => setMode(t.dataset.mode));
 
@@ -1211,7 +1245,7 @@ const vocabInfoHTML = v => `<div class="wk-b v"><div class="wk-s">Reading: ${esc
 function wkRow(s, type, i) {
   const col = type === "radical" ? "b" : type === "kanji" ? "k" : "v";
   const ch = s.chars ? esc(s.chars) : (s.img ? `<img class="rimg" src="${esc(s.img)}">` : "?");
-  const kn = known(s), p = wkProg && wkProg.get(s.id);
+  const kn = known(s) || (s.chars && knownWords.has(s.chars)), p = wkProg && wkProg.get(s.id);
   const badge = kn ? `<span class="knownbadge">${p ? srsName(p.stage) : "known"}</span>` : "";
   return `<div class="bdi c-${col}"><label class="bdihdr"><input type="checkbox" data-t="${type}" data-i="${i}" ${kn ? "" : "checked"}><span class="ch">${ch}</span><b>${esc(s.meanings.slice(0, 2).join(", "))}</b>${badge}</label><details><summary>info</summary><div class="wkb">${subjectInfoHTML(s, type)}</div></details></div>`;
 }
@@ -1404,8 +1438,8 @@ function renderParsed() {
     const wk = idx && idx.vocab.get(w.word);
     const reading = wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading;
     const mean = wk ? wk.meanings.slice(0, 2).join(", ") : "";
-    const kn = wk && known(wk);
-    const badge = kn ? `<span class="knownbadge">${srsName(wkProg.get(wk.id).stage)}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
+    const kn = (wk && known(wk)) || knownWords.has(w.word);
+    const badge = kn ? `<span class="knownbadge">${(wk && known(wk)) ? srsName(wkProg.get(wk.id).stage) : "known"}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
     return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${kn ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}<span class="knownbadge">\u00d7${w.freq}</span></label></div>`;
   }).join("");
 }
@@ -1477,6 +1511,93 @@ async function renderPage() {
 $("rd_prev").onclick = () => { if (rdPage > 1) { rdPage--; renderPage(); } };
 $("rd_next").onclick = () => { if (rdPage < rdPages) { rdPage++; renderPage(); } };
 $("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; };
+
+// ---- Settings: known words (IndexedDB) + Anki-deck import ----
+const SET_DB = "wk_settings";
+function setIdb() { return new Promise((res, rej) => { const r = indexedDB.open(SET_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore("kv", { keyPath: "k" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function kvGet(k) { const db = await setIdb(); return new Promise((res, rej) => { const q = db.transaction("kv", "readonly").objectStore("kv").get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function kvPut(o) { const db = await setIdb(); return new Promise((res, rej) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(o); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+let knownWords = new Set();
+async function loadKnown() { try { const r = await kvGet("known"); knownWords = new Set((r && r.words) || []); } catch (e) {} if (typeof kwRender === "function") kwRender(); }
+async function saveKnown() { try { await kvPut({ k: "known", words: [...knownWords] }); } catch (e) {} }
+
+const cleanWord = s => String(s || "")
+  .replace(/\[sound:[^\]]*\]/g, "").replace(/<[^>]*>/g, " ")
+  .replace(/([\u4e00-\u9faf々]+)\[[\u3040-\u30ffー・]+\]/g, "$1") // Anki ruby 漢字[かな] -> 漢字
+  .replace(/&nbsp;/g, " ").replace(/[\u200b\ufeff]/g, "").trim();
+const isWordy = w => !!w && w.length <= 20 && /[\u3040-\u30ff\u4e00-\u9faf]/.test(w) && !/[\s。、！？!?.,「」『』（）()\d]/.test(w);
+
+function kwRender() {
+  $("kw_count").textContent = knownWords.size + " known word" + (knownWords.size === 1 ? "" : "s");
+  const q = ($("kw_search").value || "").trim();
+  let arr = [...knownWords]; if (q) arr = arr.filter(w => w.includes(q));
+  const cap = 500, show = arr.slice(0, cap);
+  $("kw_list").innerHTML = (show.map(w => `<span class="kw">${esc(w)}<button data-w="${esc(w)}">✕</button></span>`).join("") +
+    (arr.length > cap ? `<div class="none">…and ${arr.length - cap} more (search to narrow)</div>` : "")) || '<div class="none">No known words yet.</div>';
+  $("kw_list").querySelectorAll("button[data-w]").forEach(b => b.onclick = async () => { knownWords.delete(b.dataset.w); await saveKnown(); kwRender(); });
+}
+$("kw_add").onclick = async () => {
+  const raw = $("kw_input").value.split(/[\n,、]/).map(cleanWord).filter(isWordy);
+  if (!raw.length) return msg("ak_msg2", "No valid words found to add.", true);
+  let n = 0; for (const w of raw) if (!knownWords.has(w)) { knownWords.add(w); n++; }
+  await saveKnown(); $("kw_input").value = ""; kwRender(); msg("ak_msg2", `Added ${n} new word(s).`);
+};
+$("kw_search").oninput = () => kwRender();
+$("kw_clear").onclick = async () => { if (knownWords.size && confirm("Clear ALL known words?")) { knownWords = new Set(); await saveKnown(); kwRender(); } };
+
+// --- Anki import (reuses openCollection / rows / isNewSchema / sqlReady) ---
+let _ankiGroups = null;
+$("ak_file2").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $("ak_pick2Txt").textContent = f.name; $("ak_pick2").classList.add("ok");
+  $("ak_opts").hidden = true; $("ak_import").hidden = true; _ankiGroups = null;
+  msg("ak_msg2", "Reading deck\u2026");
+  try {
+    const SQL = await sqlReady;
+    // Only extract the collection DB, never the (possibly huge) media files.
+    const files = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: fi => /^collection\.anki2/i.test(fi.name) });
+    const { db } = openCollection(files, SQL);
+    try { db.run("DROP TABLE IF EXISTS sqlite_stat1; DROP TABLE IF EXISTS sqlite_stat4;"); } catch (_) {}
+    const notetypes = {};
+    if (isNewSchema(db)) {
+      for (const [id, nm] of rows(db, "SELECT id, name FROM notetypes")) notetypes[id] = { name: nm, fields: [] };
+      for (const [ntid, ord, nm] of rows(db, "SELECT ntid, ord, name FROM fields ORDER BY ntid, ord")) if (notetypes[ntid]) notetypes[ntid].fields[ord] = nm;
+    } else {
+      for (const m of Object.values(JSON.parse(rows(db, "SELECT models FROM col")[0][0]))) notetypes[m.id] = { name: m.name, fields: m.flds.sort((a, b) => a.ord - b.ord).map(x => x.name) };
+    }
+    const groups = {};
+    for (const [mid, flds] of rows(db, "SELECT mid, flds FROM notes")) {
+      const g = groups[mid] || (groups[mid] = { mid, name: (notetypes[mid] || {}).name || "Unknown", fields: (notetypes[mid] || {}).fields || [], notes: [] });
+      g.notes.push(String(flds).split("\x1f"));
+    }
+    db.close();
+    _ankiGroups = Object.values(groups).sort((a, b) => b.notes.length - a.notes.length);
+    if (!_ankiGroups.length) return msg("ak_msg2", "No notes found in that deck.", true);
+    $("ak_nt").innerHTML = _ankiGroups.map((g, i) => `<option value="${i}">${esc(g.name)} (${g.notes.length})</option>`).join("");
+    $("ak_opts").hidden = false; renderFields(); msg("ak_msg2", "Pick the field that holds the word, then add.");
+  } catch (err) { console.error(err); msg("ak_msg2", "Couldn't read that deck: " + esc(err.message), true); }
+};
+$("ak_nt").onchange = () => renderFields();
+function renderFields() {
+  const g = _ankiGroups[+$("ak_nt").value];
+  const samp = g.notes.find(n => n.some(v => cleanWord(v))) || g.notes[0] || [];
+  const nf = Math.max(samp.length, g.fields.length);
+  let html = "";
+  for (let i = 0; i < nf; i++) {
+    const nm = g.fields[i] || ("Field " + (i + 1));
+    const prev = esc(cleanWord(samp[i] || "").slice(0, 24));
+    html += `<label class="fieldpick"><input type="radio" name="akf" value="${i}" ${i === 0 ? "checked" : ""}><b>${esc(nm)}</b> <span class="rd">${prev || "\u2014"}</span></label>`;
+  }
+  $("ak_fields").innerHTML = html; $("ak_import").hidden = false;
+}
+$("ak_import").onclick = async () => {
+  const g = _ankiGroups[+$("ak_nt").value];
+  const ord = +(($("ak_fields").querySelector("input[name=akf]:checked") || {}).value || 0);
+  let n = 0;
+  for (const note of g.notes) { const w = cleanWord(note[ord] || ""); if (isWordy(w) && !knownWords.has(w)) { knownWords.add(w); n++; } }
+  await saveKnown(); kwRender(); msg("ak_msg2", `Added ${n} new known word(s) from "${esc(g.name)}".`);
+};
+loadKnown();
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
 <script>
