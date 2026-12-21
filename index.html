@@ -150,6 +150,7 @@
   .fieldpick { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid #eee5d4; font-size: 14px; }
   .fieldpick .rd { color: var(--mut); }
   .tdk { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #c08a3e; border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
+  .blbtn { background: none; border: none; color: #b4544a; font-size: 14px; padding: 0 4px; box-shadow: none; min-width: 0; opacity: .7; vertical-align: middle; }
   .pgrow { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 4px 30px; margin-top: 2px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
   .pgrow::-webkit-scrollbar { height: 5px; }
   .pgrow::-webkit-scrollbar-thumb { background: #d8cfbf; border-radius: 3px; }
@@ -339,6 +340,14 @@
     <button id="kw_add">Add words</button>
     <div class="row"><input id="kw_search" placeholder="Search known words…" style="flex:1"><button id="kw_clear">Clear all</button></div>
     <div id="kw_list" class="kwlist"></div>
+
+    <h3 style="margin-top:22px">Blacklist</h3>
+    <div class="msg">Words here are removed from PDF parse results and never shown again — good for names, OCR junk, or words you never want to mine. Tap 🚫 on any parsed word to add it here.</div>
+    <div class="row"><b id="bl_count">0 blacklisted</b></div>
+    <textarea id="bl_input" rows="2" placeholder="Add words to blacklist — one per line or comma-separated"></textarea>
+    <button id="bl_add">Add to blacklist</button>
+    <div class="row"><input id="bl_search" placeholder="Search blacklist…" style="flex:1"><button id="bl_clear">Clear all</button></div>
+    <div id="bl_list" class="kwlist"></div>
 
     <h3 style="margin-top:22px">Import from an Anki deck</h3>
     <div class="msg">Upload a deck (.apkg / .colpkg), pick the field that holds the word (usually the first), and every note's word joins your known list.</div>
@@ -1035,6 +1044,7 @@ function setMode(m) {
   cUpdate(); if (typeof c5Update === "function") c5Update();
   if (library && typeof libRender === "function") libRender();
   if (settings && typeof kwRender === "function") kwRender();
+  if (settings && typeof blRender === "function") blRender();
 }
 document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => setMode(t.dataset.mode));
 
@@ -1459,7 +1469,7 @@ $("c5_file").onchange = async e => {
   try {
     const pages = await pdfPages(f);
     if (!pages.length) { msg("c5_pmsg", "No selectable text found \u2014 looks like a scanned/image PDF, which would need OCR first.", true); return; }
-    pdfVocab = await buildVocab(pages);
+    pdfVocab = (await buildVocab(pages)).filter(w => !blacklist.has(w.word));
     try { await ensureProgress(); } catch (_) {}
     renderParsed();
     msg("c5_pmsg", `Found ${pdfVocab.length} words (in page order). Each word lists every page it appears on \u2014 tap one to see it in the book. Words only in front/back matter are flagged "Tadoku?" and pre-unticked.`);
@@ -1476,9 +1486,13 @@ function renderParsed() {
     const badge = kn ? `<span class="knownbadge">${(wk && known(wk)) ? srsName(wkProg.get(wk.id).stage) : "known"}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
     const tdk = w.boilerOnly ? `<span class="tdk">Tadoku?</span>` : "";
     const pg = (w.pages && w.pages.length) ? `<div class="pgrow">${w.pages.map(p => `<button class="pgbtn" data-pg="${p}">p${p}</button>`).join("")}</div>` : "";
-    return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span></label>${pg}</div>`;
+    return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span><button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button></label>${pg}</div>`;
   }).join("");
   $("c5_parsed").querySelectorAll("button.pgbtn").forEach(b => b.onclick = () => viewParsePage(+b.dataset.pg));
+  $("c5_parsed").querySelectorAll("button.blbtn").forEach(b => b.onclick = async () => {
+    blacklist.add(b.dataset.w); await saveBlacklist(); if (typeof blRender === "function") blRender();
+    pdfVocab = pdfVocab.filter(w => w.word !== b.dataset.w); renderParsed();
+  });
 }
 // Jump straight to the page a mined word first appears on (reuses the Library reader).
 function viewParsePage(pg) {
@@ -1666,6 +1680,28 @@ $("ak_import").onclick = async () => {
   await saveKnown(); kwRender();
   msg("ak_msg2", `Added ${n} new known word(s) from "${esc(g.name)}"${tag !== "*" ? ` tagged "${esc(tag)}"` : ""}.`);
 };
+// ---- Blacklist: words removed from parse results, stored in IndexedDB ----
+let blacklist = new Set();
+async function loadBlacklist() { try { const r = await kvGet("blacklist"); blacklist = new Set((r && r.words) || []); } catch (e) {} if (typeof blRender === "function") blRender(); }
+async function saveBlacklist() { try { await kvPut({ k: "blacklist", words: [...blacklist] }); } catch (e) {} }
+function blRender() {
+  if (!$("bl_count")) return;
+  $("bl_count").textContent = blacklist.size + " blacklisted";
+  const q = ($("bl_search").value || "").trim();
+  let arr = [...blacklist]; if (q) arr = arr.filter(w => w.includes(q));
+  const cap = 500, show = arr.slice(0, cap);
+  $("bl_list").innerHTML = (show.map(w => `<span class="kw">${esc(w)}<button data-w="${esc(w)}">✕</button></span>`).join("") +
+    (arr.length > cap ? `<div class="none">…and ${arr.length - cap} more (search to narrow)</div>` : "")) || '<div class="none">Nothing blacklisted.</div>';
+  $("bl_list").querySelectorAll("button[data-w]").forEach(b => b.onclick = async () => { blacklist.delete(b.dataset.w); await saveBlacklist(); blRender(); });
+}
+$("bl_add").onclick = async () => {
+  const raw = $("bl_input").value.split(/[\n,、]/).map(cleanWord).filter(Boolean);
+  for (const w of raw) blacklist.add(w);
+  await saveBlacklist(); $("bl_input").value = ""; blRender();
+  if (pdfVocab && pdfVocab.length) { pdfVocab = pdfVocab.filter(w => !blacklist.has(w.word)); renderParsed(); }
+};
+$("bl_search").oninput = () => blRender();
+$("bl_clear").onclick = async () => { if (blacklist.size && confirm("Clear the entire blacklist?")) { blacklist = new Set(); await saveBlacklist(); blRender(); } };
 // ---- WaniKani cache (stay connected without re-fetching every session) ----
 async function cacheWK(subs) { try { await kvPut({ k: "wk_subs", subs, ts: Date.now() }); } catch (e) {} wkStatus(); }
 async function cacheProg(map) { try { await kvPut({ k: "wk_prog", rows: [...map], ts: Date.now() }); } catch (e) {} }
@@ -1704,6 +1740,7 @@ $("wk_refresh").onclick = async () => {
 };
 bootWK();
 loadKnown();
+loadBlacklist();
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
 <script>
