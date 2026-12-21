@@ -1326,7 +1326,9 @@ function wkRow(s, type, i) {
 const unkRow = (ch, i) => `<div class="bdi c-k"><label class="bdihdr"><input type="checkbox" data-t="unknown" data-i="${i}" checked><span class="ch">${esc(ch)}</span><b>not taught by WaniKani</b><span class="knownbadge">basic card</span></label><div class="note" style="padding:4px 0 0">Meanings/readings come from a kanji dictionary; no radicals or mnemonic.</div></div>`;
 function vocRow(v, i) {
   if (v.wk) return wkRow(v.wk, "vocab", i).replace('data-t="vocab"', 'data-t="vocab"');
-  return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-t="vocab" data-i="${i}" checked><span class="ch">${esc(v.chars)}</span><b>${esc(v.meaning.split(", ").slice(0, 2).join(", "))}</b><span class="knownbadge">not in WK</span></label><details><summary>info</summary><div class="wkb">${vocabInfoHTML(v)}</div></details></div>`;
+  const ch = v.form || v.chars;
+  const rd = v.form ? `<span class="rd">${esc(v.reading || v.chars)}</span>` : "";
+  return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-t="vocab" data-i="${i}" checked><span class="ch">${esc(ch)}</span>${rd}<b>${esc((v.meaning || "").split(", ").slice(0, 2).join(", "))}</b><span class="knownbadge">not in WK</span></label><details><summary>info</summary><div class="wkb">${vocabInfoHTML(v)}</div></details></div>`;
 }
 
 $("c5_break").onclick = async () => {
@@ -1638,7 +1640,12 @@ $("c5_addsel").onclick = () => {
   const picks = [];
   $("c5_parsed").querySelectorAll("input[type=checkbox]").forEach(cb => { if (cb.checked) picks.push(pdfVocab[+cb.dataset.i]); });
   if (!picks.length) return msg("c5_pmsg", "Tick some words first.", true);
-  for (const w of picks) { const wk = idx && idx.vocab.get(w.word); addToSet({ word: w.word, reading: wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading, meaning: wk ? wk.meanings.slice(0, 3).join(", ") : "", form: w.form || "" }); }
+  for (const w of picks) {
+    const wk = idx && idx.vocab.get(w.word);
+    let meaning = wk ? wk.meanings.slice(0, 3).join(", ") : (w.meaning || "");
+    if (!wk && w.form && w.forms) { const f = w.forms.find(x => x.kanji === w.form); if (f && f.gloss) meaning = f.gloss; }
+    addToSet({ word: w.word, reading: wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading, meaning, form: w.form || "" });
+  }
   msg("c5_pmsg", `Added ${picks.length} to your set below \u2014 scroll down and hit "Break it down".`);
 };
 
