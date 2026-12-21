@@ -1375,6 +1375,10 @@ async function pdfText(file) {
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
     const items = (await page.getTextContent()).items.filter(i => i.str && i.str.trim());
+    // Skip Tadoku boilerplate pages (cover rules, "how to do Tadoku", license/credits) —
+    // none of these strings appear in the actual story.
+    const rawPage = items.map(i => i.str).join(" ");
+    if (/多読|読む前に|Tadoku|クリエイティブ・コモンズ|creativecommons|ライセンス|licensed|CC\s*BY|https?:\/\//i.test(rawPage)) continue;
     // Graded readers print furigana (small kana) above kanji; the PDF text layer
     // includes it, which would duplicate every kanji word as its hiragana reading.
     // The body font is the most common size; drop runs much smaller than it.
