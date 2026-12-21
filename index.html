@@ -1304,26 +1304,33 @@ const kanjiBreakdown = chars => {
   const out = [...(String(chars).match(KANJI_RE) || [])].filter(c => !seen.has(c) && seen.add(c)).map(kanjiMini).join("");
   return out ? `<div class="wk-s" style="margin-top:10px"><span class="lbl">Kanji breakdown</span></div>${out}` : "";
 };
-const vocabInfoHTML = v => {
+function fullKanjiBreakdown(chars, im) {
+  const seen = new Set();
+  const out = [...(String(chars).match(KANJI_RE) || [])].filter(c => !seen.has(c) && seen.add(c)).map(c => {
+    const k = idx.kanji.get(c);
+    return k ? subjectInfoHTML(k, "kanji", im) : `<div class="wk-b"><div class="wk-s"><span class="wk-c kan">${esc(c)}</span> \u2014 not taught in WaniKani</div></div>`;
+  }).join("");
+  return out ? `<div class="wk-s meta">Kanji breakdown</div>${out}` : "";
+}
+const vocabInfoHTML = (v, im) => {
   const hasKanji = /[一-鿿々]/.test(v.chars);
-  // Kana-only word (e.g. しずか): find its kanji form via WaniKani's reading index (静か).
   const alts = (!hasKanji && idx.byReading)
     ? (idx.byReading.get(v.reading) || idx.byReading.get(v.chars) || []).filter(s => /[一-鿿々]/.test(s.chars))
     : [];
   const head = `<div class="wk-b v"><div class="wk-s">Reading: ${esc(v.reading || v.chars)}</div><div class="wk-s">${esc(v.meaning)}</div>`;
   if (v.form) {
-    return `${head}<p class="note">Kanji form: <b>${esc(v.form)}</b>. Breakdown:</p>${kanjiBreakdown(v.form)}${jishoLink(v.chars)}</div>`;
+    return `${head}<p class="note">Kanji form: <b>${esc(v.form)}</b>.</p>${fullKanjiBreakdown(v.form, im)}${jishoLink(v.chars)}</div>`;
   }
   if (alts.length) {
     const pick = alts.slice(0, 3);
     const forms = pick.map(s => esc(s.chars)).join("、");
-    const kb = [...new Set(pick.flatMap(s => s.chars.match(KANJI_RE) || []))].map(kanjiMini).join("");
-    return `${head}<p class="note">Written in kana here — WaniKani teaches it as <b>${forms}</b>. Kanji breakdown:</p>${kb}${jishoLink(v.chars)}</div>`;
+    const kb = pick.map(s => fullKanjiBreakdown(s.chars, im)).join("");
+    return `${head}<p class="note">Written in kana here \u2014 WaniKani teaches it as <b>${forms}</b>.</p>${kb}${jishoLink(v.chars)}</div>`;
   }
-  const kb = hasKanji ? kanjiBreakdown(v.chars) : "";
+  const kb = hasKanji ? fullKanjiBreakdown(v.chars, im) : "";
   const note = kb
-    ? "Not a WaniKani vocab item — no vocab-level mnemonic, but here's the kanji breakdown:"
-    : "Not a WaniKani vocab item, written in kana — no kanji to break down.";
+    ? "Not a WaniKani vocab item \u2014 no vocab-level mnemonic, but here's the full kanji breakdown:"
+    : "Not a WaniKani vocab item, written in kana \u2014 no kanji to break down.";
   return `${head}<p class="note">${note}</p>${kb}${jishoLink(v.chars)}</div>`;
 };
 function freqSpellMeta(v) {
@@ -1397,7 +1404,7 @@ $("c5_build").onclick = async () => {
     for (const s of selR) cards.push({ chars: s.chars || `<img src="${im(s.img)}">`, reading: "", meaning: s.meanings.slice(0, 3).join(", "), type: "radical", info: subjectInfoHTML(s, "radical", im) + wkLink(s) });
     for (const s of selK) { const pr = (s.readings.find(r => r.primary) || s.readings[0] || {}).reading || ""; cards.push({ chars: s.chars, reading: pr, meaning: s.meanings.slice(0, 3).join(", "), type: "kanji", info: subjectInfoHTML(s, "kanji", im) + wkLink(s) }); }
     for (const ch of selU) cards.push(await kanjiApiCard(ch));
-    for (const v of selV) { if (v.wk) { const s = v.wk; cards.push({ chars: s.chars, reading: (s.readings[0] || {}).reading || "", meaning: s.meanings.slice(0, 3).join(", "), type: "vocabulary", info: freqSpellMeta(v) + subjectInfoHTML(s, "vocabulary", im) + wkLink(s) }); } else cards.push({ chars: v.form || v.chars, reading: v.form ? (v.reading || v.chars) : v.reading, meaning: v.meaning, type: "vocabulary", info: freqSpellMeta(v) + vocabInfoHTML(v) }); }
+    for (const v of selV) { if (v.wk) { const s = v.wk; cards.push({ chars: s.chars, reading: (s.readings[0] || {}).reading || "", meaning: s.meanings.slice(0, 3).join(", "), type: "vocabulary", info: freqSpellMeta(v) + subjectInfoHTML(s, "vocabulary", im) + fullKanjiBreakdown(s.chars, im) + wkLink(s) }); } else cards.push({ chars: v.form || v.chars, reading: v.form ? (v.reading || v.chars) : v.reading, meaning: v.meaning, type: "vocabulary", info: freqSpellMeta(v) + vocabInfoHTML(v, im) }); }
     const deckName = $("c5_deck").value.trim() || "WK breakdown";
     const out = await buildBreakdownApkg(cards, await sqlReady, deckName);
     bdBuilt = new File([out], deckName + ".apkg", { type: "application/octet-stream" });
