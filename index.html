@@ -1893,7 +1893,7 @@ loadKnown();
 loadBlacklist();
 
 // ---- Claude vision OCR (default PDF reader) + per-PDF cache ----
-const OCR_PROMPT = "You are an OCR engine for a page of a Japanese graded reader. Transcribe ONLY the main body text, in natural reading order. EXCLUDE furigana (the small kana printed above kanji), page numbers, headers and footers. Output only the raw Japanese text \u2014 no romaji, no translation, no commentary, no quotation marks. If the page has no sentence text (cover art or illustration only), output nothing.";
+const OCR_PROMPT = "You are an OCR engine for a page of a Japanese graded reader. Transcribe the main body text in natural reading order, in standard written Japanese orthography: where a content word is spelled in kana but is normally written with kanji (for example どろぼう\u2192泥棒, ゆきだるま\u2192雪だるま, ねこ\u2192猫), use its usual kanji form, and keep its okurigana. Leave grammatical words, particles, onomatopoeia, and words normally written in kana (e.g. いる, ある, とても, きれい) as kana. EXCLUDE furigana (small kana printed above kanji), page numbers, headers and footers. Output only the Japanese text \u2014 no romaji, no translation, no commentary, no quotation marks. If the page is cover art or illustration only with no sentence text, output nothing.";
 const OCR_STRONG = /多読|tadoku\.org|creativecommons|クリエイティブ・コモンズ|CC\s*BY|改変禁止|発行日|Tadoku/i;
 const OCR_WEAK = [/読む前に/, /ライセンス/i, /licensed/i, /https?:\/\//i, /監修/, /NPO/];
 
@@ -1924,7 +1924,7 @@ async function ocrPdf(file, key, model) {
   const bytes = await file.arrayBuffer();
   _c5pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
   const hash = await hashBytes(bytes.slice(0));
-  const cached = await kvGet("ocr:" + hash).catch(() => null);
+  const cached = await kvGet("ocr2:" + hash).catch(() => null);
   if (cached && cached.pages) { msg("c5_pmsg", "Loaded cached OCR for this PDF \u2014 no new charges."); return cached.pages; }
   const N = _c5pdf.numPages, texts = new Array(N + 1); let done = 0, idx = 1;
   const worker = async () => {
@@ -1943,7 +1943,7 @@ async function ocrPdf(file, key, model) {
     const boiler = edge && (OCR_STRONG.test(text) || OCR_WEAK.filter(re => re.test(text)).length >= 2);
     pages.push({ page: p, text, boiler });
   }
-  try { await kvPut({ k: "ocr:" + hash, pages, ts: Date.now() }); } catch (e) {}
+  try { await kvPut({ k: "ocr2:" + hash, pages, ts: Date.now() }); } catch (e) {}
   return pages;
 }
 // Add the parsed reader to the Library when it's broken down.
