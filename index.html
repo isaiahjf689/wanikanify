@@ -152,6 +152,13 @@
   .fieldpick .rd { color: var(--mut); }
   .bdi.is-known { background: #edf6ed; }
   .kmark { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #4a9d5b; border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
+  .prune { background: #f6f1e8; border: 1px solid #e7decb; border-radius: 10px; padding: 10px; margin: 8px 0; }
+  .prune-h { font-size: 13px; color: var(--mut); margin-bottom: 6px; }
+  .prune-pgs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .ppg { background: #fff; border: 1px solid #ddd3c0; border-radius: 8px; padding: 3px 11px; font-size: 13px; box-shadow: none; color: var(--ink); }
+  .ppg.on { background: #6e4f93; color: #fff; border-color: #6e4f93; }
+  .prune-go { background: #b4544a; font-size: 13px; padding: 6px 14px; }
+  .prune-go:disabled { opacity: .4; }
   .tdk { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #c08a3e; border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
   .blbtn { background: none; border: none; color: #b4544a; font-size: 14px; padding: 0 4px; box-shadow: none; min-width: 0; opacity: .7; vertical-align: middle; }
   .kresolve { margin: 3px 0 2px 30px; background: #ece3f2; color: #7a3fb0; border: 1px solid #ddcfe6; border-radius: 8px; padding: 3px 11px; font-size: 12px; font-weight: 600; box-shadow: none; }
@@ -293,6 +300,7 @@
         <summary>📄 Import vocab from a PDF</summary>
         <label class="pick" id="c5_pick"><span id="c5_pickTxt">Tap to choose a PDF</span><input id="c5_file" type="file" accept="application/pdf,.pdf"></label>
         <div class="msg" id="c5_pmsg">Pulls the text, splits it into words, and lists them to pick from. Needs a text PDF (not a scan). First run downloads a ~15MB tokenizer dictionary.</div>
+        <div id="c5_prune" class="prune" hidden></div>
         <div id="c5_parsed"></div>
         <div class="row" id="c5_addrow" hidden><button class="big" id="c5_addsel">Add ticked words to your set</button></div>
       </details>
@@ -1365,7 +1373,7 @@ $("c5_build").onclick = async () => {
     for (const s of selR) cards.push({ chars: s.chars || `<img src="${im(s.img)}">`, reading: "", meaning: s.meanings.slice(0, 3).join(", "), type: "radical", info: subjectInfoHTML(s, "radical", im) + wkLink(s) });
     for (const s of selK) { const pr = (s.readings.find(r => r.primary) || s.readings[0] || {}).reading || ""; cards.push({ chars: s.chars, reading: pr, meaning: s.meanings.slice(0, 3).join(", "), type: "kanji", info: subjectInfoHTML(s, "kanji", im) + wkLink(s) }); }
     for (const ch of selU) cards.push(await kanjiApiCard(ch));
-    for (const v of selV) { if (v.wk) { const s = v.wk; cards.push({ chars: s.chars, reading: (s.readings[0] || {}).reading || "", meaning: s.meanings.slice(0, 3).join(", "), type: "vocabulary", info: subjectInfoHTML(s, "vocabulary", im) + wkLink(s) }); } else cards.push({ chars: v.chars, reading: v.reading, meaning: v.meaning, type: "vocabulary", info: vocabInfoHTML(v) }); }
+    for (const v of selV) { if (v.wk) { const s = v.wk; cards.push({ chars: s.chars, reading: (s.readings[0] || {}).reading || "", meaning: s.meanings.slice(0, 3).join(", "), type: "vocabulary", info: subjectInfoHTML(s, "vocabulary", im) + wkLink(s) }); } else cards.push({ chars: v.form || v.chars, reading: v.form ? (v.reading || v.chars) : v.reading, meaning: v.meaning, type: "vocabulary", info: vocabInfoHTML(v) }); }
     const deckName = $("c5_deck").value.trim() || "WK breakdown";
     const out = await buildBreakdownApkg(cards, await sqlReady, deckName);
     bdBuilt = new File([out], deckName + ".apkg", { type: "application/octet-stream" });
@@ -1384,7 +1392,7 @@ setMode("enhance");
 // ---- PDF import (Breakdown): PDF -> text -> words -> pick ----
 const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
-let pdfVocab = [], _c5pdf = null;
+let pdfVocab = [], _c5pdf = null, prunePages = new Set();
 const KUROMOJI_JS = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js";
 const KUROMOJI_DICT = "https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/";
 let _kuroWorker = null;
@@ -1546,6 +1554,24 @@ function renderParsed() {
   });
   $("c5_parsed").querySelectorAll("button.kresolve").forEach(b => b.onclick = () => resolveKana(+b.dataset.i));
   $("c5_parsed").querySelectorAll("button.kclear").forEach(b => b.onclick = () => { delete pdfVocab[+b.dataset.i].form; renderParsed(); });
+  renderPrune();
+}
+// Remove every word whose pages are ALL within the selected set (confined to those pages).
+function renderPrune() {
+  const box = document.getElementById("c5_prune"); if (!box) return;
+  const pages = [...new Set(pdfVocab.flatMap(w => w.pages || []))].sort((a, b) => a - b);
+  if (!pages.length) { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  const n = prunePages.size ? pdfVocab.filter(w => w.pages && w.pages.length && w.pages.every(p => prunePages.has(p))).length : 0;
+  box.innerHTML = `<div class="prune-h">Remove words found only on selected pages:</div>`
+    + `<div class="prune-pgs">${pages.map(p => `<button class="ppg${prunePages.has(p) ? " on" : ""}" data-p="${p}">p${p}</button>`).join("")}</div>`
+    + `<button class="prune-go" ${n ? "" : "disabled"}>Remove ${n} word${n === 1 ? "" : "s"}</button>`;
+  box.querySelectorAll("button.ppg").forEach(b => b.onclick = () => { const p = +b.dataset.p; prunePages.has(p) ? prunePages.delete(p) : prunePages.add(p); renderPrune(); });
+  const go = box.querySelector("button.prune-go");
+  if (go) go.onclick = () => {
+    pdfVocab = pdfVocab.filter(w => !(w.pages && w.pages.length && w.pages.every(p => prunePages.has(p))));
+    prunePages = new Set(); renderParsed();
+  };
 }
 // Jump straight to the page a mined word first appears on (reuses the Library reader).
 function viewParsePage(pg) {
