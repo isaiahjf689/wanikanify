@@ -151,6 +151,12 @@
   .fieldpick .rd { color: var(--mut); }
   .tdk { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #c08a3e; border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
   .blbtn { background: none; border: none; color: #b4544a; font-size: 14px; padding: 0 4px; box-shadow: none; min-width: 0; opacity: .7; vertical-align: middle; }
+  .kresolve { margin: 3px 0 2px 30px; background: #ece3f2; color: #7a3fb0; border: 1px solid #ddcfe6; border-radius: 8px; padding: 3px 11px; font-size: 12px; font-weight: 600; box-shadow: none; }
+  .kpick { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px 30px; }
+  .kopt { background: #f3ecf7; border: 1px solid #e0d2ec; border-radius: 8px; padding: 4px 10px; font-size: 13px; box-shadow: none; text-align: left; }
+  .kopt .rd { color: var(--mut); }
+  .kform { margin: 3px 0 4px 30px; font-size: 14px; }
+  .kclear { background: none; border: none; color: #b4544a; box-shadow: none; min-width: 0; padding: 0 4px; }
   .pgrow { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 4px 30px; margin-top: 2px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
   .pgrow::-webkit-scrollbar { height: 5px; }
   .pgrow::-webkit-scrollbar-thumb { background: #d8cfbf; border-radius: 3px; }
@@ -1227,7 +1233,7 @@ async function bdSearch() {
 }
 $("c5_search").oninput = () => { clearTimeout(window._bdt); window._bdt = setTimeout(bdSearch, 300); };
 
-function addToSet(c) { if (!bdSet.some(x => x.word === c.word && x.reading === c.reading)) { bdSet.push({ word: c.word, reading: c.reading, meaning: c.meaning }); renderSet(); } }
+function addToSet(c) { if (!bdSet.some(x => x.word === c.word && x.reading === c.reading)) { bdSet.push({ word: c.word, reading: c.reading, meaning: c.meaning, form: c.form || "" }); renderSet(); } }
 function renderSet() {
   $("c5_count").textContent = bdSet.length;
   $("c5_set").innerHTML = bdSet.map((c, i) => `<div class="card c-v"><div class="w">${esc(c.word)} <span class="rd">${esc(c.reading)}</span><button class="rm" data-i="${i}">\u2715</button></div><div class="m">${esc(c.meaning)}</div></div>`).join("");
@@ -1239,7 +1245,7 @@ function renderSet() {
 function decompose(list) {
   const rads = new Map(), wk = new Map(), unk = new Map(), vocab = [];
   for (const it of list) {
-    vocab.push({ chars: it.word, reading: it.reading, meaning: it.meaning, wk: idx.vocab.get(it.word) || null });
+    vocab.push({ chars: it.word, reading: it.reading, meaning: it.meaning, wk: idx.vocab.get(it.word) || null, form: it.form || "" });
     for (const kc of [...new Set(it.word.match(KANJI_RE) || [])]) {
       const k = idx.kanji.get(kc);
       if (k) { wk.set(kc, k); for (const rid of (k.parts || [])) { const r = idx.byId.get(rid); if (r) rads.set(r.id, r); } }
@@ -1283,6 +1289,9 @@ const vocabInfoHTML = v => {
     ? (idx.byReading.get(v.reading) || idx.byReading.get(v.chars) || []).filter(s => /[一-鿿々]/.test(s.chars))
     : [];
   const head = `<div class="wk-b v"><div class="wk-s">Reading: ${esc(v.reading || v.chars)}</div><div class="wk-s">${esc(v.meaning)}</div>`;
+  if (v.form) {
+    return `${head}<p class="note">Kanji form: <b>${esc(v.form)}</b>. Breakdown:</p>${kanjiBreakdown(v.form)}${jishoLink(v.chars)}</div>`;
+  }
   if (alts.length) {
     const pick = alts.slice(0, 3);
     const forms = pick.map(s => esc(s.chars)).join("、");
@@ -1516,13 +1525,19 @@ function renderParsed() {
     const badge = kn ? `<span class="knownbadge">${(wk && known(wk)) ? srsName(wkProg.get(wk.id).stage) : "known"}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
     const tdk = w.boilerOnly ? `<span class="tdk">Tadoku?</span>` : "";
     const pg = (w.pages && w.pages.length) ? `<div class="pgrow">${w.pages.map(p => `<button class="pgbtn" data-pg="${p}">p${p}</button>`).join("")}</div>` : "";
-    return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span><button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button></label>${pg}</div>`;
+    const kana = !/[一-鿿々]/.test(w.word);
+    const formUI = !kana ? "" : (w.form
+      ? `<div class="kform">\u2192 <b>${esc(w.form)}</b> <button class="kclear" data-i="${i}">\u2715</button></div>`
+      : `<button class="kresolve" data-i="${i}">kanji form?</button><div class="kpick" id="kpick${i}"></div>`);
+    return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch" style="font-size:19px">${esc(w.word)}</span><span class="rd">${esc(reading)}</span> <b>${esc(mean)}</b>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span><button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button></label>${pg}${formUI}</div>`;
   }).join("");
   $("c5_parsed").querySelectorAll("button.pgbtn").forEach(b => b.onclick = () => viewParsePage(+b.dataset.pg));
   $("c5_parsed").querySelectorAll("button.blbtn").forEach(b => b.onclick = async () => {
     blacklist.add(b.dataset.w); await saveBlacklist(); if (typeof blRender === "function") blRender();
     pdfVocab = pdfVocab.filter(w => w.word !== b.dataset.w); renderParsed();
   });
+  $("c5_parsed").querySelectorAll("button.kresolve").forEach(b => b.onclick = () => resolveKana(+b.dataset.i));
+  $("c5_parsed").querySelectorAll("button.kclear").forEach(b => b.onclick = () => { delete pdfVocab[+b.dataset.i].form; renderParsed(); });
 }
 // Jump straight to the page a mined word first appears on (reuses the Library reader).
 function viewParsePage(pg) {
@@ -1531,11 +1546,30 @@ function viewParsePage(pg) {
   $("rd_title").textContent = "Page " + pg;
   $("reader").hidden = false; renderPage();
 }
+// Let the user pick the kanji form of a kana-only mined word (homophones need context).
+async function resolveKana(i) {
+  const w = pdfVocab[i], box = document.getElementById("kpick" + i);
+  if (!w || !box) return;
+  box.innerHTML = '<span class="none">looking up\u2026</span>';
+  try {
+    const words = await jotoba(w.word), seen = new Set(), forms = [];
+    for (const e of words) {
+      const kanji = e.reading && e.reading.kanji, kana = e.reading && e.reading.kana;
+      if (!kanji || !/[一-鿿々]/.test(kanji)) continue;
+      if (kana && kana !== w.word) continue;      // the kana reading must match the mined word
+      if (seen.has(kanji)) continue; seen.add(kanji);
+      forms.push({ kanji, gloss: (e.senses || []).flatMap(s => s.glosses || []).slice(0, 2).join(", "), common: !!e.common });
+    }
+    if (!forms.length) { box.innerHTML = '<span class="none">No kanji form in the dictionary \u2014 it\'s a kana word.</span>'; return; }
+    box.innerHTML = forms.slice(0, 8).map(f => `<button class="kopt" data-i="${i}" data-f="${esc(f.kanji)}"><b>${esc(f.kanji)}</b>${f.common ? " \u2605" : ""} <span class="rd">${esc(f.gloss)}</span></button>`).join("");
+    box.querySelectorAll("button.kopt").forEach(b => b.onclick = () => { pdfVocab[+b.dataset.i].form = b.dataset.f; renderParsed(); });
+  } catch (e) { box.innerHTML = '<span class="none">Lookup failed \u2014 try again.</span>'; }
+}
 $("c5_addsel").onclick = () => {
   const picks = [];
   $("c5_parsed").querySelectorAll("input[type=checkbox]").forEach(cb => { if (cb.checked) picks.push(pdfVocab[+cb.dataset.i]); });
   if (!picks.length) return msg("c5_pmsg", "Tick some words first.", true);
-  for (const w of picks) { const wk = idx && idx.vocab.get(w.word); addToSet({ word: w.word, reading: wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading, meaning: wk ? wk.meanings.slice(0, 3).join(", ") : "" }); }
+  for (const w of picks) { const wk = idx && idx.vocab.get(w.word); addToSet({ word: w.word, reading: wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading, meaning: wk ? wk.meanings.slice(0, 3).join(", ") : "", form: w.form || "" }); }
   msg("c5_pmsg", `Added ${picks.length} to your set below \u2014 scroll down and hit "Break it down".`);
 };
 
