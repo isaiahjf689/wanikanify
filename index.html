@@ -159,6 +159,11 @@
   .ppg.on { background: #6e4f93; color: #fff; border-color: #6e4f93; }
   .prune-go { background: #b4544a; font-size: 13px; padding: 6px 14px; }
   .prune-go:disabled { opacity: .4; }
+  .spell { font-size:11px; font-weight:700; border-radius:6px; padding:1px 7px; }
+  .spell.s-j { background:#e7e0f3; color:#6e4f93; }
+  .spell.s-k { background:#fdeecf; color:#b06a1e; }
+  .commontag { font-size:11px; font-weight:700; background:#e3f0e3; color:#3f7a46; border-radius:6px; padding:1px 7px; }
+  .wkb .meta, .meta { font-size:14px; opacity:.85; font-weight:600; margin-bottom:6px; }
   .tdk { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #c08a3e; border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
   .blbtn { background: none; border: none; color: #b4544a; font-size: 14px; padding: 0 4px; box-shadow: none; min-width: 0; opacity: .7; vertical-align: middle; }
   .kresolve { margin: 3px 0 2px 30px; background: #ece3f2; color: #7a3fb0; border: 1px solid #ddcfe6; border-radius: 8px; padding: 3px 11px; font-size: 12px; font-weight: 600; box-shadow: none; }
@@ -1250,7 +1255,7 @@ async function bdSearch() {
 }
 $("c5_search").oninput = () => { clearTimeout(window._bdt); window._bdt = setTimeout(bdSearch, 300); };
 
-function addToSet(c) { if (!bdSet.some(x => x.word === c.word && x.reading === c.reading)) { bdSet.push({ word: c.word, reading: c.reading, meaning: c.meaning, form: c.form || "" }); renderSet(); } }
+function addToSet(c) { if (!bdSet.some(x => x.word === c.word && x.reading === c.reading)) { bdSet.push({ word: c.word, reading: c.reading, meaning: c.meaning, form: c.form || "", freq: c.freq, common: c.common, uk: c.uk }); renderSet(); } }
 function renderSet() {
   $("c5_count").textContent = bdSet.length;
   $("c5_set").innerHTML = bdSet.map((c, i) => `<div class="card c-v"><div class="w">${esc(c.word)} <span class="rd">${esc(c.reading)}</span><button class="rm" data-i="${i}">\u2715</button></div><div class="m">${esc(c.meaning)}</div></div>`).join("");
@@ -1262,7 +1267,7 @@ function renderSet() {
 function decompose(list) {
   const rads = new Map(), wk = new Map(), unk = new Map(), vocab = [];
   for (const it of list) {
-    vocab.push({ chars: it.word, reading: it.reading, meaning: it.meaning, wk: idx.vocab.get(it.word) || null, form: it.form || "" });
+    vocab.push({ chars: it.word, reading: it.reading, meaning: it.meaning, wk: idx.vocab.get(it.word) || null, form: it.form || "", freq: it.freq, common: it.common, uk: it.uk });
     for (const kc of [...new Set((it.form || it.word).match(KANJI_RE) || [])]) {
       const k = idx.kanji.get(kc);
       if (k) { wk.set(kc, k); for (const rid of (k.parts || [])) { const r = idx.byId.get(rid); if (r) rads.set(r.id, r); } }
@@ -1321,6 +1326,16 @@ const vocabInfoHTML = v => {
     : "Not a WaniKani vocab item, written in kana — no kanji to break down.";
   return `${head}<p class="note">${note}</p>${kb}${jishoLink(v.chars)}</div>`;
 };
+function freqSpellMeta(v) {
+  const src = v.form || v.chars || "";
+  const kana = !/[一-鿿々]/.test(src) || v.uk;
+  const parts = [];
+  if (v.freq) parts.push("\u00d7" + v.freq + " in reader");
+  parts.push(kana ? "usually \u304b\u306a" : "usually \u6f22\u5b57");
+  if (v.common === true) parts.push("common");
+  else if (v.common === false) parts.push("less common");
+  return `<div class="wk-s meta">${parts.join(" \u00b7 ")}</div>`;
+}
 
 function wkRow(s, type, i) {
   const col = type === "radical" ? "b" : type === "kanji" ? "k" : "v";
@@ -1334,7 +1349,7 @@ function vocRow(v, i) {
   if (v.wk) return wkRow(v.wk, "vocab", i).replace('data-t="vocab"', 'data-t="vocab"');
   const ch = v.form || v.chars;
   const rd = v.form ? `<span class="rd">${esc(v.reading || v.chars)}</span>` : "";
-  return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-t="vocab" data-i="${i}" checked><span class="ch">${esc(ch)}</span>${rd}<b>${esc((v.meaning || "").split(", ").slice(0, 2).join(", "))}</b><span class="knownbadge">not in WK</span></label><details><summary>info</summary><div class="wkb">${vocabInfoHTML(v)}</div></details></div>`;
+  return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-t="vocab" data-i="${i}" checked><span class="ch">${esc(ch)}</span>${rd}<b>${esc((v.meaning || "").split(", ").slice(0, 2).join(", "))}</b><span class="knownbadge">not in WK</span></label><details><summary>info</summary><div class="wkb">${freqSpellMeta(v)}${vocabInfoHTML(v)}</div></details></div>`;
 }
 
 $("c5_break").onclick = async () => {
@@ -1382,7 +1397,7 @@ $("c5_build").onclick = async () => {
     for (const s of selR) cards.push({ chars: s.chars || `<img src="${im(s.img)}">`, reading: "", meaning: s.meanings.slice(0, 3).join(", "), type: "radical", info: subjectInfoHTML(s, "radical", im) + wkLink(s) });
     for (const s of selK) { const pr = (s.readings.find(r => r.primary) || s.readings[0] || {}).reading || ""; cards.push({ chars: s.chars, reading: pr, meaning: s.meanings.slice(0, 3).join(", "), type: "kanji", info: subjectInfoHTML(s, "kanji", im) + wkLink(s) }); }
     for (const ch of selU) cards.push(await kanjiApiCard(ch));
-    for (const v of selV) { if (v.wk) { const s = v.wk; cards.push({ chars: s.chars, reading: (s.readings[0] || {}).reading || "", meaning: s.meanings.slice(0, 3).join(", "), type: "vocabulary", info: subjectInfoHTML(s, "vocabulary", im) + wkLink(s) }); } else cards.push({ chars: v.form || v.chars, reading: v.form ? (v.reading || v.chars) : v.reading, meaning: v.meaning, type: "vocabulary", info: vocabInfoHTML(v) }); }
+    for (const v of selV) { if (v.wk) { const s = v.wk; cards.push({ chars: s.chars, reading: (s.readings[0] || {}).reading || "", meaning: s.meanings.slice(0, 3).join(", "), type: "vocabulary", info: freqSpellMeta(v) + subjectInfoHTML(s, "vocabulary", im) + wkLink(s) }); } else cards.push({ chars: v.form || v.chars, reading: v.form ? (v.reading || v.chars) : v.reading, meaning: v.meaning, type: "vocabulary", info: freqSpellMeta(v) + vocabInfoHTML(v) }); }
     const deckName = $("c5_deck").value.trim() || "WK breakdown";
     const out = await buildBreakdownApkg(cards, await sqlReady, deckName);
     bdBuilt = new File([out], deckName + ".apkg", { type: "application/octet-stream" });
@@ -1552,12 +1567,15 @@ function renderParsed() {
     const untick = kn || w.boilerOnly;
     const badge = kn ? `<span class="kmark">\u2713 ${(wk && known(wk)) ? srsName(wkProg.get(wk.id).stage) : "known"}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
     const tdk = w.boilerOnly ? `<span class="tdk">Tadoku?</span>` : "";
+    const spKana = !/[一-鿿々]/.test(w.form || w.word) || w.uk;
+    const spell = `<span class="spell ${spKana ? "s-k" : "s-j"}">${spKana ? "かな" : "漢字"}</span>`;
+    const commonTag = w.common === true ? '<span class="commontag">common</span>' : "";
     const pg = (w.pages && w.pages.length) ? `<div class="pgrow">${w.pages.map(p => `<button class="pgbtn" data-pg="${p}">p${p}</button>`).join("")}</div>` : "";
     const kana = !/[一-鿿々]/.test(w.word);
     const formUI = !kana ? "" : (w.form
       ? `<div class="kform">\u2192 <b>${esc(w.form)}</b> <button class="kclear" data-i="${i}">\u2715</button></div>`
       : `<button class="kresolve" data-i="${i}">kanji form?</button><div class="kpick" id="kpick${i}"></div>`);
-    return `<div class="bdi c-v${kn ? " is-known" : ""}"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch">${esc(w.word)}</span><span class="rd">${esc(reading)}</span>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span><button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button>${mean ? `<span class="mn">${esc(mean)}</span>` : ""}</label>${pg}${formUI}</div>`;
+    return `<div class="bdi c-v${kn ? " is-known" : ""}"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch">${esc(w.word)}</span><span class="rd">${esc(reading)}</span>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span>${spell}${commonTag}<button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button>${mean ? `<span class="mn">${esc(mean)}</span>` : ""}</label>${pg}${formUI}</div>`;
   }).join("");
   $("c5_parsed").querySelectorAll("button.pgbtn").forEach(b => b.onclick = () => viewParsePage(+b.dataset.pg));
   $("c5_parsed").querySelectorAll("button.blbtn").forEach(b => b.onclick = async () => {
@@ -1603,6 +1621,8 @@ async function enrichMeanings() {
       const w = todo[n++]; w._tried = true;
       try {
         const words = await jotoba(w.word);
+        const top = words.find(e => e.reading && e.reading.kana === w.word) || words[0];
+        if (top) { w.common = !!top.common; const hasK = !!(top.reading && top.reading.kanji); w.uk = !hasK || (top.senses || []).some(s => /kana/i.test(JSON.stringify(s.misc || s.tags || ""))); }
         if (!/[一-鿿々]/.test(w.word)) {
           w.meaning = (words[0] && (words[0].senses || []).flatMap(s => s.glosses || []).slice(0, 3).join(", ")) || "";
           const seen = new Set(), forms = [];
@@ -1654,7 +1674,7 @@ $("c5_addsel").onclick = () => {
     const wk = idx && idx.vocab.get(w.word);
     let meaning = wk ? wk.meanings.slice(0, 3).join(", ") : (w.meaning || "");
     if (!wk && w.form && w.forms) { const f = w.forms.find(x => x.kanji === w.form); if (f && f.gloss) meaning = f.gloss; }
-    addToSet({ word: w.word, reading: wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading, meaning, form: w.form || "" });
+    addToSet({ word: w.word, reading: wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading, meaning, form: w.form || "", freq: w.freq, common: w.common, uk: w.uk });
   }
   msg("c5_pmsg", `Added ${picks.length} to your set below \u2014 scroll down and hit "Break it down".`);
 };
