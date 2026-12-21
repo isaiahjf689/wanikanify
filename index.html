@@ -1512,15 +1512,20 @@ $("c5_file").onchange = async e => {
     try { await ensureProgress(); } catch (_) {}
     renderParsed();
     msg("c5_pmsg", `Found ${pdfVocab.length} words (in page order). Each word lists every page it appears on \u2014 tap one to see it in the book. Words only in front/back matter are flagged "Tadoku?" and pre-unticked.`);
+    enrichMeanings();
   } catch (err) { console.error(err); msg("c5_pmsg", "Couldn't parse that PDF: " + esc(err.message), true); }
 };
 function renderParsed() {
   $("c5_addrow").hidden = !pdfVocab.length;
   $("c5_parsed").innerHTML = pdfVocab.map((w, i) => {
     const wk = idx && idx.vocab.get(w.word);
+    const fwk = (w.form && idx) ? idx.vocab.get(w.form) : null;
     const reading = wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading;
-    const mean = wk ? wk.meanings.slice(0, 2).join(", ") : "";
-    const kn = (wk && known(wk)) || knownWords.has(w.word);
+    let mean = wk ? wk.meanings.slice(0, 2).join(", ") : (w.meaning || "");
+    if (w.form && w.forms) { const f = w.forms.find(x => x.kanji === w.form); if (f && f.gloss) mean = f.gloss; }
+    else if (w.form && fwk) mean = fwk.meanings.slice(0, 2).join(", ");
+    const formKnown = w.form && (knownWords.has(w.form) || (fwk && known(fwk)));
+    const kn = (wk && known(wk)) || knownWords.has(w.word) || formKnown;
     const untick = kn || w.boilerOnly;
     const badge = kn ? `<span class="knownbadge">${(wk && known(wk)) ? srsName(wkProg.get(wk.id).stage) : "known"}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
     const tdk = w.boilerOnly ? `<span class="tdk">Tadoku?</span>` : "";
@@ -1546,19 +1551,54 @@ function viewParsePage(pg) {
   $("rd_title").textContent = "Page " + pg;
   $("reader").hidden = false; renderPage();
 }
-// Let the user pick the kanji form of a kana-only mined word (homophones need context).
+// Fill dictionary meanings (and kana->kanji candidate forms) for non-WaniKani words,
+// throttled so we don't hammer Jotoba. Re-renders as results arrive.
+async function enrichMeanings() {
+  const todo = pdfVocab.filter(w => !w.meaning && !w._tried && !(idx && idx.vocab.get(w.word))).slice(0, 200);
+  if (!todo.length) return;
+  let n = 0;
+  const worker = async () => {
+    while (n < todo.length) {
+      const w = todo[n++]; w._tried = true;
+      try {
+        const words = await jotoba(w.word);
+        if (!/[一-鿿々]/.test(w.word)) {
+          w.meaning = (words[0] && (words[0].senses || []).flatMap(s => s.glosses || []).slice(0, 3).join(", ")) || "";
+          const seen = new Set(), forms = [];
+          for (const e of words) {
+            const k = e.reading && e.reading.kanji, rk = e.reading && e.reading.kana;
+            if (!k || !/[一-鿿々]/.test(k) || (rk && rk !== w.word) || seen.has(k)) continue;
+            seen.add(k); forms.push({ kanji: k, gloss: (e.senses || []).flatMap(s => s.glosses || []).slice(0, 2).join(", "), common: !!e.common });
+          }
+          w.forms = forms;
+          const glosses = words.filter(e => !(e.reading && e.reading.kana) || e.reading.kana === w.word)
+            .map(e => (e.senses || []).flatMap(s => s.glosses || []).slice(0, 2).join(", ")).filter(Boolean);
+          w.meaning = [...new Set(glosses)].slice(0, 4).join("; ");
+        } else {
+          w.meaning = (words[0] && (words[0].senses || []).flatMap(s => s.glosses || []).slice(0, 3).join(", ")) || "";
+        }
+      } catch (e) {}
+      renderParsed();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(5, todo.length) }, worker));
+}
+
+// Pick the kanji form of a kana-only word (reuses forms cached by enrichMeanings).
 async function resolveKana(i) {
   const w = pdfVocab[i], box = document.getElementById("kpick" + i);
   if (!w || !box) return;
   box.innerHTML = '<span class="none">looking up\u2026</span>';
   try {
-    const words = await jotoba(w.word), seen = new Set(), forms = [];
-    for (const e of words) {
-      const kanji = e.reading && e.reading.kanji, kana = e.reading && e.reading.kana;
-      if (!kanji || !/[一-鿿々]/.test(kanji)) continue;
-      if (kana && kana !== w.word) continue;      // the kana reading must match the mined word
-      if (seen.has(kanji)) continue; seen.add(kanji);
-      forms.push({ kanji, gloss: (e.senses || []).flatMap(s => s.glosses || []).slice(0, 2).join(", "), common: !!e.common });
+    let forms = w.forms;
+    if (!forms) {
+      const words = await jotoba(w.word), seen = new Set(); forms = [];
+      for (const e of words) {
+        const k = e.reading && e.reading.kanji, rk = e.reading && e.reading.kana;
+        if (!k || !/[一-鿿々]/.test(k) || (rk && rk !== w.word) || seen.has(k)) continue;
+        seen.add(k); forms.push({ kanji: k, gloss: (e.senses || []).flatMap(s => s.glosses || []).slice(0, 2).join(", "), common: !!e.common });
+      }
+      w.forms = forms;
     }
     if (!forms.length) { box.innerHTML = '<span class="none">No kanji form in the dictionary \u2014 it\'s a kana word.</span>'; return; }
     box.innerHTML = forms.slice(0, 8).map(f => `<button class="kopt" data-i="${i}" data-f="${esc(f.kanji)}"><b>${esc(f.kanji)}</b>${f.common ? " \u2605" : ""} <span class="rd">${esc(f.gloss)}</span></button>`).join("");
