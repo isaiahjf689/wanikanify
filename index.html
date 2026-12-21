@@ -1264,7 +1264,19 @@ function subjectInfoHTML(s, type, img = u => u) {
 }
 const wkLink = s => (s && s.url) ? `<p class="src"><a href="${esc(s.url)}" target="_blank" rel="noopener">Open on WaniKani \u2192</a></p>` : "";
 const jishoLink = (q, kanji) => `<p class="src"><a href="https://jisho.org/search/${encodeURIComponent(q)}${kanji ? "%23kanji" : ""}" target="_blank" rel="noopener">Open on Jisho \u2192</a></p>`;
-const vocabInfoHTML = v => `<div class="wk-b v"><div class="wk-s">Reading: ${esc(v.reading)}</div><div class="wk-s">${esc(v.meaning)}</div><p class="note">Not a WaniKani vocab item \u2014 its kanji & radicals are still pulled from WaniKani; no vocab-level mnemonic.</p>${jishoLink(v.chars)}</div>`;
+const kanjiMini = c => {
+  const k = idx.kanji.get(c);
+  if (!k) return `<div class="wk-s"><span class="wk-c kan">${esc(c)}</span> — not taught in WaniKani</div>`;
+  const on = k.readings.filter(r => r.type === "onyomi").map(r => esc(r.reading)).join("、");
+  const kun = k.readings.filter(r => r.type === "kunyomi").map(r => esc(r.reading)).join("、");
+  return `<div class="wk-b" style="margin-top:6px"><div class="wk-h"><span class="wk-c kan">${esc(c)}</span>${esc(k.meanings.slice(0, 2).join(", "))}</div>${(on || kun) ? `<div class="wk-s">${on ? "On: " + on : ""}${on && kun ? " · " : ""}${kun ? "Kun: " + kun : ""}</div>` : ""}${k.mm ? `<p><span class="lbl">Meaning</span>${fmtMnemonic(k.mm)}</p>` : ""}</div>`;
+};
+const kanjiBreakdown = chars => {
+  const seen = new Set();
+  const out = [...(String(chars).match(KANJI_RE) || [])].filter(c => !seen.has(c) && seen.add(c)).map(kanjiMini).join("");
+  return out ? `<div class="wk-s" style="margin-top:10px"><span class="lbl">Kanji breakdown</span></div>${out}` : "";
+};
+const vocabInfoHTML = v => `<div class="wk-b v"><div class="wk-s">Reading: ${esc(v.reading)}</div><div class="wk-s">${esc(v.meaning)}</div><p class="note">Not a WaniKani vocab item — no vocab-level mnemonic, but here's the kanji breakdown:</p>${kanjiBreakdown(v.chars)}${jishoLink(v.chars)}</div>`;
 
 function wkRow(s, type, i) {
   const col = type === "radical" ? "b" : type === "kanji" ? "k" : "v";
