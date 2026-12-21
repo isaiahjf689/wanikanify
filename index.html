@@ -336,8 +336,10 @@
     <div class="msg" id="ak_msg2"></div>
     <div id="ak_opts" hidden>
       <div class="row">Note type <select id="ak_nt" style="flex:1"></select></div>
+      <div class="row">Only cards tagged <select id="ak_tag" style="flex:1"></select></div>
       <div id="ak_fields"></div>
       <label class="seenrow"><input type="checkbox" id="ak_seen" checked> Only words I've studied (skip new / unseen cards)</label>
+      <div class="msg" id="ak_match"></div>
       <button id="ak_import" hidden>Add words from this field</button>
     </div>
   </section>
@@ -1568,18 +1570,37 @@ $("ak_file2").onchange = async e => {
       for (const m of Object.values(JSON.parse(rows(db, "SELECT models FROM col")[0][0]))) notetypes[m.id] = { name: m.name, fields: m.flds.sort((a, b) => a.ord - b.ord).map(x => x.name) };
     }
     const groups = {};
-    for (const [mid, flds, reps] of rows(db, `SELECT n.mid, n.flds, MAX(c.reps) FROM notes n LEFT JOIN cards c ON c.nid = n.id GROUP BY n.id`)) {
+    for (const [mid, flds, tags, reps] of rows(db, `SELECT n.mid, n.flds, n.tags, MAX(c.reps) FROM notes n LEFT JOIN cards c ON c.nid = n.id GROUP BY n.id`)) {
       const g = groups[mid] || (groups[mid] = { mid, name: (notetypes[mid] || {}).name || "Unknown", fields: (notetypes[mid] || {}).fields || [], notes: [] });
-      g.notes.push({ f: String(flds).split("\x1f"), seen: (reps || 0) > 0 });
+      g.notes.push({ f: String(flds).split("\x1f"), seen: (reps || 0) > 0, tags: String(tags || "").split(/\s+/).filter(Boolean) });
     }
     db.close();
     _ankiGroups = Object.values(groups).sort((a, b) => b.notes.length - a.notes.length);
     if (!_ankiGroups.length) return msg("ak_msg2", "No notes found in that deck.", true);
     $("ak_nt").innerHTML = _ankiGroups.map((g, i) => `<option value="${i}">${esc(g.name)} (${g.notes.filter(n => n.seen).length}/${g.notes.length} studied)</option>`).join("");
-    $("ak_opts").hidden = false; renderFields(); msg("ak_msg2", "Pick the field that holds the word, then add.");
+    $("ak_opts").hidden = false; onNt(); msg("ak_msg2", "Pick the field that holds the word; filter by tag if needed.");
   } catch (err) { console.error(err); msg("ak_msg2", "Couldn't read that deck: " + esc(err.message), true); }
 };
-$("ak_nt").onchange = () => renderFields();
+$("ak_nt").onchange = () => onNt();
+function onNt() { renderFields(); renderTags(); updateMatch(); }
+function renderTags() {
+  const g = _ankiGroups[+$("ak_nt").value], counts = new Map();
+  for (const n of g.notes) for (const t of n.tags) counts.set(t, (counts.get(t) || 0) + 1);
+  const tags = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  $("ak_tag").innerHTML = `<option value="*">(any tag)</option>` + tags.map(([t, c]) => `<option value="${esc(t)}">${esc(t)} (${c})</option>`).join("");
+}
+function akFilter() {
+  const g = _ankiGroups[+$("ak_nt").value], onlySeen = $("ak_seen").checked, tag = $("ak_tag").value;
+  return g.notes.filter(n => (!onlySeen || n.seen) && (tag === "*" || n.tags.includes(tag)));
+}
+function updateMatch() {
+  const ord = +(($("ak_fields").querySelector("input[name=akf]:checked") || {}).value || 0);
+  const words = new Set();
+  for (const n of akFilter()) { const w = cleanWord(n.f[ord] || ""); if (isWordy(w)) words.add(w); }
+  $("ak_match").textContent = `${words.size} word(s) match the current filter.`;
+}
+$("ak_seen").onchange = () => updateMatch();
+$("ak_tag").onchange = () => updateMatch();
 function renderFields() {
   const g = _ankiGroups[+$("ak_nt").value];
   const samp = (g.notes.find(n => n.seen && n.f.some(v => cleanWord(v))) || g.notes.find(n => n.f.some(v => cleanWord(v))) || { f: [] }).f;
@@ -1591,19 +1612,19 @@ function renderFields() {
     html += `<label class="fieldpick"><input type="radio" name="akf" value="${i}" ${i === 0 ? "checked" : ""}><b>${esc(nm)}</b> <span class="rd">${prev || "\u2014"}</span></label>`;
   }
   $("ak_fields").innerHTML = html; $("ak_import").hidden = false;
+  $("ak_fields").querySelectorAll("input[name=akf]").forEach(r => r.onchange = () => updateMatch());
 }
 $("ak_import").onclick = async () => {
   const g = _ankiGroups[+$("ak_nt").value];
   const ord = +(($("ak_fields").querySelector("input[name=akf]:checked") || {}).value || 0);
-  const onlySeen = $("ak_seen").checked;
-  let n = 0, skipped = 0;
-  for (const nt of g.notes) {
-    if (onlySeen && !nt.seen) { skipped++; continue; }
+  let n = 0;
+  for (const nt of akFilter()) {
     const w = cleanWord(nt.f[ord] || "");
     if (isWordy(w) && !knownWords.has(w)) { knownWords.add(w); n++; }
   }
+  const tag = $("ak_tag").value;
   await saveKnown(); kwRender();
-  msg("ak_msg2", `Added ${n} new known word(s) from "${esc(g.name)}"${onlySeen && skipped ? ` (skipped ${skipped} unseen)` : ""}.`);
+  msg("ak_msg2", `Added ${n} new known word(s) from "${esc(g.name)}"${tag !== "*" ? ` tagged "${esc(tag)}"` : ""}.`);
 };
 loadKnown();
 </script>
