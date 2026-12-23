@@ -1512,20 +1512,39 @@ function kuromojiWords(tokens) {
 async function buildVocab(pages) {
   const map = new Map();
   for (const pg of pages) {
-    let toks = null;
-    try { toks = await kuroTokenize(pg.text); } catch (e) { }
-    const words = toks ? kuromojiWords(toks) : tinyWords(pg.text);
-    for (const { word, reading } of words) {
+    let items;
+    if (pg.words && pg.words.length) {
+      // Structured tokens from Claude OCR: {s:surface, d:dict form, r:reading}.
+      // Key on the dict/lemma form so homophones split and kana/kanji spellings of one word merge.
+      items = [];
+      for (const t of pg.words) {
+        const d = (t.d || t.s || "").trim();
+        if (!d || !/[\u3040-\u30ff\u4e00-\u9faf]/.test(d) || /^[\u3040-\u309f]$/.test(d)) continue;
+        items.push({ word: d, surface: (t.s || d).trim(), reading: kataToHira(t.r || "") });
+      }
+    } else {
+      // Text-layer fallback (no API key): tokenize with kuromoji, surface = word.
+      let toks = null;
+      try { toks = await kuroTokenize(pg.text); } catch (e) { }
+      items = (toks ? kuromojiWords(toks) : tinyWords(pg.text)).map(w => ({ word: w.word, surface: w.word, reading: w.reading }));
+    }
+    for (const { word, surface, reading } of items) {
       let e = map.get(word);
-      if (!e) { e = { word, reading, freq: 0, pages: new Set(), storySeen: false }; map.set(word, e); }
+      if (!e) { e = { word, reading, freq: 0, pages: new Set(), storySeen: false, surf: new Map() }; map.set(word, e); }
       e.freq++; e.pages.add(pg.page);
+      if (reading && !e.reading) e.reading = reading;
+      if (surface) e.surf.set(surface, (e.surf.get(surface) || 0) + 1);
       if (!pg.boiler) e.storySeen = true;
     }
   }
   const kanjiReadings = new Set();
   for (const e of map.values()) if (/[\u4e00-\u9faf]/.test(e.word) && e.reading) kanjiReadings.add(e.reading);
   for (const [k, e] of [...map]) if (!/[\u4e00-\u9faf]/.test(e.word) && kanjiReadings.has(e.word)) map.delete(k);
-  const out = [...map.values()].map(e => ({ word: e.word, reading: e.reading, freq: e.freq, pages: [...e.pages].sort((a, b) => a - b), boilerOnly: !e.storySeen }));
+  const out = [...map.values()].map(e => {
+    let surface = e.word, best = -1;
+    for (const [s, n] of e.surf) if (n > best) { best = n; surface = s; }
+    return { word: e.word, surface, reading: e.reading, freq: e.freq, pages: [...e.pages].sort((a, b) => a - b), boilerOnly: !e.storySeen };
+  });
   return out.sort((a, b) => (a.pages[0] - b.pages[0]) || (b.freq - a.freq));
 }
 // Fallback if the dictionary can't load: dictionary-free split, no POS/readings.
@@ -1582,7 +1601,7 @@ function renderParsed() {
     const formUI = !kana ? "" : (w.form
       ? `<div class="kform">\u2192 <b>${esc(w.form)}</b> <button class="kclear" data-i="${i}">\u2715</button></div>`
       : `<button class="kresolve" data-i="${i}">kanji form?</button><div class="kpick" id="kpick${i}"></div>`);
-    return `<div class="bdi c-v${kn ? " is-known" : ""}"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch">${esc(w.word)}</span><span class="rd">${esc(reading)}</span>${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span>${spell}${commonTag}<button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button>${mean ? `<span class="mn">${esc(mean)}</span>` : ""}</label>${pg}${formUI}</div>`;
+    return `<div class="bdi c-v${kn ? " is-known" : ""}"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch">${esc(w.word)}</span><span class="rd">${esc(reading)}</span>${w.surface && w.surface !== w.word ? `<span class="rd" style="opacity:.55" title="as printed in the book">\u25b8${esc(w.surface)}</span>` : ""}${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span>${spell}${commonTag}<button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button>${mean ? `<span class="mn">${esc(mean)}</span>` : ""}</label>${pg}${formUI}</div>`;
   }).join("");
   $("c5_parsed").querySelectorAll("button.pgbtn").forEach(b => b.onclick = () => viewParsePage(+b.dataset.pg));
   $("c5_parsed").querySelectorAll("button.blbtn").forEach(b => b.onclick = async () => {
@@ -1920,7 +1939,13 @@ loadKnown();
 loadBlacklist();
 
 // ---- Claude vision OCR (default PDF reader) + per-PDF cache ----
-const OCR_PROMPT = "You are an OCR engine for a page of a Japanese graded reader. Transcribe the main body text in natural reading order, in standard written Japanese orthography: where a content word is spelled in kana but is normally written with kanji (for example どろぼう\u2192泥棒, ゆきだるま\u2192雪だるま, ねこ\u2192猫), use its usual kanji form, and keep its okurigana. Leave grammatical words, particles, onomatopoeia, and words normally written in kana (e.g. いる, ある, とても, きれい) as kana. EXCLUDE furigana (small kana printed above kanji), page numbers, headers and footers. Output only the Japanese text \u2014 no romaji, no translation, no commentary, no quotation marks. If the page is cover art or illustration only with no sentence text, output nothing.";
+const OCR_PROMPT = "You are an OCR + tokenizer for ONE page of a Japanese graded reader. Read the page in natural Japanese reading order (vertical text runs top-to-bottom, columns right-to-left). Return ONLY a JSON object \u2014 no markdown, no code fences, no commentary \u2014 with exactly these keys:\n"
+  + "\"text\": the body text transcribed EXACTLY as printed. Keep every word in the script it is actually written in \u2014 do NOT convert kana to kanji or kanji to kana. Keep okurigana. Join lines into natural sentences. EXCLUDE furigana (the small kana printed beside or above kanji), page numbers, headers and footers. If the page is illustration-only with no sentence text, use an empty string.\n"
+  + "\"words\": an array of the CONTENT words only \u2014 nouns, verbs, adjectives, adverbs. SKIP particles, the copula, and purely grammatical helpers. For each content word an object {\"s\":surface,\"d\":dict,\"r\":reading}:\n"
+  + "  - s = the word EXACTLY as printed on this page (kana if it was printed in kana).\n"
+  + "  - d = its dictionary (lemma) form in the standard orthography a dictionary would list, chosen to fit THIS sentence so homophones are disambiguated (e.g. はし in a meal scene \u2192 \"\u7bb8\"; はし by a river \u2192 \"\u6a4b\"). Give the plain lemma: 食べて \u2192 食べる, 泣いた \u2192 泣く, 高く \u2192 高い. For a word normally written in kana (とても, きれい, ある), d may stay kana.\n"
+  + "  - r = the dictionary form's reading in hiragana.\n"
+  + "Output the JSON object and nothing else.";
 const OCR_STRONG = /多読|tadoku\.org|creativecommons|クリエイティブ・コモンズ|CC\s*BY|改変禁止|発行日|Tadoku/i;
 const OCR_WEAK = [/読む前に/, /ライセンス/i, /licensed/i, /https?:\/\//i, /監修/, /NPO/];
 
@@ -1932,45 +1957,58 @@ async function hashBytes(buf) {
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 async function pageB64(page) {
-  const base = page.getViewport({ scale: 1 }), scale = Math.min(1500 / base.width, 2), vp = page.getViewport({ scale });
+  // Target ~1540px on the long edge (just under Anthropic vision's ~1568px cap) so the
+  // page is rendered at the max resolution the model actually uses; cap scale for tiny pages.
+  const base = page.getViewport({ scale: 1 });
+  const scale = Math.min(1540 / Math.max(base.width, base.height), 3), vp = page.getViewport({ scale });
   const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
   await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
-  return c.toDataURL("image/jpeg", 0.82).split(",")[1];
+  return c.toDataURL("image/jpeg", 0.9).split(",")[1];
+}
+// Parse the model's reply into {text, words}. Tolerates stray prose / code fences
+// by grabbing the outermost {...}; falls back to treating the whole reply as plain text.
+function parseOCR(raw) {
+  const s = (raw || "").trim();
+  const m = s.match(/\{[\s\S]*\}/);
+  if (m) { try { const o = JSON.parse(m[0]); return { text: (o.text || "").trim(), words: Array.isArray(o.words) ? o.words : [] }; } catch (e) {} }
+  return { text: s.replace(/```[a-z]*|```/gi, "").trim(), words: [] };
 }
 async function claudeOCR(b64, key, model) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true", "content-type": "application/json" },
-    body: JSON.stringify({ model, max_tokens: 1024, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } }, { type: "text", text: OCR_PROMPT }] }] })
+    body: JSON.stringify({ model, max_tokens: 4096, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } }, { type: "text", text: OCR_PROMPT }] }] })
   });
   if (!r.ok) throw new Error("API " + r.status + ": " + (await r.text()).slice(0, 160));
   const j = await r.json();
-  return (j.content || []).map(b => b.text || "").join("").trim();
+  return parseOCR((j.content || []).map(b => b.text || "").join(""));
 }
 async function ocrPdf(file, key, model) {
   const bytes = await file.arrayBuffer();
   _c5pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
   const hash = await hashBytes(bytes.slice(0));
-  const cached = await kvGet("ocr2:" + hash).catch(() => null);
+  const cached = await kvGet("ocr3:" + hash).catch(() => null);
   if (cached && cached.pages) { msg("c5_pmsg", "Loaded cached OCR for this PDF \u2014 no new charges."); return cached.pages; }
-  const N = _c5pdf.numPages, texts = new Array(N + 1); let done = 0, idx = 1;
+  const N = _c5pdf.numPages, res = new Array(N + 1); let done = 0, idx = 1;
   const worker = async () => {
     while (idx <= N) {
       const p = idx++;
-      try { texts[p] = await claudeOCR(await pageB64(await _c5pdf.getPage(p)), key, model); }
-      catch (e) { if (/API (401|403)/.test(e.message)) throw e; console.warn("OCR p" + p, e); texts[p] = ""; }
+      try { res[p] = await claudeOCR(await pageB64(await _c5pdf.getPage(p)), key, model); }
+      catch (e) { if (/API (401|403)/.test(e.message)) throw e; console.warn("OCR p" + p, e); res[p] = { text: "", words: [] }; }
       msg("c5_pmsg", `Reading pages with Claude OCR\u2026 ${++done}/${N}`);
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, N) }, worker));
   const pages = [];
   for (let p = 1; p <= N; p++) {
-    const text = (texts[p] || "").trim(); if (!text) continue;
+    const o = res[p] || { text: "", words: [] };
+    const text = (o.text || "").trim(), words = o.words || [];
+    if (!text && !words.length) continue;
     const edge = p <= 2 || p > N - 3;
     const boiler = edge && (OCR_STRONG.test(text) || OCR_WEAK.filter(re => re.test(text)).length >= 2);
-    pages.push({ page: p, text, boiler });
+    pages.push({ page: p, text, words, boiler });
   }
-  try { await kvPut({ k: "ocr2:" + hash, pages, ts: Date.now() }); } catch (e) {}
+  try { await kvPut({ k: "ocr3:" + hash, pages, ts: Date.now() }); } catch (e) {}
   return pages;
 }
 // Add the parsed reader to the Library when it's broken down.
