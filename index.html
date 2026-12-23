@@ -119,6 +119,23 @@
   /* ===== Library + reader ===== */
   .tabs2 .tab { font-size:13px; padding:10px 4px; }
   #lib_list { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .libfilt { display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin:8px 0; font-size:13px; }
+  .libfilt .ff { display:flex; align-items:center; gap:4px; }
+  .libfilt input[type=number] { width:4em; }
+  .libfilt .lvt { display:inline-block; padding:2px 8px; margin:2px; border:1px solid #d8cdb8; border-radius:11px; cursor:pointer; font-size:12px; }
+  .libfilt .lvt.on { background:#aa00ff; color:#fff; border-color:#aa00ff; }
+  .cov { display:inline-block; padding:1px 7px; border-radius:9px; font-size:11px; font-weight:700; margin-left:4px; }
+  .cov.hi { background:#d8f5dd; color:#137a33; } .cov.mid { background:#fdf3d2; color:#876b00; } .cov.lo { background:#fde0e0; color:#a32222; }
+  .bk-miss { font-size:12px; margin-top:4px; } .bk-miss summary { cursor:pointer; color:#8a7f6a; }
+  .bk-miss .mw { display:inline-block; margin:2px 6px 2px 0; } .bk-miss .mw small { opacity:.55; }
+  .mine-btn { font-size:12px; padding:2px 9px; margin-left:6px; }
+  .planner { margin:10px 0; border:1px solid #efe8d9; border-radius:10px; padding:9px 11px; background:var(--card); }
+  .planner > summary { cursor:pointer; font-weight:600; }
+  .planner .msg2 { font-size:12px; color:#8a7f6a; margin:6px 0; }
+  #lib_planout { margin-top:8px; font-size:13px; }
+  #lib_planout .planlist { max-height:340px; overflow:auto; margin-top:6px; }
+  .plan-w { display:flex; justify-content:space-between; gap:8px; padding:3px 0; border-bottom:1px solid #f1ece0; }
+  .plan-w small { opacity:.6; white-space:nowrap; }
   .book { background:var(--card); border-radius:12px; box-shadow:0 4px 14px rgba(74,52,38,.08); overflow:hidden; border:1px solid #efe8d9; }
   .book .cover { position:relative; width:100%; aspect-ratio:3/4; background:#ece6da; display:flex; align-items:center; justify-content:center; cursor:pointer; overflow:hidden; }
   .book .cover img { width:100%; height:100%; object-fit:cover; }
@@ -338,8 +355,11 @@
   <section class="step" id="s6" hidden>
     <h2>📚 Your reader library</h2>
     <label class="pick" id="lib_pick"><span id="lib_pickTxt">Add PDF books (pick several at once)</span><input id="lib_file" type="file" accept="application/pdf,.pdf" multiple></label>
-    <div class="msg" id="lib_msg">Books are stored on this device, in the app — upload once and they stay. Set each book's level, then tap a cover to read it (pictures and all).</div>
+    <label class="pick" id="lib_fpick"><span>…or add a whole folder of PDFs</span><input id="lib_folder" type="file" accept="application/pdf,.pdf" multiple webkitdirectory></label>
+    <div class="msg" id="lib_msg">Books are stored on this device. With your Anthropic key set (Settings), each upload is OCR'd and mined so every book shows a coverage % and what you're missing. Set each book's level, tap a cover to read.</div>
     <div class="row">Sort by <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option></select></div>
+    <div class="libfilt" id="lib_filt"><div class="ff">Levels: <span id="lib_lvlf"></span></div><div class="ff">Coverage ≤ <input id="lib_covf" type="number" min="0" max="100" value="100">%</div></div>
+    <details class="planner" id="lib_planner"><summary>🎯 Coverage planner — fewest words to learn</summary><div class="msg2">Plans across the books matching the filters above. Slide your target, then Plan.</div><div class="row">Target <input id="lib_target" type="range" min="70" max="100" value="95" style="flex:1"><b id="lib_targetv">95%</b></div><button id="lib_plan">Plan</button><div id="lib_planout"></div></details>
     <div id="lib_list"></div>
   </section>
   <div id="reader" hidden>
@@ -1723,28 +1743,106 @@ async function makeCover(bytes) {
     return { cover: c.toDataURL("image/jpeg", 0.72), pages: pdf.numPages };
   } catch (e) { return { cover: "", pages: 0 }; }
 }
-$("lib_file").onchange = async e => {
-  const files = [...e.target.files]; if (!files.length) return;
+// OCR + mine one book's vocab (structured tokens if a key is set, else the text layer), store on the record.
+async function mineBook(b, file) {
+  if (!file) file = new File([b.bytes], (b.name || "book") + ".pdf", { type: "application/pdf" });
+  const key = await anthropicKey();
+  const pages = key ? await ocrPdf(file, key, await ocrModelName()) : await pdfPages(file);
+  const vocab = (await buildVocab(pages)).filter(w => !blacklist.has(w.word));
+  b.vocab = vocab; b.mined = Date.now();
+  await libPut(b);
+  return vocab.length;
+}
+async function addBooks(files) {
+  files = [...files].filter(f => /\.pdf$/i.test(f.name));
+  if (!files.length) { msg("lib_msg", "No PDFs in that selection.", true); return; }
   if (!window.pdfjsLib) return msg("lib_msg", "PDF library didn't load \u2014 reload and try again.", true);
-  msg("lib_msg", `Adding ${files.length} book(s)\u2026`);
-  for (const f of files) {
+  const key = await anthropicKey();
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
     try {
       const bytes = await f.arrayBuffer(), { cover, pages } = await makeCover(bytes);
-      await libPut({ id: "b" + Date.now() + Math.random().toString(36).slice(2, 6), name: f.name.replace(/\.pdf$/i, ""), level: "0", bytes, cover, pages, added: Date.now() });
+      const b = { id: "b" + Date.now() + Math.random().toString(36).slice(2, 6), name: f.name.replace(/\.pdf$/i, ""), level: "0", bytes, cover, pages, added: Date.now() };
+      msg("lib_msg", `Processing ${i + 1}/${files.length}: ${b.name}${key ? " (mining\u2026)" : ""}`);
+      try { await mineBook(b, f); } catch (e) { console.warn("mine failed", e); await libPut(b); }
+      await libRender();
     } catch (err) { console.error(err); }
   }
-  e.target.value = ""; await libRender(); msg("lib_msg", "Added \u2014 set each book's level, then tap a cover to read.");
-};
+  msg("lib_msg", key ? `Done \u2014 ${files.length} book(s) added with coverage.` : `Added ${files.length}. Add an Anthropic key in Settings, then tap "Mine vocab" on a book for its coverage.`);
+}
+$("lib_file").onchange = e => { const f = [...e.target.files]; e.target.value = ""; addBooks(f); };
+if ($("lib_folder")) $("lib_folder").onchange = e => { const f = [...e.target.files]; e.target.value = ""; addBooks(f); };
+// ---- Coverage: a word is "known" if it's in the known-words store or guru'd+ on WaniKani ----
+function isKnownWord(w) { if (!w) return false; if (knownWords.has(w)) return true; const v = idx && idx.vocab.get(w); return !!(v && known(v)); }
+// Token (frequency-weighted) coverage of one book, ignoring Tadoku boilerplate words.
+function bookCoverage(b) {
+  const vocab = (b.vocab || []).filter(w => !w.boilerOnly);
+  if (!vocab.length) return null;
+  let total = 0, kn = 0;
+  for (const w of vocab) { total += w.freq; if (isKnownWord(w.word)) kn += w.freq; }
+  const missing = vocab.filter(w => !isKnownWord(w.word)).sort((a, b) => b.freq - a.freq);
+  return { pct: total ? Math.round(kn / total * 100) : 0, total, known: kn, missing, types: vocab.length };
+}
+let libFilter = { levels: new Set(), covMax: 100 };
+function passesFilter(b) {
+  if (libFilter.levels.size && !libFilter.levels.has(b.level)) return false;
+  const c = bookCoverage(b);
+  if ((c ? c.pct : 0) > libFilter.covMax) return false;
+  return true;
+}
+function renderLvlFilter() {
+  const box = $("lib_lvlf"); if (!box) return;
+  box.innerHTML = LEVELS.map(l => `<span class="lvt${libFilter.levels.has(l) ? " on" : ""}" data-l="${esc(l)}">${esc(l)}</span>`).join("");
+  box.querySelectorAll(".lvt").forEach(t => t.onclick = () => { const l = t.dataset.l; libFilter.levels.has(l) ? libFilter.levels.delete(l) : libFilter.levels.add(l); libRender(); });
+}
 async function libRender() {
   try { libBooks = await libAll(); } catch (e) { msg("lib_msg", "Couldn't open on-device storage: " + esc(e.message), true); return; }
   const sort = $("lib_sort").value, rank = l => { const i = LEVELS.indexOf(l); return i < 0 ? 99 : i; };
   libBooks.sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : sort === "added" ? b.added - a.added : rank(a.level) - rank(b.level));
-  $("lib_list").innerHTML = libBooks.length ? libBooks.map(b => `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span></div><div class="bk-b"><div class="bk-t">${esc(b.name)}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${l}</option>`).join("")}</select><button class="del" data-id="${b.id}">✕</button></div></div></div>`).join("") : '<div class="none">No books yet \u2014 add some PDFs above.</div>';
+  renderLvlFilter();
+  const shown = libBooks.filter(passesFilter);
+  $("lib_list").innerHTML = shown.length ? shown.map(b => {
+    const c = bookCoverage(b);
+    const cov = c ? `<span class="cov ${c.pct >= 90 ? "hi" : c.pct >= 70 ? "mid" : "lo"}">${c.pct}% known</span>` : `<button class="mine-btn" data-mine="${b.id}">Mine vocab</button>`;
+    const miss = (c && c.missing.length) ? `<details class="bk-miss"><summary>missing ${c.missing.length} of ${c.types}</summary>${c.missing.slice(0, 40).map(w => `<span class="mw">${esc(w.surface || w.word)}<small> \u00d7${w.freq}</small></span>`).join("")}${c.missing.length > 40 ? `<span class="mw">+${c.missing.length - 40} more</span>` : ""}</details>` : "";
+    return `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span></div><div class="bk-b"><div class="bk-t">${esc(b.name)}${cov}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><button class="del" data-id="${b.id}">\u2715</button></div>${miss}</div></div>`;
+  }).join("") : '<div class="none">No books match \u2014 adjust the filters, or add PDFs above.</div>';
   $("lib_list").querySelectorAll(".cover").forEach(im => im.onclick = () => openReader(im.dataset.id));
-  $("lib_list").querySelectorAll("select[data-id]").forEach(s => s.onchange = async () => { const b = libBooks.find(x => x.id === s.dataset.id); if (b) { b.level = s.value; await libPut(b); if ($("lib_sort").value === "level") libRender(); } });
+  $("lib_list").querySelectorAll("select[data-id]").forEach(s => s.onchange = async () => { const b = libBooks.find(x => x.id === s.dataset.id); if (b) { b.level = s.value; await libPut(b); libRender(); } });
   $("lib_list").querySelectorAll("button.del").forEach(bt => bt.onclick = async () => { if (confirm("Delete this book from your library?")) { await libDel(bt.dataset.id); libRender(); } });
+  $("lib_list").querySelectorAll("button[data-mine]").forEach(bt => bt.onclick = async () => { const b = libBooks.find(x => x.id === bt.dataset.mine); if (!b) return; bt.disabled = true; bt.textContent = "Mining\u2026"; try { await mineBook(b); } catch (e) { msg("lib_msg", "Mine failed: " + esc(e.message), true); } libRender(); });
 }
 $("lib_sort").onchange = () => libRender();
+if ($("lib_covf")) $("lib_covf").oninput = () => { libFilter.covMax = Math.max(0, Math.min(100, +$("lib_covf").value || 100)); libRender(); };
+if ($("lib_target")) $("lib_target").oninput = () => { $("lib_targetv").textContent = $("lib_target").value + "%"; };
+if ($("lib_plan")) $("lib_plan").onclick = () => renderPlanner(+$("lib_target").value);
+// Fewest unknown words to raise the filtered books to the target coverage (greedy by total frequency).
+function plannerCompute(target) {
+  const books = libBooks.filter(passesFilter).filter(b => b.vocab && b.vocab.length);
+  if (!books.length) return null;
+  const pool = new Map(); let totalTokens = 0, knownTokens = 0;
+  for (const b of books) for (const w of (b.vocab || [])) {
+    if (w.boilerOnly) continue;
+    totalTokens += w.freq;
+    if (isKnownWord(w.word)) { knownTokens += w.freq; continue; }
+    let e = pool.get(w.word); if (!e) { e = { word: w.word, surface: w.surface, reading: w.reading, freq: 0, books: new Set() }; pool.set(w.word, e); }
+    e.freq += w.freq; e.books.add(b.id);
+  }
+  if (!totalTokens) return null;
+  const ranked = [...pool.values()].sort((a, b) => b.freq - a.freq || b.books.size - a.books.size);
+  const need = target / 100 * totalTokens; let cov = knownTokens; const pick = [];
+  for (const e of ranked) { if (cov >= need) break; cov += e.freq; pick.push(e); }
+  return { books: books.length, totalTokens, knownTokens, startPct: Math.round(knownTokens / totalTokens * 100), target, pick, finalPct: Math.round(cov / totalTokens * 100), remaining: ranked.length - pick.length };
+}
+function renderPlanner(target) {
+  const out = $("lib_planout"); if (!out) return;
+  const r = plannerCompute(target);
+  if (!r) { out.innerHTML = '<div class="none">No mined books match the filters.</div>'; return; }
+  out.innerHTML = `<div class="msg2"><b>${r.pick.length}</b> words \u2192 raises ${r.books} book${r.books === 1 ? "" : "s"} from <b>${r.startPct}%</b> to <b>${r.finalPct}%</b> coverage (${r.remaining} rarer words left over).</div>`
+    + `<button id="lib_copy">Copy ${r.pick.length} words</button>`
+    + `<div class="planlist">${r.pick.map(e => `<div class="plan-w"><span>${e.surface && e.surface !== e.word ? esc(e.surface) + " \u00b7 " : ""}${esc(e.word)} <small>${esc(e.reading || "")}</small></span><small>\u00d7${e.freq} \u00b7 ${e.books.size} bk</small></div>`).join("")}</div>`;
+  const cp = $("lib_copy"); if (cp) cp.onclick = () => { try { navigator.clipboard.writeText(r.pick.map(e => e.word).join("\n")); cp.textContent = "Copied!"; } catch (e) { cp.textContent = "Copy failed"; } };
+}
 
 async function openReader(id) {
   const b = await libGet(id); if (!b) return;
