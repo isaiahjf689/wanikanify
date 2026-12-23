@@ -128,6 +128,7 @@
   .cov.hi { background:#d8f5dd; color:#137a33; } .cov.mid { background:#fdf3d2; color:#876b00; } .cov.lo { background:#fde0e0; color:#a32222; }
   .bk-miss { font-size:12px; margin-top:4px; } .bk-miss summary { cursor:pointer; color:#8a7f6a; }
   .bk-miss .mw { display:inline-block; margin:2px 6px 2px 0; } .bk-miss .mw small { opacity:.55; }
+  .bk-ex { font-size:11px; color:#a35270; margin-top:3px; }
   .mine-btn { font-size:12px; padding:2px 9px; margin-left:6px; }
   .planner { margin:10px 0; border:1px solid #efe8d9; border-radius:10px; padding:9px 11px; background:var(--card); }
   .planner > summary { cursor:pointer; font-weight:600; }
@@ -382,7 +383,7 @@
   <div id="lib_rev" hidden>
     <div class="rd-bar"><button id="rev_close" class="grey">✕</button><span id="rev_title"></span><span id="rev_cov"></span></div>
     <div class="rev-body">
-      <div class="rev-h">Exclude pages — a word is dropped when every page it appears on is excluded. Tap a page number by a word to peek at it.</div>
+      <div class="rev-h">Exclude pages — a word is dropped when every page it appears on is excluded. Red pages are ones Claude flagged as non-story (pre-excluded); tap to toggle. Tap a page number by a word to peek at it.</div>
       <div id="rev_pages" class="rev-pages"></div>
       <div class="rev-h">Mined words <span id="rev_count"></span>:</div>
       <div id="rev_words" class="rev-words"></div>
@@ -1770,9 +1771,11 @@ async function mineBook(b, file) {
   if (!file) file = new File([b.bytes], (b.name || "book") + ".pdf", { type: "application/pdf" });
   const key = await anthropicKey();
   const pages = key ? await ocrPdf(file, key, await ocrModelName()) : await pdfPages(file);
-  b.vocab = await buildVocab(pages); b.mined = Date.now();
+  b.vocab = await buildVocab(pages);
+  b.autoExcluded = pages.filter(p => p.story === false).map(p => p.page);   // OCR said: not story
+  b.mined = Date.now();
   await libPut(b);
-  return vocab.length;
+  return b.vocab.length;
 }
 async function addBooks(files) {
   files = [...files].filter(f => /\.pdf$/i.test(f.name));
@@ -1799,11 +1802,15 @@ function isKnownWord(w) { if (!w) return false; if (knownWords.has(w)) return tr
 // boilerplate flag; once you review a book, your manual page-exclusions + removals win.
 // Global blacklist always applies.
 function activeVocab(b) {
-  const vocab = b.vocab || [], ex = new Set(b.excludePages || []), rm = new Set(b.removed || []);
+  const vocab = b.vocab || [], rm = new Set(b.removed || []);
+  // Un-reviewed: use the OCR's non-story pages. Reviewed: your manual page set wins.
+  const ex = new Set(b.reviewed ? (b.excludePages || []) : (b.autoExcluded || []));
   return vocab.filter(w => {
     if (blacklist.has(w.word) || rm.has(w.word)) return false;
-    if (b.reviewed) return (w.pages || []).some(p => !ex.has(p));
-    return !w.boilerOnly;
+    const pgs = w.pages || [];
+    if (pgs.length && pgs.every(p => ex.has(p))) return false;   // every page it's on is excluded
+    if (!b.reviewed && w.boilerOnly) return false;               // heuristic backstop for un-reviewed books
+    return true;
   });
 }
 // Token (frequency-weighted) coverage of one book.
@@ -1837,7 +1844,9 @@ async function libRender() {
     const c = bookCoverage(b);
     const cov = c ? `<span class="cov ${c.pct >= 90 ? "hi" : c.pct >= 70 ? "mid" : "lo"}">${c.pct}% known</span>` : `<button class="mine-btn" data-mine="${b.id}">Mine vocab</button>`;
     const miss = (c && c.missing.length) ? `<details class="bk-miss"><summary>missing ${c.missing.length} of ${c.types}</summary>${c.missing.slice(0, 40).map(w => `<span class="mw">${esc(w.surface || w.word)}<small> \u00d7${w.freq}</small></span>`).join("")}${c.missing.length > 40 ? `<span class="mw">+${c.missing.length - 40} more</span>` : ""}</details>` : "";
-    return `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span></div><div class="bk-b"><div class="bk-t">${esc(b.name)}${cov}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${(b.vocab && b.vocab.length) ? `<button class="mine-btn" data-rev="${b.id}">${b.reviewed ? "Reviewed \u2713" : "Review"}</button>` : ""}<button class="del" data-id="${b.id}">\u2715</button></div>${miss}</div></div>`;
+    const exPages = b.reviewed ? (b.excludePages || []) : (b.autoExcluded || []);
+    const exLine = exPages.length ? `<div class="bk-ex" title="${b.reviewed ? "pages you excluded" : "pages Claude judged not part of the story"}">excluded pages: ${exPages.slice().sort((x, y) => x - y).map(p => "p" + p).join(" ")}${b.reviewed ? "" : " (auto)"}</div>` : "";
+    return `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span></div><div class="bk-b"><div class="bk-t">${esc(b.name)}${cov}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${(b.vocab && b.vocab.length) ? `<button class="mine-btn" data-rev="${b.id}">${b.reviewed ? "Reviewed \u2713" : "Review"}</button>` : ""}<button class="del" data-id="${b.id}">\u2715</button></div>${exLine}${miss}</div></div>`;
   }).join("") : '<div class="none">No books match \u2014 adjust the filters, or add PDFs above.</div>';
   $("lib_list").querySelectorAll(".cover").forEach(im => im.onclick = () => openReader(im.dataset.id));
   $("lib_list").querySelectorAll("select[data-id]").forEach(s => s.onchange = async () => { const b = libBooks.find(x => x.id === s.dataset.id); if (b) { b.level = s.value; await libPut(b); libRender(); } });
@@ -1850,7 +1859,7 @@ let revBook = null, revEx = new Set(), revRm = new Set();
 async function openReview(id) {
   const b = await libGet(id);
   if (!b || !(b.vocab && b.vocab.length)) { msg("lib_msg", "Mine this book first, then review it.", true); return; }
-  revBook = b; revEx = new Set(b.excludePages || []); revRm = new Set(b.removed || []);
+  revBook = b; revEx = new Set(b.reviewed ? (b.excludePages || []) : (b.autoExcluded || [])); revRm = new Set(b.removed || []);
   try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; } catch (e) { rdPdf = null; }
   $("rev_title").textContent = b.name; $("lib_rev").hidden = false; renderReview();
 }
@@ -2110,6 +2119,7 @@ const OCR_PROMPT = "You are an OCR + tokenizer for ONE page of a Japanese graded
   + "  - s = the word EXACTLY as printed on this page (kana if it was printed in kana).\n"
   + "  - d = its dictionary (lemma) form in the standard orthography a dictionary would list, chosen to fit THIS sentence so homophones are disambiguated (e.g. はし in a meal scene \u2192 \"\u7bb8\"; はし by a river \u2192 \"\u6a4b\"). Give the plain lemma: 食べて \u2192 食べる, 泣いた \u2192 泣く, 高く \u2192 高い. For a word normally written in kana (とても, きれい, ある), d may stay kana.\n"
   + "  - r = the dictionary form's reading in hiragana.\n"
+  + "\"story\": true if this page is part of the actual story / narrative, false if it is non-story matter \u2014 a cover, title page, copyright or license notice, credits, author or publisher info, a 'before you read' / level / instructions page, a blank page, or an illustration-only page with no narrative sentences.\n"
   + "Output the JSON object and nothing else.";
 const OCR_STRONG = /多読|tadoku\.org|creativecommons|クリエイティブ・コモンズ|CC\s*BY|改変禁止|発行日|Tadoku/i;
 const OCR_WEAK = [/読む前に/, /ライセンス/i, /licensed/i, /https?:\/\//i, /監修/, /NPO/];
@@ -2135,8 +2145,8 @@ async function pageB64(page) {
 function parseOCR(raw) {
   const s = (raw || "").trim();
   const m = s.match(/\{[\s\S]*\}/);
-  if (m) { try { const o = JSON.parse(m[0]); return { text: (o.text || "").trim(), words: Array.isArray(o.words) ? o.words : [] }; } catch (e) {} }
-  return { text: s.replace(/```[a-z]*|```/gi, "").trim(), words: [] };
+  if (m) { try { const o = JSON.parse(m[0]); return { text: (o.text || "").trim(), words: Array.isArray(o.words) ? o.words : [], story: o.story !== false }; } catch (e) {} }
+  return { text: s.replace(/```[a-z]*|```/gi, "").trim(), words: [], story: true };
 }
 async function claudeOCR(b64, key, model) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -2152,28 +2162,28 @@ async function ocrPdf(file, key, model) {
   const bytes = await file.arrayBuffer();
   _c5pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
   const hash = await hashBytes(bytes.slice(0));
-  const cached = await kvGet("ocr3:" + hash).catch(() => null);
+  const cached = await kvGet("ocr4:" + hash).catch(() => null);
   if (cached && cached.pages) { msg("c5_pmsg", "Loaded cached OCR for this PDF \u2014 no new charges."); return cached.pages; }
   const N = _c5pdf.numPages, res = new Array(N + 1); let done = 0, idx = 1;
   const worker = async () => {
     while (idx <= N) {
       const p = idx++;
       try { res[p] = await claudeOCR(await pageB64(await _c5pdf.getPage(p)), key, model); }
-      catch (e) { if (/API (401|403)/.test(e.message)) throw e; console.warn("OCR p" + p, e); res[p] = { text: "", words: [] }; }
+      catch (e) { if (/API (401|403)/.test(e.message)) throw e; console.warn("OCR p" + p, e); res[p] = { text: "", words: [], story: true }; }
       msg("c5_pmsg", `Reading pages with Claude OCR\u2026 ${++done}/${N}`);
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, N) }, worker));
   const pages = [];
   for (let p = 1; p <= N; p++) {
-    const o = res[p] || { text: "", words: [] };
+    const o = res[p] || { text: "", words: [], story: true };
     const text = (o.text || "").trim(), words = o.words || [];
-    if (!text && !words.length) continue;
+    if (!text && !words.length && o.story !== false) continue;   // skip only empty STORY pages; keep empty non-story so it's recorded as excluded
     const edge = p <= 2 || p > N - 3;
     const boiler = edge && (OCR_STRONG.test(text) || OCR_WEAK.filter(re => re.test(text)).length >= 2);
-    pages.push({ page: p, text, words, boiler });
+    pages.push({ page: p, text, words, boiler, story: o.story !== false });
   }
-  try { await kvPut({ k: "ocr3:" + hash, pages, ts: Date.now() }); } catch (e) {}
+  try { await kvPut({ k: "ocr4:" + hash, pages, ts: Date.now() }); } catch (e) {}
   return pages;
 }
 // Add the parsed reader to the Library when it's broken down.
