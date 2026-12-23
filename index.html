@@ -1797,7 +1797,18 @@ async function addBooks(files) {
 $("lib_file").onchange = e => { const f = [...e.target.files]; e.target.value = ""; addBooks(f); };
 if ($("lib_folder")) $("lib_folder").onchange = e => { const f = [...e.target.files]; e.target.value = ""; addBooks(f); };
 // ---- Coverage: a word is "known" if it's in the known-words store or guru'd+ on WaniKani ----
-function isKnownWord(w) { if (!w) return false; if (knownWords.has(w)) return true; const v = idx && idx.vocab.get(w); return !!(v && known(v)); }
+function isKnownWord(w) {
+  if (!w) return false;
+  if (knownWords.has(w)) return true;
+  const v = idx && idx.vocab.get(w);
+  if (v && known(v)) return true;
+  // A kana word (きれい, あたたかい): resolve to its kanji equivalents via the WK reading
+  // index and count it known if any of those (綺麗, 暖かい / 温かい) is in your known list or guru'd+.
+  if (idx && idx.byReading && /^[\u3040-\u30ff\u30fc]+$/.test(w)) {
+    for (const s of (idx.byReading.get(w) || [])) { if ((s.chars && knownWords.has(s.chars)) || known(s)) return true; }
+  }
+  return false;
+}
 // The vocab that actually counts for a book. Un-reviewed books lean on the auto
 // boilerplate flag; once you review a book, your manual page-exclusions + removals win.
 // Global blacklist always applies.
