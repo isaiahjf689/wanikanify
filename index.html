@@ -421,7 +421,7 @@
     <div id="bl_list" class="kwlist"></div>
 
     <h3 style="margin-top:22px">Import from an Anki deck</h3>
-    <div class="msg">Upload a deck (.apkg / .colpkg), pick the field that holds the word (usually the first), and every note's word joins your known list.</div>
+    <div class="msg">Upload a deck (.apkg / .colpkg), then pick its <b>reading</b> field and its <b>kanji / written-form</b> field. Each card's (reading, kanji) pair joins your known list, so book words match exactly — homophones and all.</div>
     <label class="pick" id="ak_pick2"><span id="ak_pick2Txt">Choose an Anki deck (.apkg / .colpkg)</span><input id="ak_file2" type="file" accept=".apkg,.colpkg"></label>
     <div class="msg" id="ak_msg2"></div>
     <div id="ak_opts" hidden>
@@ -430,7 +430,7 @@
       <div id="ak_fields"></div>
       <label class="seenrow"><input type="checkbox" id="ak_seen" checked> Only words I've studied (skip new / unseen cards)</label>
       <div class="msg" id="ak_match"></div>
-      <button id="ak_import" hidden>Add words from this field</button>
+      <button id="ak_import" hidden>Add these cards to known words</button>
     </div>
   </section>
 </main>
@@ -1802,13 +1802,20 @@ if ($("lib_folder")) $("lib_folder").onchange = e => { const f = [...e.target.fi
 //   1) any form the word already has (dict / as-printed surface / reading) is in your list;
 //   2) resolve the word via its reading to kanji equivalents (綺麗 for きれい, 暖かい/温かい
 //      for あたたかい) and see if any of THOSE is in your list.
-// Known = in YOUR known-words list. No WaniKani at all. The word's kanji form (d) is
-// OCR-determined in context (so homophones are already pinned), and we check BOTH it and
-// the kana forms (as-printed surface + reading) against your list.
+// Known = in YOUR known-words list. No WaniKani. Primary path is the two-field import's
+// (reading, written-form) pairs: a book word matches when the readings are equal AND the
+// written form agrees OR either side wrote it in kana. The OCR pins homophone kanji in
+// context, so a bare-kana form only appears for non-homophone words — keeping this safe.
 function isKnownWord(w) {
   if (!w) return false;
   if (typeof w === "string") return knownWords.has(w);
-  return knownWords.has(w.word) || !!(w.surface && knownWords.has(w.surface)) || !!(w.reading && knownWords.has(w.reading));
+  const R = w.reading, Wb = w.word;
+  if (R) {
+    const forms = knownPairs.get(R);
+    if (forms && (forms.has(Wb) || forms.has(R) || Wb === R || (w.surface && forms.has(w.surface)))) return true;
+  }
+  // Manually-added known words (plain strings, no reading): forgiving form match.
+  return knownWords.has(Wb) || !!(w.surface && knownWords.has(w.surface)) || !!(R && knownWords.has(R));
 }
 // The vocab that actually counts for a book. Un-reviewed books lean on the auto
 // boilerplate flag; once you review a book, your manual page-exclusions + removals win.
@@ -1958,8 +1965,21 @@ function setIdb() { return new Promise((res, rej) => { const r = indexedDB.open(
 async function kvGet(k) { const db = await setIdb(); return new Promise((res, rej) => { const q = db.transaction("kv", "readonly").objectStore("kv").get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
 async function kvPut(o) { const db = await setIdb(); return new Promise((res, rej) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(o); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
 let knownWords = new Set();
-async function loadKnown() { try { const r = await kvGet("known"); knownWords = new Set((r && r.words) || []); } catch (e) {} if (typeof kwRender === "function") kwRender(); }
-async function saveKnown() { try { await kvPut({ k: "known", words: [...knownWords] }); } catch (e) {} }
+// Reading -> Set of written forms, from the two-field Anki import (reading + kanji/written).
+// Enables exact (reading, written) matching for imported decks.
+let knownPairs = new Map();
+function addPair(reading, written) { if (!reading || !written) return; (knownPairs.get(reading) || knownPairs.set(reading, new Set()).get(reading)).add(written); }
+function pairsToArr() { const a = []; for (const [r, set] of knownPairs) for (const w of set) a.push(r + "\t" + w); return a; }
+function pairCount() { let n = 0; for (const set of knownPairs.values()) n += set.size; return n; }
+async function loadKnown() {
+  try { const r = await kvGet("known"); knownWords = new Set((r && r.words) || []); } catch (e) {}
+  try { const p = await kvGet("known_pairs"); knownPairs = new Map(); for (const s of ((p && p.pairs) || [])) { const i = s.indexOf("\t"); if (i > 0) addPair(s.slice(0, i), s.slice(i + 1)); } } catch (e) {}
+  if (typeof kwRender === "function") kwRender();
+}
+async function saveKnown() {
+  try { await kvPut({ k: "known", words: [...knownWords] }); } catch (e) {}
+  try { await kvPut({ k: "known_pairs", pairs: pairsToArr() }); } catch (e) {}
+}
 
 const cleanWord = s => String(s || "")
   .replace(/\[sound:[^\]]*\]/g, "").replace(/<[^>]*>/g, " ")
@@ -1968,7 +1988,7 @@ const cleanWord = s => String(s || "")
 const isWordy = w => !!w && w.length <= 20 && /[\u3040-\u30ff\u4e00-\u9faf]/.test(w) && !/[\s。、！？!?.,「」『』（）()\d]/.test(w);
 
 function kwRender() {
-  $("kw_count").textContent = knownWords.size + " known word" + (knownWords.size === 1 ? "" : "s");
+  $("kw_count").textContent = knownWords.size + " known word" + (knownWords.size === 1 ? "" : "s") + (pairCount() ? ` + ${pairCount()} imported pair${pairCount() === 1 ? "" : "s"}` : "");
   const q = ($("kw_search").value || "").trim();
   let arr = [...knownWords]; if (q) arr = arr.filter(w => w.includes(q));
   const cap = 500, show = arr.slice(0, cap);
@@ -2030,10 +2050,11 @@ function akFilter() {
   return g.notes.filter(n => (!onlySeen || n.seen) && (tag === "*" || n.tags.includes(tag)));
 }
 function updateMatch() {
-  const ord = +(($("ak_fields").querySelector("input[name=akf]:checked") || {}).value || 0);
-  const words = new Set();
-  for (const n of akFilter()) { const w = cleanWord(n.f[ord] || ""); if (isWordy(w)) words.add(w); }
-  $("ak_match").textContent = `${words.size} word(s) match the current filter.`;
+  const kf = $("ak_fkanji"), rf = $("ak_fread"); if (!kf || !rf) return;
+  const ko = +kf.value || 0, ro = +rf.value || 0;
+  let n = 0;
+  for (const nt of akFilter()) { const k = cleanWord(nt.f[ko] || ""), r = cleanWord(nt.f[ro] || ""); if (isWordy(k) || isWordy(r)) n++; }
+  $("ak_match").textContent = `${n} card(s) match \u2014 will add their reading/kanji pairs.`;
 }
 $("ak_seen").onchange = () => updateMatch();
 $("ak_tag").onchange = () => updateMatch();
@@ -2041,26 +2062,30 @@ function renderFields() {
   const g = _ankiGroups[+$("ak_nt").value];
   const samp = (g.notes.find(n => n.seen && n.f.some(v => cleanWord(v))) || g.notes.find(n => n.f.some(v => cleanWord(v))) || { f: [] }).f;
   const nf = Math.max(samp.length, g.fields.length);
-  let html = "";
-  for (let i = 0; i < nf; i++) {
-    const nm = g.fields[i] || ("Field " + (i + 1));
-    const prev = esc(cleanWord(samp[i] || "").slice(0, 24));
-    html += `<label class="fieldpick"><input type="radio" name="akf" value="${i}" ${i === 0 ? "checked" : ""}><b>${esc(nm)}</b> <span class="rd">${prev || "\u2014"}</span></label>`;
-  }
-  $("ak_fields").innerHTML = html; $("ak_import").hidden = false;
-  $("ak_fields").querySelectorAll("input[name=akf]").forEach(r => r.onchange = () => updateMatch());
+  const guess = re => { for (let i = 0; i < nf; i++) if (re.test(g.fields[i] || "")) return i; return -1; };
+  const kGuess = guess(/kanji|word|expression|vocab|\u8868\u8a18|\u5358\u8a9e|\u6f22\u5b57/i), rGuess = guess(/read|kana|\u4eee\u540d|\u3088\u307f|reading|pronunc/i);
+  const kDef = kGuess >= 0 ? kGuess : 0, rDef = rGuess >= 0 ? rGuess : (nf > 1 ? 1 : 0);
+  const sel = def => { let h = ""; for (let i = 0; i < nf; i++) { const nm = g.fields[i] || ("Field " + (i + 1)); const prev = esc(cleanWord(samp[i] || "").slice(0, 16)); h += `<option value="${i}" ${i === def ? "selected" : ""}>${esc(nm)}${prev ? " \u2014 " + prev : ""}</option>`; } return h; };
+  $("ak_fields").innerHTML = `<div class="row">Kanji / written-form field <select id="ak_fkanji" style="flex:1">${sel(kDef)}</select></div>`
+    + `<div class="row">Reading (kana) field <select id="ak_fread" style="flex:1">${sel(rDef)}</select></div>`;
+  $("ak_import").hidden = false;
+  $("ak_fkanji").onchange = $("ak_fread").onchange = () => updateMatch();
 }
 $("ak_import").onclick = async () => {
   const g = _ankiGroups[+$("ak_nt").value];
-  const ord = +(($("ak_fields").querySelector("input[name=akf]:checked") || {}).value || 0);
+  const ko = +$("ak_fkanji").value || 0, ro = +$("ak_fread").value || 0;
   let n = 0;
   for (const nt of akFilter()) {
-    const w = cleanWord(nt.f[ord] || "");
-    if (isWordy(w) && !knownWords.has(w)) { knownWords.add(w); n++; }
+    const k = cleanWord(nt.f[ko] || ""), r = cleanWord(nt.f[ro] || "");
+    const written = isWordy(k) ? k : r;      // loanword / kana cards may leave the kanji field blank
+    const reading = isWordy(r) ? r : written;
+    if (!isWordy(written)) continue;
+    const have = knownPairs.get(reading); if (have && have.has(written)) continue;
+    addPair(reading, written); n++;
   }
   const tag = $("ak_tag").value;
   await saveKnown(); kwRender();
-  msg("ak_msg2", `Added ${n} new known word(s) from "${esc(g.name)}"${tag !== "*" ? ` tagged "${esc(tag)}"` : ""}.`);
+  msg("ak_msg2", `Added ${n} new reading/kanji pair(s) from "${esc(g.name)}"${tag !== "*" ? ` tagged "${esc(tag)}"` : ""}.`);
 };
 // ---- Blacklist: words removed from parse results, stored in IndexedDB ----
 let blacklist = new Set();
