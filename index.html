@@ -2078,7 +2078,9 @@ $("ak_import").onclick = async () => {
   for (const nt of akFilter()) {
     const k = cleanWord(nt.f[ko] || ""), r = cleanWord(nt.f[ro] || "");
     const written = isWordy(k) ? k : r;      // loanword / kana cards may leave the kanji field blank
-    const reading = isWordy(r) ? r : written;
+    // Normalize the reading key to hiragana so it matches the OCR's readings (which are
+    // hiragana-ized). Written form keeps its own script (katakana テレビ, kanji 箸, …).
+    const reading = kataToHira(isWordy(r) ? r : written);
     if (!isWordy(written)) continue;
     const have = knownPairs.get(reading); if (have && have.has(written)) continue;
     addPair(reading, written); n++;
