@@ -148,6 +148,17 @@
   .book .bk-row select { font-size:13px; padding:4px 6px; flex:1; }
   .book .del { background:#b4544a; padding:4px 10px; font-size:12px; box-shadow:none; }
   #reader { position:fixed; inset:0; z-index:100; background:#1c1915; display:flex; flex-direction:column; }
+  #lib_rev { position:fixed; inset:0; z-index:99; background:#faf5ea; display:flex; flex-direction:column; }
+  #lib_rev .rev-body { flex:1; overflow:auto; padding:10px 12px; }
+  #lib_rev .rev-h { font-size:12px; color:#8a7f6a; margin:12px 0 6px; }
+  #lib_rev .rev-pages { display:flex; flex-wrap:wrap; gap:5px; }
+  #lib_rev .rp { padding:3px 9px; border:1px solid #d8cdb8; border-radius:9px; cursor:pointer; font-size:12px; background:#fff; }
+  #lib_rev .rp.ex { background:#fde0e0; color:#a32222; border-color:#eab2b2; text-decoration:line-through; }
+  #lib_rev .rw { display:flex; align-items:center; gap:7px; padding:5px 0; border-bottom:1px solid #eee3cf; font-size:14px; flex-wrap:wrap; }
+  #lib_rev .rw .rwch { font-weight:600; } #lib_rev .rw small { opacity:.6; }
+  #lib_rev .rw .rpg { font-size:11px; color:#4a90d9; cursor:pointer; }
+  #lib_rev .rw .rx { margin-left:auto; display:flex; gap:4px; }
+  #lib_rev .rw .rx button { font-size:13px; padding:1px 6px; }
   .rd-bar { display:flex; align-items:center; gap:10px; padding:12px; background:#2a241f; color:#fff; }
   .rd-bar #rd_title { flex:1; font-size:14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .rd-bar #rd_page { font-size:13px; opacity:.85; white-space:nowrap; }
@@ -366,6 +377,17 @@
     <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><span id="rd_page"></span></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div class="rd-nav"><button id="rd_prev">‹ Prev</button><button id="rd_next">Next ›</button></div>
+  </div>
+
+  <div id="lib_rev" hidden>
+    <div class="rd-bar"><button id="rev_close" class="grey">✕</button><span id="rev_title"></span><span id="rev_cov"></span></div>
+    <div class="rev-body">
+      <div class="rev-h">Exclude pages — a word is dropped when every page it appears on is excluded. Tap a page number by a word to peek at it.</div>
+      <div id="rev_pages" class="rev-pages"></div>
+      <div class="rev-h">Mined words <span id="rev_count"></span>:</div>
+      <div id="rev_words" class="rev-words"></div>
+    </div>
+    <div class="rd-nav"><button id="rev_save">Save pruned list</button></div>
   </div>
 
   <section class="step" id="s7" hidden>
@@ -1748,8 +1770,7 @@ async function mineBook(b, file) {
   if (!file) file = new File([b.bytes], (b.name || "book") + ".pdf", { type: "application/pdf" });
   const key = await anthropicKey();
   const pages = key ? await ocrPdf(file, key, await ocrModelName()) : await pdfPages(file);
-  const vocab = (await buildVocab(pages)).filter(w => !blacklist.has(w.word));
-  b.vocab = vocab; b.mined = Date.now();
+  b.vocab = await buildVocab(pages); b.mined = Date.now();
   await libPut(b);
   return vocab.length;
 }
@@ -1774,9 +1795,20 @@ $("lib_file").onchange = e => { const f = [...e.target.files]; e.target.value = 
 if ($("lib_folder")) $("lib_folder").onchange = e => { const f = [...e.target.files]; e.target.value = ""; addBooks(f); };
 // ---- Coverage: a word is "known" if it's in the known-words store or guru'd+ on WaniKani ----
 function isKnownWord(w) { if (!w) return false; if (knownWords.has(w)) return true; const v = idx && idx.vocab.get(w); return !!(v && known(v)); }
-// Token (frequency-weighted) coverage of one book, ignoring Tadoku boilerplate words.
+// The vocab that actually counts for a book. Un-reviewed books lean on the auto
+// boilerplate flag; once you review a book, your manual page-exclusions + removals win.
+// Global blacklist always applies.
+function activeVocab(b) {
+  const vocab = b.vocab || [], ex = new Set(b.excludePages || []), rm = new Set(b.removed || []);
+  return vocab.filter(w => {
+    if (blacklist.has(w.word) || rm.has(w.word)) return false;
+    if (b.reviewed) return (w.pages || []).some(p => !ex.has(p));
+    return !w.boilerOnly;
+  });
+}
+// Token (frequency-weighted) coverage of one book.
 function bookCoverage(b) {
-  const vocab = (b.vocab || []).filter(w => !w.boilerOnly);
+  const vocab = activeVocab(b);
   if (!vocab.length) return null;
   let total = 0, kn = 0;
   for (const w of vocab) { total += w.freq; if (isKnownWord(w.word)) kn += w.freq; }
@@ -1805,13 +1837,49 @@ async function libRender() {
     const c = bookCoverage(b);
     const cov = c ? `<span class="cov ${c.pct >= 90 ? "hi" : c.pct >= 70 ? "mid" : "lo"}">${c.pct}% known</span>` : `<button class="mine-btn" data-mine="${b.id}">Mine vocab</button>`;
     const miss = (c && c.missing.length) ? `<details class="bk-miss"><summary>missing ${c.missing.length} of ${c.types}</summary>${c.missing.slice(0, 40).map(w => `<span class="mw">${esc(w.surface || w.word)}<small> \u00d7${w.freq}</small></span>`).join("")}${c.missing.length > 40 ? `<span class="mw">+${c.missing.length - 40} more</span>` : ""}</details>` : "";
-    return `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span></div><div class="bk-b"><div class="bk-t">${esc(b.name)}${cov}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${esc(l)}</option>`).join("")}</select><button class="del" data-id="${b.id}">\u2715</button></div>${miss}</div></div>`;
+    return `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span></div><div class="bk-b"><div class="bk-t">${esc(b.name)}${cov}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${(b.vocab && b.vocab.length) ? `<button class="mine-btn" data-rev="${b.id}">${b.reviewed ? "Reviewed \u2713" : "Review"}</button>` : ""}<button class="del" data-id="${b.id}">\u2715</button></div>${miss}</div></div>`;
   }).join("") : '<div class="none">No books match \u2014 adjust the filters, or add PDFs above.</div>';
   $("lib_list").querySelectorAll(".cover").forEach(im => im.onclick = () => openReader(im.dataset.id));
   $("lib_list").querySelectorAll("select[data-id]").forEach(s => s.onchange = async () => { const b = libBooks.find(x => x.id === s.dataset.id); if (b) { b.level = s.value; await libPut(b); libRender(); } });
   $("lib_list").querySelectorAll("button.del").forEach(bt => bt.onclick = async () => { if (confirm("Delete this book from your library?")) { await libDel(bt.dataset.id); libRender(); } });
   $("lib_list").querySelectorAll("button[data-mine]").forEach(bt => bt.onclick = async () => { const b = libBooks.find(x => x.id === bt.dataset.mine); if (!b) return; bt.disabled = true; bt.textContent = "Mining\u2026"; try { await mineBook(b); } catch (e) { msg("lib_msg", "Mine failed: " + esc(e.message), true); } libRender(); });
+  $("lib_list").querySelectorAll("button[data-rev]").forEach(bt => bt.onclick = () => openReview(bt.dataset.rev));
 }
+// ---- Per-book review & prune: exclude boilerplate pages, drop or blacklist words, by hand ----
+let revBook = null, revEx = new Set(), revRm = new Set();
+async function openReview(id) {
+  const b = await libGet(id);
+  if (!b || !(b.vocab && b.vocab.length)) { msg("lib_msg", "Mine this book first, then review it.", true); return; }
+  revBook = b; revEx = new Set(b.excludePages || []); revRm = new Set(b.removed || []);
+  try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; } catch (e) { rdPdf = null; }
+  $("rev_title").textContent = b.name; $("lib_rev").hidden = false; renderReview();
+}
+function renderReview() {
+  const b = revBook; if (!b) return;
+  const vocab = b.vocab || [];
+  const pages = [...new Set(vocab.flatMap(w => w.pages || []))].sort((a, b) => a - b);
+  const active = vocab.filter(w => !blacklist.has(w.word) && !revRm.has(w.word) && (w.pages || []).some(p => !revEx.has(p)));
+  let total = 0, kn = 0; for (const w of active) { total += w.freq; if (isKnownWord(w.word)) kn += w.freq; }
+  $("rev_cov").textContent = total ? `${Math.round(kn / total * 100)}% known` : "";
+  $("rev_count").textContent = `(${active.length} kept of ${vocab.length})`;
+  $("rev_pages").innerHTML = pages.map(p => `<span class="rp${revEx.has(p) ? " ex" : ""}" data-p="${p}">p${p}</span>`).join("");
+  $("rev_pages").querySelectorAll(".rp").forEach(el => el.onclick = () => { const p = +el.dataset.p; revEx.has(p) ? revEx.delete(p) : revEx.add(p); renderReview(); });
+  const list = active.slice().sort((a, b) => (a.pages[0] - b.pages[0]) || (b.freq - a.freq));
+  $("rev_words").innerHTML = list.map(w => {
+    const sp = (w.surface && w.surface !== w.word) ? `${esc(w.surface)} \u00b7 ` : "";
+    const pgs = (w.pages || []).map(p => `<span class="rpg" data-p="${p}">p${p}</span>`).join(" ");
+    return `<div class="rw"><span class="rwch">${sp}${esc(w.word)}</span><small>${esc(w.reading || "")} \u00d7${w.freq}</small>${isKnownWord(w.word) ? '<small>\u2713known</small>' : ''} ${pgs}<span class="rx"><button class="rrm" data-w="${esc(w.word)}" title="Remove from this book">🗑</button><button class="rbl" data-w="${esc(w.word)}" title="Blacklist everywhere">🚫</button></span></div>`;
+  }).join("") || '<div class="none">All words are excluded.</div>';
+  $("rev_words").querySelectorAll(".rpg").forEach(el => el.onclick = async () => { if (!rdPdf && revBook) { try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(revBook.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; } catch (e) { return; } } if (!rdPdf) return; rdPage = +el.dataset.p; $("rd_title").textContent = "Page " + rdPage; $("reader").hidden = false; renderPage(); });
+  $("rev_words").querySelectorAll(".rrm").forEach(bt => bt.onclick = () => { revRm.add(bt.dataset.w); renderReview(); });
+  $("rev_words").querySelectorAll(".rbl").forEach(bt => bt.onclick = async () => { blacklist.add(bt.dataset.w); await saveBlacklist(); if (typeof blRender === "function") blRender(); renderReview(); });
+}
+if ($("rev_save")) $("rev_save").onclick = async () => {
+  const b = revBook; if (!b) return;
+  b.excludePages = [...revEx]; b.removed = [...revRm]; b.reviewed = true;
+  await libPut(b); $("lib_rev").hidden = true; revBook = null; rdPdf = null; libRender();
+};
+if ($("rev_close")) $("rev_close").onclick = () => { $("lib_rev").hidden = true; revBook = null; rdPdf = null; };
 $("lib_sort").onchange = () => libRender();
 if ($("lib_covf")) $("lib_covf").oninput = () => { libFilter.covMax = Math.max(0, Math.min(100, +$("lib_covf").value || 100)); libRender(); };
 if ($("lib_target")) $("lib_target").oninput = () => { $("lib_targetv").textContent = $("lib_target").value + "%"; };
@@ -1821,8 +1889,7 @@ function plannerCompute(target) {
   const books = libBooks.filter(passesFilter).filter(b => b.vocab && b.vocab.length);
   if (!books.length) return null;
   const pool = new Map(); let totalTokens = 0, knownTokens = 0;
-  for (const b of books) for (const w of (b.vocab || [])) {
-    if (w.boilerOnly) continue;
+  for (const b of books) for (const w of activeVocab(b)) {
     totalTokens += w.freq;
     if (isKnownWord(w.word)) { knownTokens += w.freq; continue; }
     let e = pool.get(w.word); if (!e) { e = { word: w.word, surface: w.surface, reading: w.reading, freq: 0, books: new Set() }; pool.set(w.word, e); }
