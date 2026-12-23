@@ -1797,17 +1797,13 @@ async function addBooks(files) {
 $("lib_file").onchange = e => { const f = [...e.target.files]; e.target.value = ""; addBooks(f); };
 if ($("lib_folder")) $("lib_folder").onchange = e => { const f = [...e.target.files]; e.target.value = ""; addBooks(f); };
 // ---- Coverage: a word is "known" if it's in the known-words store or guru'd+ on WaniKani ----
+// Known = in YOUR known-words list only (no WaniKani). A word object is matched on any
+// of its forms — dict, as-printed surface, or reading — so your list catches it whether
+// you stored the kana or the kanji form.
 function isKnownWord(w) {
   if (!w) return false;
-  if (knownWords.has(w)) return true;
-  const v = idx && idx.vocab.get(w);
-  if (v && known(v)) return true;
-  // A kana word (きれい, あたたかい): resolve to its kanji equivalents via the WK reading
-  // index and count it known if any of those (綺麗, 暖かい / 温かい) is in your known list or guru'd+.
-  if (idx && idx.byReading && /^[\u3040-\u30ff\u30fc]+$/.test(w)) {
-    for (const s of (idx.byReading.get(w) || [])) { if ((s.chars && knownWords.has(s.chars)) || known(s)) return true; }
-  }
-  return false;
+  if (typeof w === "string") return knownWords.has(w);
+  return knownWords.has(w.word) || !!(w.surface && knownWords.has(w.surface)) || !!(w.reading && knownWords.has(w.reading));
 }
 // The vocab that actually counts for a book. Un-reviewed books lean on the auto
 // boilerplate flag; once you review a book, your manual page-exclusions + removals win.
@@ -1829,8 +1825,8 @@ function bookCoverage(b) {
   const vocab = activeVocab(b);
   if (!vocab.length) return null;
   let total = 0, kn = 0;
-  for (const w of vocab) { total += w.freq; if (isKnownWord(w.word)) kn += w.freq; }
-  const missing = vocab.filter(w => !isKnownWord(w.word)).sort((a, b) => b.freq - a.freq);
+  for (const w of vocab) { total += w.freq; if (isKnownWord(w)) kn += w.freq; }
+  const missing = vocab.filter(w => !isKnownWord(w)).sort((a, b) => b.freq - a.freq);
   return { pct: total ? Math.round(kn / total * 100) : 0, total, known: kn, missing, types: vocab.length };
 }
 let libFilter = { levels: new Set(), covMax: 100 };
@@ -1879,7 +1875,7 @@ function renderReview() {
   const vocab = b.vocab || [];
   const pages = [...new Set(vocab.flatMap(w => w.pages || []))].sort((a, b) => a - b);
   const active = vocab.filter(w => !blacklist.has(w.word) && !revRm.has(w.word) && (w.pages || []).some(p => !revEx.has(p)));
-  let total = 0, kn = 0; for (const w of active) { total += w.freq; if (isKnownWord(w.word)) kn += w.freq; }
+  let total = 0, kn = 0; for (const w of active) { total += w.freq; if (isKnownWord(w)) kn += w.freq; }
   $("rev_cov").textContent = total ? `${Math.round(kn / total * 100)}% known` : "";
   $("rev_count").textContent = `(${active.length} kept of ${vocab.length})`;
   $("rev_pages").innerHTML = pages.map(p => `<span class="rp${revEx.has(p) ? " ex" : ""}" data-p="${p}">p${p}</span>`).join("");
@@ -1888,7 +1884,7 @@ function renderReview() {
   $("rev_words").innerHTML = list.map(w => {
     const sp = (w.surface && w.surface !== w.word) ? `${esc(w.surface)} \u00b7 ` : "";
     const pgs = (w.pages || []).map(p => `<span class="rpg" data-p="${p}">p${p}</span>`).join(" ");
-    return `<div class="rw"><span class="rwch">${sp}${esc(w.word)}</span><small>${esc(w.reading || "")} \u00d7${w.freq}</small>${isKnownWord(w.word) ? '<small>\u2713known</small>' : ''} ${pgs}<span class="rx"><button class="rrm" data-w="${esc(w.word)}" title="Remove from this book">🗑</button><button class="rbl" data-w="${esc(w.word)}" title="Blacklist everywhere">🚫</button></span></div>`;
+    return `<div class="rw"><span class="rwch">${sp}${esc(w.word)}</span><small>${esc(w.reading || "")} \u00d7${w.freq}</small>${isKnownWord(w) ? '<small>\u2713known</small>' : ''} ${pgs}<span class="rx"><button class="rrm" data-w="${esc(w.word)}" title="Remove from this book">🗑</button><button class="rbl" data-w="${esc(w.word)}" title="Blacklist everywhere">🚫</button></span></div>`;
   }).join("") || '<div class="none">All words are excluded.</div>';
   $("rev_words").querySelectorAll(".rpg").forEach(el => el.onclick = async () => { if (!rdPdf && revBook) { try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(revBook.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; } catch (e) { return; } } if (!rdPdf) return; rdPage = +el.dataset.p; $("rd_title").textContent = "Page " + rdPage; $("reader").hidden = false; renderPage(); });
   $("rev_words").querySelectorAll(".rrm").forEach(bt => bt.onclick = () => { revRm.add(bt.dataset.w); renderReview(); });
@@ -1911,7 +1907,7 @@ function plannerCompute(target) {
   const pool = new Map(); let totalTokens = 0, knownTokens = 0;
   for (const b of books) for (const w of activeVocab(b)) {
     totalTokens += w.freq;
-    if (isKnownWord(w.word)) { knownTokens += w.freq; continue; }
+    if (isKnownWord(w)) { knownTokens += w.freq; continue; }
     let e = pool.get(w.word); if (!e) { e = { word: w.word, surface: w.surface, reading: w.reading, freq: 0, books: new Set() }; pool.set(w.word, e); }
     e.freq += w.freq; e.books.add(b.id);
   }
