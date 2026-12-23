@@ -1797,13 +1797,21 @@ async function addBooks(files) {
 $("lib_file").onchange = e => { const f = [...e.target.files]; e.target.value = ""; addBooks(f); };
 if ($("lib_folder")) $("lib_folder").onchange = e => { const f = [...e.target.files]; e.target.value = ""; addBooks(f); };
 // ---- Coverage: a word is "known" if it's in the known-words store or guru'd+ on WaniKani ----
-// Known = in YOUR known-words list only (no WaniKani). A word object is matched on any
-// of its forms — dict, as-printed surface, or reading — so your list catches it whether
-// you stored the kana or the kanji form.
+// Known = in YOUR known-words list. WaniKani never decides what you know; its data is
+// used only as a kana<->kanji dictionary to bridge forms. Check order:
+//   1) any form the word already has (dict / as-printed surface / reading) is in your list;
+//   2) resolve the word via its reading to kanji equivalents (綺麗 for きれい, 暖かい/温かい
+//      for あたたかい) and see if any of THOSE is in your list.
 function isKnownWord(w) {
   if (!w) return false;
-  if (typeof w === "string") return knownWords.has(w);
-  return knownWords.has(w.word) || !!(w.surface && knownWords.has(w.surface)) || !!(w.reading && knownWords.has(w.reading));
+  if (typeof w === "string") w = { word: w };
+  if (knownWords.has(w.word) || (w.surface && knownWords.has(w.surface)) || (w.reading && knownWords.has(w.reading))) return true;
+  if (idx && idx.byReading) {
+    const kana = w.word && /^[\u3040-\u30ff\u30fc]+$/.test(w.word);
+    const rdg = kana ? w.word : w.reading;   // the reading to look kanji equivalents up by
+    if (rdg) for (const s of (idx.byReading.get(rdg) || [])) { if (s.chars && knownWords.has(s.chars)) return true; }
+  }
+  return false;
 }
 // The vocab that actually counts for a book. Un-reviewed books lean on the auto
 // boilerplate flag; once you review a book, your manual page-exclusions + removals win.
