@@ -416,7 +416,7 @@
     <label class="pick" id="lib_fpick"><span>…or add a whole folder of PDFs</span><input id="lib_folder" type="file" accept="application/pdf,.pdf" multiple webkitdirectory></label>
     <div class="msg" id="lib_msg">Books are stored on this device. With your Anthropic key set (Settings), each upload is OCR'd and mined so every book shows a coverage % and what you're missing. Set each book's level, tap a cover to read.</div>
     <div class="row"><button id="lib_export" class="grey" style="flex:1">⬇ Export library</button><button id="lib_import" class="grey" style="flex:1">⬆ Import library</button><input id="lib_impfile" type="file" accept="application/json,.json" hidden></div>
-    <div class="row">Sort by <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option></select></div>
+    <div class="row">Sort by <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option><option value="tofinish">Fewest words to 100%</option></select></div>
     <div class="libfilt" id="lib_filt"><div class="ff">Levels: <span id="lib_lvlf"></span></div><div class="ff">Coverage ≥ <input id="lib_covfmin" type="number" min="0" max="100" value="0">%</div><div class="ff">≤ <input id="lib_covf" type="number" min="0" max="100" value="100">%</div></div>
     <details class="planner" id="lib_planner"><summary>🎯 Coverage planner — fewest words to learn</summary><div class="msg2">Plans across the books matching the filters above. Slide your target, then Plan.</div><div class="row">Target <input id="lib_target" type="range" min="70" max="100" value="95" style="flex:1"><b id="lib_targetv">95%</b></div><button id="lib_plan">Plan</button><div id="lib_planout"></div></details>
     <div id="lib_list"></div>
@@ -2035,7 +2035,12 @@ function renderLvlFilter() {
 async function libRender() {
   try { libBooks = (await libAll()).map(b => { const { bytes, ...rest } = b; return rest; }); } catch (e) { msg("lib_msg", "Couldn't open on-device storage: " + esc(e.message), true); return; }   // keep PDFs out of RAM; fetch per-book when needed
   const sort = $("lib_sort").value, rank = l => { const i = LEVELS.indexOf(l); return i < 0 ? 99 : i; };
-  libBooks.sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : sort === "added" ? b.added - a.added : rank(a.level) - rank(b.level));
+  if (sort === "tofinish") {
+    const mc = new Map(libBooks.map(b => { const c = bookCoverage(b); return [b.id, c ? c.missing.length : Infinity]; }));   // unknown words = words to learn for 100%
+    libBooks.sort((a, b) => (mc.get(a.id) - mc.get(b.id)) || rank(a.level) - rank(b.level));
+  } else {
+    libBooks.sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : sort === "added" ? b.added - a.added : rank(a.level) - rank(b.level));
+  }
   renderLvlFilter();
   const shown = libBooks.filter(passesFilter);
   $("lib_list").innerHTML = shown.length ? shown.map(b => {
