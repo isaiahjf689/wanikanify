@@ -407,8 +407,9 @@
     <h3 style="margin-top:22px">Known words</h3>
     <div class="msg">Words you already know (on top of your WaniKani Guru+). Breakdown and PDF parsing auto-untick these so you never re-mine them.</div>
     <div class="row"><b id="kw_count">0 known words</b></div>
-    <textarea id="kw_input" rows="3" placeholder="Add words — one per line or comma-separated, e.g. 猫, 食べる, わたし"></textarea>
+    <textarea id="kw_input" rows="3" placeholder="One per line. Plain word (猫), or give a reading for homophones: 暖かい[あたたかい]  or  あたたかい 暖かい. Commas OK for plain words."></textarea>
     <button id="kw_add">Add words</button>
+    <div class="msg" id="kw_msg"></div>
     <div class="row"><input id="kw_search" placeholder="Search known words…" style="flex:1"><button id="kw_clear">Clear all</button></div>
     <div id="kw_list" class="kwlist"></div>
 
@@ -1988,19 +1989,47 @@ const cleanWord = s => String(s || "")
 const isWordy = w => !!w && w.length <= 20 && /[\u3040-\u30ff\u4e00-\u9faf]/.test(w) && !/[\s。、！？!?.,「」『』（）()\d]/.test(w);
 
 function kwRender() {
-  $("kw_count").textContent = knownWords.size + " known word" + (knownWords.size === 1 ? "" : "s") + (pairCount() ? ` + ${pairCount()} imported pair${pairCount() === 1 ? "" : "s"}` : "");
+  $("kw_count").textContent = knownWords.size + " known word" + (knownWords.size === 1 ? "" : "s") + (pairCount() ? ` + ${pairCount()} reading pair${pairCount() === 1 ? "" : "s"}` : "");
   const q = ($("kw_search").value || "").trim();
   let arr = [...knownWords]; if (q) arr = arr.filter(w => w.includes(q));
   const cap = 500, show = arr.slice(0, cap);
   $("kw_list").innerHTML = (show.map(w => `<span class="kw">${esc(w)}<button data-w="${esc(w)}">✕</button></span>`).join("") +
     (arr.length > cap ? `<div class="none">…and ${arr.length - cap} more (search to narrow)</div>` : "")) || '<div class="none">No known words yet.</div>';
-  $("kw_list").querySelectorAll("button[data-w]").forEach(b => b.onclick = async () => { knownWords.delete(b.dataset.w); await saveKnown(); kwRender(); });
+  $("kw_list").querySelectorAll("button[data-w]").forEach(b => b.onclick = async () => { const w = b.dataset.w; knownWords.delete(w); for (const [r, set] of knownPairs) { if (set.delete(w) && !set.size) knownPairs.delete(r); } await saveKnown(); kwRender(); });
+}
+const isKana = s => /^[\u3040-\u30ffー]+$/.test(s);
+// Parse the manual Known-words box into { pairs:[[reading,written],...], singles:[word,...] }
+// Same (reading, written) model as the Anki import. Accepts per line:
+//   漢字            plain word
+//   漢字[よみ] / 漢字（よみ）   Anki-style ruby -> pair
+//   よみ 漢字  |  漢字=よみ  |  よみ<tab>漢字   two tokens -> pair (kana side = reading)
+//   猫, 食べる     commas still split plain words
+function parseKnownInput(text) {
+  const pairs = [], singles = [];
+  for (let line of String(text || "").split(/\n/)) {
+    line = line.trim(); if (!line) continue;
+    let m = line.match(/^(.+?)[\[\uff08(]\s*([\u3040-\u30ffー]+)\s*[\]\uff09)]$/); // ruby
+    if (m) { const written = cleanWord(m[1]), reading = cleanWord(m[2]); if (isWordy(written) && isWordy(reading)) { pairs.push([reading, written]); continue; } }
+    const toks = line.split(/[\t\u3000 =\uff1d:\uff1a]+/).map(cleanWord).filter(Boolean); // two-token
+    if (toks.length === 2 && toks.every(isWordy)) {
+      const [a, b] = toks, ak = isKana(a), bk = isKana(b);
+      if (ak && !bk) pairs.push([a, b]); else if (bk && !ak) pairs.push([b, a]); else pairs.push([a, b]);
+      continue;
+    }
+    for (const t of line.split(/[,\u3001]/)) { const c = cleanWord(t); if (isWordy(c)) singles.push(c); } // plain
+  }
+  return { pairs, singles };
 }
 $("kw_add").onclick = async () => {
-  const raw = $("kw_input").value.split(/[\n,、]/).map(cleanWord).filter(isWordy);
-  if (!raw.length) return msg("ak_msg2", "No valid words found to add.", true);
-  let n = 0; for (const w of raw) if (!knownWords.has(w)) { knownWords.add(w); n++; }
-  await saveKnown(); $("kw_input").value = ""; kwRender(); msg("ak_msg2", `Added ${n} new word(s).`);
+  const { pairs, singles } = parseKnownInput($("kw_input").value);
+  if (!pairs.length && !singles.length) return msg("kw_msg", "No valid words found to add.", true);
+  let n = 0, np = 0;
+  const addWritten = w => { if (!knownWords.has(w)) { knownWords.add(w); n++; } };
+  const addP = (r, w) => { const had = knownPairs.get(r); if (!(had && had.has(w))) { addPair(r, w); np++; } };
+  for (const w of singles) { addWritten(w); if (isKana(w)) addP(w, w); }       // kana word pairs to itself
+  for (const [r, w] of pairs) { addWritten(w); addP(r, w); }                    // explicit reading pair
+  await saveKnown(); $("kw_input").value = ""; kwRender();
+  msg("kw_msg", `Added ${n} word${n === 1 ? "" : "s"}${np ? ` + ${np} reading pair${np === 1 ? "" : "s"}` : ""}.`);
 };
 $("kw_search").oninput = () => kwRender();
 $("kw_clear").onclick = async () => { if (knownWords.size && confirm("Clear ALL known words?")) { knownWords = new Set(); await saveKnown(); kwRender(); } };
