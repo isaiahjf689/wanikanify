@@ -925,6 +925,14 @@ const TEMPLATE_B64="UEsDBBQAAAAAAOxqlF39/yAuAPAAAADwAAAQAAAAY29sbGVjdGlvbi5hbmtp
 // ---- Build a brand-new deck from scratch (create-cards mode) ----
 const b64ToBytes = b64 => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
 const wkFuri = (w, r) => (!w || w === r) ? (r || "") : `${w}[${r}]`;
+const hasKanjiC = s => /[\u4e00-\u9faf々]/.test(s || "");
+const flagFor = s => hasKanjiC(s) ? "kanji" : "kana";
+// Append R / D / Flag fields to a legacy note-type model (if missing) so every built deck carries them.
+function addRDFlag(models, mid) {
+  const m = models[mid], proto = m.flds[0] || { font: "Arial", size: 20, sticky: false, rtl: false, media: [] };
+  for (const nm of ["R", "D", "Flag"]) if (!m.flds.some(f => f.name === nm)) m.flds.push({ ...proto, name: nm, ord: m.flds.length });
+  m.flds.sort((a, b) => a.ord - b.ord).forEach((f, i) => f.ord = i);
+}
 // Starts from the embedded empty "my words" note type (same layout as the Kaishi WK deck,
 // with the WaniKani field + styling baked in) and inserts one note + card per word.
 async function buildNewDeckApkg(cards, SQL, deckName) {
@@ -933,11 +941,13 @@ async function buildNewDeckApkg(cards, SQL, deckName) {
   const db = new SQL.Database(files[name]);
   const models = JSON.parse(rows(db, "SELECT models FROM col")[0][0]);
   const mid = Object.keys(models).find(k => /my words/i.test(models[k].name)) || Object.keys(models)[0];
+  addRDFlag(models, mid); db.run("UPDATE col SET models=?", [JSON.stringify(models)]);
   const flds = models[mid].flds.slice().sort((a, b) => a.ord - b.ord).map(f => f.name);
   const decks = JSON.parse(rows(db, "SELECT decks FROM col")[0][0]);
   const did = Object.keys(decks).find(k => k !== "1");
   if (deckName) { decks[did].name = deckName; db.run("UPDATE col SET decks=?", [JSON.stringify(decks)]); }
   const iW = flds.indexOf("Word"), iR = flds.indexOf("Word Reading"), iM = flds.indexOf("Word Meaning"), iF = flds.indexOf("Word Furigana"), iWK = flds.indexOf("WaniKani");
+  const iRd = flds.indexOf("R"), iDd = flds.indexOf("D"), iFl = flds.indexOf("Flag");
   db.run("DELETE FROM notes"); db.run("DELETE FROM cards");
   const now = Math.floor(Date.now() / 1000), base = Date.now();
   const stN = db.prepare("INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?)");
@@ -945,6 +955,7 @@ async function buildNewDeckApkg(cards, SQL, deckName) {
   for (let i = 0; i < cards.length; i++) {
     const c = cards[i], arr = new Array(flds.length).fill("");
     arr[iW] = c.word || ""; arr[iR] = c.reading || ""; arr[iM] = c.meaning || ""; arr[iF] = wkFuri(c.word, c.reading || ""); if (iWK >= 0) arr[iWK] = c.wk || "";
+    const dnw = c.dict || c.word || ""; if (iRd >= 0) arr[iRd] = c.reading || ""; if (iDd >= 0) arr[iDd] = dnw; if (iFl >= 0) arr[iFl] = c.flag || flagFor(dnw);
     const nid = base + i * 2, cid = base + i * 2 + 1;
     const guid = "mw" + fnv64((c.word || "") + "|" + (c.reading || "")).toString(36);
     stN.run([nid, guid, Number(mid), now, -1, "", arr.join("\x1f"), c.word || "", 0, 0, ""]);
@@ -967,11 +978,13 @@ async function buildBreakdownApkg(cards, SQL, deckName) {
   const db = new SQL.Database(files[name]);
   const models = JSON.parse(rows(db, "SELECT models FROM col")[0][0]);
   const mid = Object.keys(models).find(k => /WK Breakdown/i.test(models[k].name)) || Object.keys(models)[0];
+  addRDFlag(models, mid); db.run("UPDATE col SET models=?", [JSON.stringify(models)]);
   const flds = models[mid].flds.slice().sort((a, b) => a.ord - b.ord).map(f => f.name);
   const decks = JSON.parse(rows(db, "SELECT decks FROM col")[0][0]);
   const did = Object.keys(decks).find(k => k !== "1");
   if (deckName) { decks[did].name = deckName; db.run("UPDATE col SET decks=?", [JSON.stringify(decks)]); }
   const iC = flds.indexOf("Characters"), iR = flds.indexOf("Reading"), iM = flds.indexOf("Meaning"), iT = flds.indexOf("Type"), iI = flds.indexOf("Info");
+  const iRd = flds.indexOf("R"), iDd = flds.indexOf("D"), iFl = flds.indexOf("Flag");
   db.run("DELETE FROM notes"); db.run("DELETE FROM cards");
   const now = Math.floor(Date.now() / 1000), base = Date.now();
   const stN = db.prepare("INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?)");
@@ -979,6 +992,7 @@ async function buildBreakdownApkg(cards, SQL, deckName) {
   for (let i = 0; i < cards.length; i++) {
     const c = cards[i], arr = new Array(flds.length).fill("");
     arr[iC] = c.chars || ""; arr[iR] = c.reading || ""; arr[iM] = c.meaning || ""; arr[iT] = c.type || ""; arr[iI] = c.info || "";
+    if (c.type === "vocabulary") { const dvc = c.dict || c.chars || ""; if (iRd >= 0) arr[iRd] = c.reading || ""; if (iDd >= 0) arr[iDd] = dvc; if (iFl >= 0) arr[iFl] = c.flag || flagFor(dvc); }
     const nid = base + i * 2, cid = base + i * 2 + 1;
     const guid = "wkb" + fnv64((c.type || "") + "|" + (c.chars || "")).toString(36);
     const sfld = (c.chars || "").replace(/<[^>]+>/g, "") || c.meaning || "card";
