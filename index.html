@@ -399,7 +399,7 @@
     <div class="msg" id="lib_msg">Books are stored on this device. With your Anthropic key set (Settings), each upload is OCR'd and mined so every book shows a coverage % and what you're missing. Set each book's level, tap a cover to read.</div>
     <div class="row"><button id="lib_export" class="grey" style="flex:1">⬇ Export library</button><button id="lib_import" class="grey" style="flex:1">⬆ Import library</button><input id="lib_impfile" type="file" accept="application/json,.json" hidden></div>
     <div class="row">Sort by <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option></select></div>
-    <div class="libfilt" id="lib_filt"><div class="ff">Levels: <span id="lib_lvlf"></span></div><div class="ff">Coverage ≤ <input id="lib_covf" type="number" min="0" max="100" value="100">%</div></div>
+    <div class="libfilt" id="lib_filt"><div class="ff">Levels: <span id="lib_lvlf"></span></div><div class="ff">Coverage ≥ <input id="lib_covfmin" type="number" min="0" max="100" value="0">%</div><div class="ff">≤ <input id="lib_covf" type="number" min="0" max="100" value="100">%</div></div>
     <details class="planner" id="lib_planner"><summary>🎯 Coverage planner — fewest words to learn</summary><div class="msg2">Plans across the books matching the filters above. Slide your target, then Plan.</div><div class="row">Target <input id="lib_target" type="range" min="70" max="100" value="95" style="flex:1"><b id="lib_targetv">95%</b></div><button id="lib_plan">Plan</button><div id="lib_planout"></div></details>
     <div id="lib_list"></div>
   </section>
@@ -1999,11 +1999,12 @@ function bookCoverage(b) {
   const missing = vocab.filter(w => !isKnownWord(w)).sort((a, b) => b.freq - a.freq);
   return { pct: total ? Math.round(kn / total * 100) : 0, total, known: kn, missing, types: vocab.length };
 }
-let libFilter = { levels: new Set(), covMax: 100 };
+let libFilter = { levels: new Set(), covMax: 100, covMin: 0 };
 function passesFilter(b) {
   if (libFilter.levels.size && !libFilter.levels.has(b.level)) return false;
   const c = bookCoverage(b);
-  if ((c ? c.pct : 0) > libFilter.covMax) return false;
+  const pct = c ? c.pct : 0;
+  if (pct > libFilter.covMax || pct < libFilter.covMin) return false;
   return true;
 }
 function renderLvlFilter() {
@@ -2097,6 +2098,7 @@ if ($("rev_impshare")) $("rev_impshare").onclick = () => { if (revImpBuilt) navi
 if ($("rev_close")) $("rev_close").onclick = () => { $("lib_rev").hidden = true; revBook = null; rdPdf = null; };
 $("lib_sort").onchange = () => libRender();
 if ($("lib_covf")) $("lib_covf").oninput = () => { libFilter.covMax = Math.max(0, Math.min(100, +$("lib_covf").value || 100)); libRender(); };
+if ($("lib_covfmin")) $("lib_covfmin").oninput = () => { libFilter.covMin = Math.max(0, Math.min(100, +$("lib_covfmin").value || 0)); libRender(); };
 if ($("lib_target")) $("lib_target").oninput = () => { $("lib_targetv").textContent = $("lib_target").value + "%"; };
 if ($("lib_plan")) $("lib_plan").onclick = () => renderPlanner(+$("lib_target").value);
 // Fewest unknown words to raise the filtered books to the target coverage (greedy by total frequency).
