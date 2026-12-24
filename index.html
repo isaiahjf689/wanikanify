@@ -193,6 +193,11 @@
   .rd-bar #rd_page { font-size:13px; opacity:.85; white-space:nowrap; }
   .rd-stage { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:10px; }
   .rd-stage canvas { background:#fff; box-shadow:0 6px 24px rgba(0,0,0,.5); border-radius:4px; }
+  .rd-bar #rd_tr { font-size:13px; padding:5px 12px; }
+  .rd-bar #rd_tr.on { background:#6e4f93; color:#fff; }
+  #rd_trans { background:#1c1813; color:#efe7d9; font-size:14.5px; line-height:1.55; padding:13px 15px; max-height:42vh; overflow:auto; border-top:2px solid #6e4f93; }
+  #rd_trans .tr-start { background:#6e4f93; color:#fff; border:none; border-radius:10px; padding:11px 14px; font-size:14px; width:100%; }
+  #rd_trans .tr-note { color:#a79e8c; font-size:12px; margin-top:8px; }
   .rd-nav { display:flex; gap:10px; padding:12px; background:#2a241f; }
   .rd-nav button { flex:1; background:#6e4f93; }
   .rd-nav button:disabled { opacity:.35; }
@@ -404,8 +409,9 @@
     <div id="lib_list"></div>
   </section>
   <div id="reader" hidden>
-    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><span id="rd_page"></span></div>
+    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><button id="rd_tr" class="grey">EN</button><span id="rd_page"></span></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
+    <div id="rd_trans" hidden></div>
     <div class="rd-nav"><button id="rd_prev">‹ Prev</button><button id="rd_next">Next ›</button></div>
   </div>
 
@@ -1812,7 +1818,7 @@ $("c5_addsel").onclick = () => {
 
 // ---- Library: upload PDFs -> IndexedDB -> sort -> in-app reader ----
 const LIB_DB = "wk_library", LIB_STORE = "books", LEVELS = ["Start", "0", "1", "2", "3", "4", "5", "?"];
-let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1;
+let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1, rdBook = null, rdHash = "", rdTrans = null, rdTrOn = false;
 function libIdb() { return new Promise((res, rej) => { const r = indexedDB.open(LIB_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(LIB_STORE, { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function libPut(b) { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readwrite"); tx.objectStore(LIB_STORE).put(b); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
 async function libAll() { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readonly"); const q = tx.objectStore(LIB_STORE).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); }
@@ -2069,7 +2075,7 @@ function renderReview() {
   setImpBtn();
   $("rev_words").querySelectorAll(".rvsel").forEach(cb => cb.onchange = () => { cb.checked ? revSel.delete(cb.dataset.w) : revSel.add(cb.dataset.w); setImpBtn(); const s = $("rev_selc"); if (s) s.textContent = `${selN()}/${unknown.length} selected`; });
   $("rev_words").querySelectorAll(".rvall").forEach(a => a.onclick = () => { if (a.dataset.a === "none") unknown.forEach(w => revSel.add(w.word)); else revSel.clear(); renderReview(); });
-  $("rev_words").querySelectorAll(".rpg").forEach(el => el.onclick = async () => { if (!rdPdf && revBook) { try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(revBook.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; } catch (e) { return; } } if (!rdPdf) return; rdPage = +el.dataset.p; $("rd_title").textContent = "Page " + rdPage; $("reader").hidden = false; renderPage(); });
+  $("rev_words").querySelectorAll(".rpg").forEach(el => el.onclick = async () => { if (!rdPdf && revBook) { try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(revBook.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; } catch (e) { return; } } if (!rdPdf) return; if (revBook && rdBook !== revBook) { rdTrOn = false; $("rd_tr").classList.remove("on"); await loadReaderTrans(revBook); } rdPage = +el.dataset.p; $("rd_title").textContent = "Page " + rdPage; $("reader").hidden = false; renderPage(); });
   $("rev_words").querySelectorAll(".rrm").forEach(bt => bt.onclick = () => { revRm.add(bt.dataset.w); renderReview(); });
   $("rev_words").querySelectorAll(".rbl").forEach(bt => bt.onclick = async () => { blacklist.add(bt.dataset.w); await saveBlacklist(); if (typeof blRender === "function") blRender(); renderReview(); });
 }
@@ -2122,8 +2128,39 @@ function renderPlanner(target) {
   const cp = $("lib_copy"); if (cp) cp.onclick = () => { try { navigator.clipboard.writeText(r.pick.map(e => e.word).join("\n")); cp.textContent = "Copied!"; } catch (e) { cp.textContent = "Copy failed"; } };
 }
 
+async function loadReaderTrans(b) {
+  rdBook = b; rdTrans = null; rdHash = "";
+  try { rdHash = await hashBytes(b.bytes.slice(0)); } catch (e) {}
+  if (rdHash) { const c = await kvGet("tr5:" + rdHash).catch(() => null); if (c && c.tr) rdTrans = c.tr; }
+}
+function updateTransPanel() {
+  const panel = $("rd_trans");
+  if (!rdTrOn) { panel.hidden = true; return; }
+  panel.hidden = false;
+  if (!rdBook) { panel.innerHTML = '<span class="tr-note">Open a book from the Library to translate it.</span>'; return; }
+  if (!rdTrans) {
+    panel.innerHTML = '<button class="tr-start" id="rd_dotr">Translate this book with Claude</button><div class="tr-note">Runs once over the whole book and caches the result \u2014 you won\u2019t be charged again for this book.</div>';
+    $("rd_dotr").onclick = doTranslate; return;
+  }
+  const t = rdTrans[rdPage];
+  panel.innerHTML = (t && t.trim()) ? esc(t).replace(/\n/g, "<br>") : '<span class="tr-note">No story text to translate on this page.</span>';
+}
+async function doTranslate() {
+  const key = await anthropicKey();
+  if (!key) { $("rd_trans").innerHTML = '<span class="tr-note" style="color:#f0a">Add your Anthropic key in Settings to translate.</span>'; return; }
+  if (!rdBook) return;
+  $("rd_trans").innerHTML = '<span id="rd_trmsg" class="tr-note">Translating\u2026 0/' + rdPages + '</span>';
+  try {
+    const file = new File([rdBook.bytes], (rdBook.name || "book") + ".pdf", { type: "application/pdf" });
+    rdTrans = await translatePdf(file, key, await ocrModelName(), (d, n) => { const m = $("rd_trmsg"); if (m) m.textContent = `Translating\u2026 ${d}/${n}`; });
+    updateTransPanel();
+  } catch (e) { console.error(e); $("rd_trans").innerHTML = '<span class="tr-note" style="color:#f0a">Translation failed: ' + esc(e.message) + '</span>'; }
+}
+$("rd_tr").onclick = () => { rdTrOn = !rdTrOn; $("rd_tr").classList.toggle("on", rdTrOn); updateTransPanel(); };
 async function openReader(id) {
   const b = await libGet(id); if (!b) return;
+  rdTrOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true;
+  await loadReaderTrans(b);
   $("reader").hidden = false; $("rd_title").textContent = b.name;
   try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; rdPage = 1; renderPage(); }
   catch (e) { console.error(e); $("rd_title").textContent = "Couldn't open: " + e.message; }
@@ -2137,10 +2174,11 @@ async function renderPage() {
   await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
   $("rd_page").textContent = rdPage + " / " + rdPages;
   $("rd_prev").disabled = rdPage <= 1; $("rd_next").disabled = rdPage >= rdPages;
+  updateTransPanel();
 }
 $("rd_prev").onclick = () => { if (rdPage > 1) { rdPage--; renderPage(); } };
 $("rd_next").onclick = () => { if (rdPage < rdPages) { rdPage++; renderPage(); } };
-$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; };
+$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdTrOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; };
 
 // ---- Settings: known words (IndexedDB) + Anki-deck import ----
 const SET_DB = "wk_settings";
@@ -2407,6 +2445,44 @@ async function claudeOCR(b64, key, model) {
   if (!r.ok) throw new Error("API " + r.status + ": " + (await r.text()).slice(0, 160));
   const j = await r.json();
   return parseOCR((j.content || []).map(b => b.text || "").join(""));
+}
+// ---- Claude translation (per-page English, cached per PDF like OCR) ----
+const TR_PROMPT_IMG = "This is one page of a Japanese graded reader. Translate the page's story text into natural, readable English. Return ONLY the English translation \u2014 no notes, no Japanese, no commentary. If the page has no story text (title, credits, copyright, or blank), return an empty string.";
+const TR_PROMPT_TXT = "Translate the following Japanese into natural, readable English. Return ONLY the English translation \u2014 no notes or commentary:\n\n";
+async function claudeMsg(key, model, content, maxTok) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true", "content-type": "application/json" },
+    body: JSON.stringify({ model, max_tokens: maxTok || 1024, messages: [{ role: "user", content }] })
+  });
+  if (!r.ok) throw new Error("API " + r.status + ": " + (await r.text()).slice(0, 160));
+  const j = await r.json();
+  return (j.content || []).map(b => b.text || "").join("").trim();
+}
+const claudeTrText = (jp, key, model) => claudeMsg(key, model, [{ type: "text", text: TR_PROMPT_TXT + jp }]);
+const claudeTrImage = (b64, key, model) => claudeMsg(key, model, [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } }, { type: "text", text: TR_PROMPT_IMG }]);
+async function translatePdf(file, key, model, onProg) {
+  const bytes = await file.arrayBuffer();
+  const hash = await hashBytes(bytes.slice(0));
+  const cached = await kvGet("tr5:" + hash).catch(() => null);
+  if (cached && cached.tr) return cached.tr;                                  // pay once per book
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
+  const N = pdf.numPages;
+  const ocr = await kvGet("ocr5:" + hash).catch(() => null);                  // reuse mined text when present (cheaper)
+  const jp = {}; if (ocr && ocr.pages) for (const pg of ocr.pages) jp[pg.page] = pg.text || "";
+  const res = {}; let done = 0, idx = 1;
+  const worker = async () => {
+    while (idx <= N) {
+      const p = idx++;
+      try { const j = jp[p]; res[p] = (j && j.trim()) ? await claudeTrText(j, key, model) : await claudeTrImage(await pageB64(await pdf.getPage(p)), key, model); }
+      catch (e) { if (/API (401|403)/.test(e.message)) throw e; console.warn("translate p" + p, e); res[p] = ""; }
+      done++; if (onProg) onProg(done, N);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, N) }, worker));
+  try { await pdf.destroy(); } catch (e) {}
+  try { await kvPut({ k: "tr5:" + hash, tr: res, ts: Date.now() }); } catch (e) {}
+  return res;
 }
 async function ocrPdf(file, key, model, skip) {
   skip = skip || new Set();
