@@ -427,8 +427,7 @@
       <div class="rev-h">Exclude pages — a word is dropped when every page it appears on is excluded. Tap a page to toggle it; tap a page number beside a word to peek at it. (Pages you excluded when adding the book weren't mined and don't appear here.)</div>
       <div id="rev_pages" class="rev-pages"></div>
       <div class="rev-acts">
-        <button id="rev_imp">Import unknown to Anki</button>
-        <button id="rev_impshare" class="grey" hidden>Open in Anki…</button>
+        <button id="rev_imp">Break down selected →</button>
       </div>
       <div class="msg" id="rev_msg" style="font-size:12px"></div>
       <div id="rev_words" class="rev-words"></div>
@@ -1511,6 +1510,7 @@ $("c5_build").onclick = async () => {
     const deckName = $("c5_deck").value.trim() || "WK breakdown";
     const out = await buildBreakdownApkg(cards, await sqlReady, deckName);
     bdBuilt = new File([out], deckName + ".apkg", { type: "application/octet-stream" });
+    try { for (const v of selV) { if (v.reading) addPair(v.reading, v.chars); if (v.chars) knownWords.add(v.chars); } if (selV.length) await saveKnown(); } catch (e) {}   // vocab you built becomes known in-app
     $("c5_dl").hidden = false;
     $("c5_share").hidden = !(navigator.canShare && navigator.canShare({ files: [bdBuilt] }));
     msg("c5_m", `Ready \u00b7 ${cards.length} cards (${selR.length} radical, ${selK.length + selU.length} kanji, ${selV.length} vocab)`);
@@ -2065,7 +2065,7 @@ function renderReview() {
   if (unknown.length) html += `<div class="sec-head"><b>Don\u2019t know yet</b><span id="rev_selc">${selN()}/${unknown.length} selected</span><a class="rvall" data-a="all">all</a><a class="rvall" data-a="none">none</a></div>` + unknown.map(w => row(w, false)).join("");
   if (known.length) html += `<div class="sec-head"><b>Known</b><span>${known.length}</span></div>` + known.map(w => row(w, true)).join("");
   $("rev_words").innerHTML = html || '<div class="none">All words are excluded.</div>';
-  const setImpBtn = () => { const n = selN(); $("rev_imp").textContent = n ? `Import ${n} selected to Anki` : (unknown.length ? "No words selected" : "Nothing unknown to import"); $("rev_imp").disabled = !n; };
+  const setImpBtn = () => { const n = selN(); $("rev_imp").textContent = n ? `Break down ${n} selected \u2192` : (unknown.length ? "No words selected" : "Nothing unknown"); $("rev_imp").disabled = !n; };
   setImpBtn();
   $("rev_words").querySelectorAll(".rvsel").forEach(cb => cb.onchange = () => { cb.checked ? revSel.delete(cb.dataset.w) : revSel.add(cb.dataset.w); setImpBtn(); const s = $("rev_selc"); if (s) s.textContent = `${selN()}/${unknown.length} selected`; });
   $("rev_words").querySelectorAll(".rvall").forEach(a => a.onclick = () => { if (a.dataset.a === "none") unknown.forEach(w => revSel.add(w.word)); else revSel.clear(); renderReview(); });
@@ -2080,21 +2080,15 @@ if ($("rev_save")) $("rev_save").onclick = async () => {
 };
 if ($("rev_imp")) $("rev_imp").onclick = async () => {
   const words = (revUnknown || []).filter(w => !revSel.has(w.word)); if (!words.length) return;
-  $("rev_imp").disabled = true; $("rev_impshare").hidden = true; msg("rev_msg", "Building deck\u2026");
-  try {
-    const base = (revBook && revBook.name ? revBook.name.replace(/\.pdf$/i, "") : "book");
-    const cards = words.map(w => ({ chars: w.word || w.surface, reading: w.reading || "", meaning: "", type: "vocabulary", info: base }));
-    const out = await buildBreakdownApkg(cards, await sqlReady, base + " \u2014 new words");
-    revImpBuilt = new File([out], base + " - new words.apkg", { type: "application/octet-stream" });
-    for (const w of words) { if (w.reading) addPair(w.reading, w.word); knownWords.add(w.word); }   // mark known in-app
-    await saveKnown();
-    const a = document.createElement("a"); a.href = URL.createObjectURL(revImpBuilt); a.download = revImpBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    $("rev_impshare").hidden = !(navigator.canShare && navigator.canShare({ files: [revImpBuilt] }));
-    msg("rev_msg", `${words.length} card${words.length === 1 ? "" : "s"} exported and marked known.`);
-    renderReview();
-  } catch (e) { console.error(e); msg("rev_msg", "Couldn't build the deck: " + esc(e.message), true); $("rev_imp").disabled = false; }
+  const have = new Set(bdSet.map(x => x.word));
+  let n = 0;
+  for (const w of words) if (!have.has(w.word)) { bdSet.push({ word: w.word, reading: w.reading || "", meaning: "" }); have.add(w.word); n++; }   // feed the normal Breakdown flow
+  renderSet();
+  $("lib_rev").hidden = true; revBook = null; rdPdf = null;
+  setMode("breakdown");
+  try { ($("c5_body").hidden ? $("c5_wait") : $("c5_break")).scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+  msg("c5_bmsg", idx ? `${n} word${n === 1 ? "" : "s"} added to your breakdown set \u2014 tap \u201cBreak it down\u201d, then \u201cBuild deck\u201d into WK breakdown.` : `${n} word${n === 1 ? "" : "s"} queued \u2014 connect WaniKani above to break them down.`, !idx);
 };
-if ($("rev_impshare")) $("rev_impshare").onclick = () => { if (revImpBuilt) navigator.share({ files: [revImpBuilt] }).catch(() => {}); };
 if ($("rev_close")) $("rev_close").onclick = () => { $("lib_rev").hidden = true; revBook = null; rdPdf = null; };
 $("lib_sort").onchange = () => libRender();
 if ($("lib_covf")) $("lib_covf").oninput = () => { libFilter.covMax = Math.max(0, Math.min(100, +$("lib_covf").value || 100)); libRender(); };
