@@ -168,6 +168,8 @@
   #lib_rev .rw .rw-sub { display:block; color:#9b9078; font-size:12px; margin-top:2px; }
   #lib_rev .rw .rpg { color:#4a90d9; cursor:pointer; margin-left:5px; }
   #lib_rev .rw.known { opacity:.66; }
+  #lib_rev .rw .rvsel { width:21px; height:21px; flex-shrink:0; accent-color:#6e4f93; margin:0; }
+  #lib_rev .sec-head a.rvall { font-size:12px; color:#6e4f93; cursor:pointer; text-decoration:underline; margin-left:2px; }
   #lib_rev .rw .rx { display:flex; gap:6px; flex-shrink:0; }
   #lib_rev .rw .rx button { font-size:15px; padding:5px 9px; background:none; border:1px solid #e0d6c0; border-radius:8px; line-height:1; }
   .rd-bar { display:flex; align-items:center; gap:10px; padding:12px; background:#2a241f; color:#fff; }
@@ -379,6 +381,7 @@
     <label class="pick" id="lib_pick"><span id="lib_pickTxt">Add PDF books (pick several at once)</span><input id="lib_file" type="file" accept="application/pdf,.pdf" multiple></label>
     <label class="pick" id="lib_fpick"><span>…or add a whole folder of PDFs</span><input id="lib_folder" type="file" accept="application/pdf,.pdf" multiple webkitdirectory></label>
     <div class="msg" id="lib_msg">Books are stored on this device. With your Anthropic key set (Settings), each upload is OCR'd and mined so every book shows a coverage % and what you're missing. Set each book's level, tap a cover to read.</div>
+    <div class="row"><button id="lib_export" class="grey" style="flex:1">⬇ Export library</button><button id="lib_import" class="grey" style="flex:1">⬆ Import library</button><input id="lib_impfile" type="file" accept="application/json,.json" hidden></div>
     <div class="row">Sort by <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option></select></div>
     <div class="libfilt" id="lib_filt"><div class="ff">Levels: <span id="lib_lvlf"></span></div><div class="ff">Coverage ≤ <input id="lib_covf" type="number" min="0" max="100" value="100">%</div></div>
     <details class="planner" id="lib_planner"><summary>🎯 Coverage planner — fewest words to learn</summary><div class="msg2">Plans across the books matching the filters above. Slide your target, then Plan.</div><div class="row">Target <input id="lib_target" type="range" min="70" max="100" value="95" style="flex:1"><b id="lib_targetv">95%</b></div><button id="lib_plan">Plan</button><div id="lib_planout"></div></details>
@@ -1809,6 +1812,37 @@ async function addBooks(files) {
   }
   msg("lib_msg", key ? `Done \u2014 ${files.length} book(s) added with coverage.` : `Added ${files.length}. Add an Anthropic key in Settings, then tap "Mine vocab" on a book for its coverage.`);
 }
+// ---- Library export / import (vocab + settings; PDFs stay on-device) ----
+async function exportLibrary() {
+  try {
+    const books = await libAll();
+    if (!books.length) return msg("lib_msg", "No books to export yet.", true);
+    const slim = books.map(b => { const { bytes, ...rest } = b; return rest; });   // drop raw PDF bytes
+    const blob = new Blob([JSON.stringify({ app: "wanikanify", v: 1, exported: Date.now(), books: slim })], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `wanikanify-library-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    msg("lib_msg", `Exported ${slim.length} book(s) — vocab, levels, exclusions & covers. (PDFs stay on this device.)`);
+  } catch (e) { console.error(e); msg("lib_msg", "Export failed: " + esc(e.message), true); }
+}
+async function importLibrary(file) {
+  let data; try { data = JSON.parse(await file.text()); } catch (e) { return msg("lib_msg", "That isn't a valid library file.", true); }
+  const incoming = (data && data.books) || [];
+  if (!incoming.length) return msg("lib_msg", "No books found in that file.", true);
+  const byId = new Map((await libAll()).map(b => [b.id, b]));
+  let added = 0, merged = 0, bytesless = 0;
+  for (const nb of incoming) {
+    if (!nb || !nb.id || !nb.name) continue;
+    const cur = byId.get(nb.id);
+    if (cur) { await libPut({ ...nb, bytes: cur.bytes || nb.bytes }); merged++; if (!cur.bytes && !nb.bytes) bytesless++; }
+    else { await libPut(nb); added++; if (!nb.bytes) bytesless++; }
+  }
+  await libRender();
+  msg("lib_msg", `Imported ${added} new, updated ${merged}.` + (bytesless ? ` Re-add the PDF to ${bytesless} book(s) to peek pages or re-mine.` : ""));
+}
+$("lib_export").onclick = exportLibrary;
+$("lib_import").onclick = () => $("lib_impfile").click();
+$("lib_impfile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) importLibrary(f); };
 $("lib_file").onchange = e => { const f = [...e.target.files]; e.target.value = ""; addBooks(f); };
 if ($("lib_folder")) $("lib_folder").onchange = e => { const f = [...e.target.files]; e.target.value = ""; addBooks(f); };
 // ---- Coverage: a word is "known" if it's in the known-words store or guru'd+ on WaniKani ----
@@ -1889,11 +1923,11 @@ async function libRender() {
   $("lib_list").querySelectorAll("button[data-rev]").forEach(bt => bt.onclick = () => openReview(bt.dataset.rev));
 }
 // ---- Per-book review & prune: exclude boilerplate pages, drop or blacklist words, by hand ----
-let revBook = null, revEx = new Set(), revRm = new Set(), revUnknown = [], revImpBuilt = null;
+let revBook = null, revEx = new Set(), revRm = new Set(), revUnknown = [], revImpBuilt = null, revSel = new Set();
 async function openReview(id) {
   const b = await libGet(id);
   if (!b || !(b.vocab && b.vocab.length)) { msg("lib_msg", "Mine this book first, then review it.", true); return; }
-  revBook = b; revEx = new Set(b.reviewed ? (b.excludePages || []) : (b.autoExcluded || [])); revRm = new Set(b.removed || []);
+  revBook = b; revEx = new Set(b.reviewed ? (b.excludePages || []) : (b.autoExcluded || [])); revRm = new Set(b.removed || []); revSel = new Set();
   try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; } catch (e) { rdPdf = null; }
   $("rev_title").textContent = b.name; $("lib_rev").hidden = false; renderReview();
 }
@@ -1910,15 +1944,21 @@ function renderReview() {
   const unknown = active.filter(w => !isKnownWord(w)).sort(byPage);
   const known = active.filter(w => isKnownWord(w)).sort(byPage);
   revUnknown = unknown;
+  const selN = () => unknown.filter(w => !revSel.has(w.word)).length;
   const row = (w, isKn) => {
     const dict = (w.surface && w.surface !== w.word) ? `<span class="rw-dict">${esc(w.word)}</span>` : "";
     const pgs = (w.pages || []).map(p => `<span class="rpg" data-p="${p}">p${p}</span>`).join("");
-    return `<div class="rw${isKn ? " known" : ""}"><div class="rw-main"><span class="rwch">${esc(w.surface || w.word)}</span>${dict}<span class="rw-sub">${esc(w.reading || "")}${w.freq > 1 ? " \u00d7" + w.freq : ""}${pgs ? "  " + pgs : ""}</span></div><span class="rx"><button class="rrm" data-w="${esc(w.word)}" title="Remove from this book">🗑</button><button class="rbl" data-w="${esc(w.word)}" title="Blacklist everywhere">🚫</button></span></div>`;
+    const cb = isKn ? "" : `<input type="checkbox" class="rvsel" data-w="${esc(w.word)}"${revSel.has(w.word) ? "" : " checked"}>`;
+    return `<div class="rw${isKn ? " known" : ""}">${cb}<div class="rw-main"><span class="rwch">${esc(w.surface || w.word)}</span>${dict}<span class="rw-sub">${esc(w.reading || "")}${w.freq > 1 ? " \u00d7" + w.freq : ""}${pgs ? "  " + pgs : ""}</span></div><span class="rx"><button class="rrm" data-w="${esc(w.word)}" title="Remove from this book">🗑</button><button class="rbl" data-w="${esc(w.word)}" title="Blacklist everywhere">🚫</button></span></div>`;
   };
-  const sec = (label, arr, isKn) => arr.length ? `<div class="sec-head"><b>${label}</b><span>${arr.length}</span></div>` + arr.map(w => row(w, isKn)).join("") : "";
-  $("rev_words").innerHTML = (sec("Don\u2019t know yet", unknown, false) + sec("Known", known, true)) || '<div class="none">All words are excluded.</div>';
-  $("rev_imp").textContent = unknown.length ? `Import ${unknown.length} unknown to Anki` : "Nothing unknown to import";
-  $("rev_imp").disabled = !unknown.length;
+  let html = "";
+  if (unknown.length) html += `<div class="sec-head"><b>Don\u2019t know yet</b><span id="rev_selc">${selN()}/${unknown.length} selected</span><a class="rvall" data-a="all">all</a><a class="rvall" data-a="none">none</a></div>` + unknown.map(w => row(w, false)).join("");
+  if (known.length) html += `<div class="sec-head"><b>Known</b><span>${known.length}</span></div>` + known.map(w => row(w, true)).join("");
+  $("rev_words").innerHTML = html || '<div class="none">All words are excluded.</div>';
+  const setImpBtn = () => { const n = selN(); $("rev_imp").textContent = n ? `Import ${n} selected to Anki` : (unknown.length ? "No words selected" : "Nothing unknown to import"); $("rev_imp").disabled = !n; };
+  setImpBtn();
+  $("rev_words").querySelectorAll(".rvsel").forEach(cb => cb.onchange = () => { cb.checked ? revSel.delete(cb.dataset.w) : revSel.add(cb.dataset.w); setImpBtn(); const s = $("rev_selc"); if (s) s.textContent = `${selN()}/${unknown.length} selected`; });
+  $("rev_words").querySelectorAll(".rvall").forEach(a => a.onclick = () => { if (a.dataset.a === "none") unknown.forEach(w => revSel.add(w.word)); else revSel.clear(); renderReview(); });
   $("rev_words").querySelectorAll(".rpg").forEach(el => el.onclick = async () => { if (!rdPdf && revBook) { try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(revBook.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; } catch (e) { return; } } if (!rdPdf) return; rdPage = +el.dataset.p; $("rd_title").textContent = "Page " + rdPage; $("reader").hidden = false; renderPage(); });
   $("rev_words").querySelectorAll(".rrm").forEach(bt => bt.onclick = () => { revRm.add(bt.dataset.w); renderReview(); });
   $("rev_words").querySelectorAll(".rbl").forEach(bt => bt.onclick = async () => { blacklist.add(bt.dataset.w); await saveBlacklist(); if (typeof blRender === "function") blRender(); renderReview(); });
@@ -1929,7 +1969,7 @@ if ($("rev_save")) $("rev_save").onclick = async () => {
   await libPut(b); $("lib_rev").hidden = true; revBook = null; rdPdf = null; libRender();
 };
 if ($("rev_imp")) $("rev_imp").onclick = async () => {
-  const words = (revUnknown || []).slice(); if (!words.length) return;
+  const words = (revUnknown || []).filter(w => !revSel.has(w.word)); if (!words.length) return;
   $("rev_imp").disabled = true; $("rev_impshare").hidden = true; msg("rev_msg", "Building deck\u2026");
   try {
     const base = (revBook && revBook.name ? revBook.name.replace(/\.pdf$/i, "") : "book");
