@@ -195,6 +195,19 @@
   .rd-stage canvas { background:#fff; box-shadow:0 6px 24px rgba(0,0,0,.5); border-radius:4px; }
   .rd-bar #rd_tr { font-size:13px; padding:5px 12px; }
   .rd-bar #rd_tr.on { background:#6e4f93; color:#fff; }
+  .rd-bar #rd_note { font-size:14px; padding:5px 10px; }
+  .rd-bar #rd_note.on { background:#b9893f; color:#fff; }
+  .rd-bar #rd_note.has::after { content:"•"; color:#f0c674; margin-left:1px; }
+  #rd_notepanel { background:#201b15; padding:11px 12px; border-top:2px solid #b9893f; max-height:48vh; overflow:auto; }
+  #rd_notepanel textarea { width:100%; min-height:84px; background:#2c261e; color:#f0e9dc; border:1px solid #4a4030; border-radius:8px; padding:10px; font-size:14px; resize:vertical; box-sizing:border-box; }
+  #rd_notepanel .rn-hint { color:#a79e8c; font-size:11px; margin:5px 0; min-height:13px; }
+  #rd_notepanel .rn-list { display:flex; flex-direction:column; gap:5px; }
+  #rd_notepanel .rn-head { color:#c9bfa8; font-size:12px; margin:4px 0 2px; }
+  #rd_notepanel .rn-empty { color:#8a7f6a; font-size:12px; }
+  #rd_notepanel .rn-item { text-align:left; background:#2c261e; color:#e9e1d2; border:1px solid #3e362a; border-radius:8px; padding:7px 10px; font-size:13px; display:flex; gap:8px; align-items:baseline; }
+  #rd_notepanel .rn-item.cur { border-color:#b9893f; }
+  #rd_notepanel .rn-item b { color:#f0c674; flex-shrink:0; }
+  #rd_notepanel .rn-item span { opacity:.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #rd_trans { background:#1c1813; color:#efe7d9; font-size:14.5px; line-height:1.55; padding:13px 15px; max-height:42vh; overflow:auto; border-top:2px solid #6e4f93; }
   #rd_trans .tr-start { background:#6e4f93; color:#fff; border:none; border-radius:10px; padding:11px 14px; font-size:14px; width:100%; }
   #rd_trans .tr-note { color:#a79e8c; font-size:12px; margin-top:8px; }
@@ -409,9 +422,10 @@
     <div id="lib_list"></div>
   </section>
   <div id="reader" hidden>
-    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><button id="rd_tr" class="grey">EN</button><span id="rd_page"></span></div>
+    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><button id="rd_note" class="grey">📝</button><button id="rd_tr" class="grey">EN</button><span id="rd_page"></span></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div id="rd_trans" hidden></div>
+    <div id="rd_notepanel" hidden><textarea id="rd_noteinput" placeholder="Your notes for this page… (typing bookmarks the page)"></textarea><div class="rn-hint" id="rd_notehint"></div><div id="rd_notelist" class="rn-list"></div></div>
     <div class="rd-nav"><button id="rd_prev">‹ Prev</button><button id="rd_next">Next ›</button></div>
   </div>
 
@@ -1818,7 +1832,7 @@ $("c5_addsel").onclick = () => {
 
 // ---- Library: upload PDFs -> IndexedDB -> sort -> in-app reader ----
 const LIB_DB = "wk_library", LIB_STORE = "books", LEVELS = ["Start", "0", "1", "2", "3", "4", "5", "?"];
-let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1, rdBook = null, rdHash = "", rdTrans = null, rdTrOn = false;
+let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1, rdBook = null, rdHash = "", rdTrans = null, rdTrOn = false, rdNoteOn = false, rdNoteTimer = null;
 function libIdb() { return new Promise((res, rej) => { const r = indexedDB.open(LIB_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(LIB_STORE, { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function libPut(b) { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readwrite"); tx.objectStore(LIB_STORE).put(b); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
 async function libAll() { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readonly"); const q = tx.objectStore(LIB_STORE).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); }
@@ -2075,7 +2089,7 @@ function renderReview() {
   setImpBtn();
   $("rev_words").querySelectorAll(".rvsel").forEach(cb => cb.onchange = () => { cb.checked ? revSel.delete(cb.dataset.w) : revSel.add(cb.dataset.w); setImpBtn(); const s = $("rev_selc"); if (s) s.textContent = `${selN()}/${unknown.length} selected`; });
   $("rev_words").querySelectorAll(".rvall").forEach(a => a.onclick = () => { if (a.dataset.a === "none") unknown.forEach(w => revSel.add(w.word)); else revSel.clear(); renderReview(); });
-  $("rev_words").querySelectorAll(".rpg").forEach(el => el.onclick = async () => { if (!rdPdf && revBook) { try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(revBook.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; } catch (e) { return; } } if (!rdPdf) return; if (revBook && rdBook !== revBook) { rdTrOn = false; $("rd_tr").classList.remove("on"); await loadReaderTrans(revBook); } rdPage = +el.dataset.p; $("rd_title").textContent = "Page " + rdPage; $("reader").hidden = false; renderPage(); });
+  $("rev_words").querySelectorAll(".rpg").forEach(el => el.onclick = async () => { if (!rdPdf && revBook) { try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(revBook.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; } catch (e) { return; } } if (!rdPdf) return; if (revBook && rdBook !== revBook) { rdTrOn = false; rdNoteOn = false; $("rd_tr").classList.remove("on"); $("rd_note").classList.remove("on"); $("rd_notepanel").hidden = true; await loadReaderTrans(revBook); } rdPage = +el.dataset.p; $("rd_title").textContent = "Page " + rdPage; $("reader").hidden = false; renderPage(); });
   $("rev_words").querySelectorAll(".rrm").forEach(bt => bt.onclick = () => { revRm.add(bt.dataset.w); renderReview(); });
   $("rev_words").querySelectorAll(".rbl").forEach(bt => bt.onclick = async () => { blacklist.add(bt.dataset.w); await saveBlacklist(); if (typeof blRender === "function") blRender(); renderReview(); });
 }
@@ -2157,9 +2171,42 @@ async function doTranslate() {
   } catch (e) { console.error(e); $("rd_trans").innerHTML = '<span class="tr-note" style="color:#f0a">Translation failed: ' + esc(e.message) + '</span>'; }
 }
 $("rd_tr").onclick = () => { rdTrOn = !rdTrOn; $("rd_tr").classList.toggle("on", rdTrOn); updateTransPanel(); };
+// --- Per-page notes / bookmarks ---
+const noteFor = p => (rdBook && rdBook.notes && rdBook.notes[p]) || "";
+function updateNoteBtn() { $("rd_note").classList.toggle("has", !!noteFor(rdPage).trim()); }
+function renderNoteList() {
+  const n = (rdBook && rdBook.notes) || {};
+  const pages = Object.keys(n).map(Number).filter(p => n[p] && String(n[p]).trim()).sort((a, b) => a - b);
+  if (!pages.length) { $("rd_notelist").innerHTML = '<div class="rn-empty">No bookmarks yet — type a note and this page is bookmarked.</div>'; return; }
+  $("rd_notelist").innerHTML = `<div class="rn-head">Bookmarks (${pages.length})</div>` + pages.map(p => `<button class="rn-item${p === rdPage ? " cur" : ""}" data-p="${p}"><b>p${p}</b><span>${esc(String(n[p]).replace(/\s+/g, " ").slice(0, 60))}</span></button>`).join("");
+  $("rd_notelist").querySelectorAll(".rn-item").forEach(b => b.onclick = () => { rdPage = +b.dataset.p; renderPage(); });
+}
+function updateNotePanel() {
+  updateNoteBtn();
+  $("rd_note").classList.toggle("on", rdNoteOn);
+  if (!rdNoteOn) { $("rd_notepanel").hidden = true; return; }
+  $("rd_notepanel").hidden = false;
+  if (document.activeElement !== $("rd_noteinput")) $("rd_noteinput").value = noteFor(rdPage);
+  $("rd_notehint").textContent = rdBook ? "" : "Open a book to add notes.";
+  renderNoteList();
+}
+$("rd_note").onclick = () => { rdNoteOn = !rdNoteOn; updateNotePanel(); if (rdNoteOn) $("rd_noteinput").focus(); };
+$("rd_noteinput").oninput = () => {
+  if (!rdBook) return;
+  if (!rdBook.notes) rdBook.notes = {};
+  const v = $("rd_noteinput").value;
+  if (v.trim()) rdBook.notes[rdPage] = v; else delete rdBook.notes[rdPage];
+  $("rd_notehint").textContent = "Saving\u2026";
+  clearTimeout(rdNoteTimer);
+  rdNoteTimer = setTimeout(async () => {
+    try { await libPut(rdBook); $("rd_notehint").textContent = "Saved \u2713"; updateNoteBtn(); renderNoteList(); }
+    catch (e) { $("rd_notehint").textContent = "Couldn't save."; }
+  }, 500);
+};
 async function openReader(id) {
   const b = await libGet(id); if (!b) return;
   rdTrOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true;
+  rdNoteOn = false; $("rd_note").classList.remove("on"); $("rd_notepanel").hidden = true;
   await loadReaderTrans(b);
   $("reader").hidden = false; $("rd_title").textContent = b.name;
   try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; rdPage = 1; renderPage(); }
@@ -2175,10 +2222,11 @@ async function renderPage() {
   $("rd_page").textContent = rdPage + " / " + rdPages;
   $("rd_prev").disabled = rdPage <= 1; $("rd_next").disabled = rdPage >= rdPages;
   updateTransPanel();
+  updateNotePanel();
 }
 $("rd_prev").onclick = () => { if (rdPage > 1) { rdPage--; renderPage(); } };
 $("rd_next").onclick = () => { if (rdPage < rdPages) { rdPage++; renderPage(); } };
-$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdTrOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; };
+$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdTrOn = false; rdNoteOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; $("rd_note").classList.remove("on", "has"); $("rd_notepanel").hidden = true; };
 
 // ---- Settings: known words (IndexedDB) + Anki-deck import ----
 const SET_DB = "wk_settings";
