@@ -172,6 +172,15 @@
   #lib_rev .sec-head a.rvall { font-size:12px; color:#6e4f93; cursor:pointer; text-decoration:underline; margin-left:2px; }
   #lib_rev .rw .rx { display:flex; gap:6px; flex-shrink:0; }
   #lib_rev .rw .rx button { font-size:15px; padding:5px 9px; background:none; border:1px solid #e0d6c0; border-radius:8px; line-height:1; }
+  #lib_pick_ov { position:fixed; inset:0; z-index:100; background:#faf5ea; display:flex; flex-direction:column; }
+  #lib_pick_ov .pp-help { font-size:12px; color:#8a7f6a; padding:10px 12px; line-height:1.45; }
+  #lib_pick_ov .pp-grid { flex:1; overflow:auto; padding:0 12px 14px; display:grid; grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); gap:10px; align-content:start; }
+  #lib_pick_ov .pp { position:relative; border:2px solid #d8cdb8; border-radius:8px; overflow:hidden; cursor:pointer; background:#fff; min-height:40px; }
+  #lib_pick_ov .pp img { width:100%; display:block; }
+  #lib_pick_ov .pp span { position:absolute; bottom:0; left:0; right:0; font-size:11px; text-align:center; background:rgba(0,0,0,.55); color:#fff; padding:1px 0; }
+  #lib_pick_ov .pp.ex { border-color:#e07a7a; }
+  #lib_pick_ov .pp.ex img { opacity:.28; }
+  #lib_pick_ov .pp.ex::after { content:"excluded"; position:absolute; top:46%; left:0; right:0; transform:translateY(-50%); text-align:center; color:#a32222; font-size:11px; font-weight:700; }
   .rd-bar { display:flex; align-items:center; gap:10px; padding:12px; background:#2a241f; color:#fff; }
   .rd-bar #rd_title { flex:1; font-size:14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .rd-bar #rd_page { font-size:13px; opacity:.85; white-space:nowrap; }
@@ -393,10 +402,17 @@
     <div class="rd-nav"><button id="rd_prev">‹ Prev</button><button id="rd_next">Next ›</button></div>
   </div>
 
+  <div id="lib_pick_ov" hidden>
+    <div class="rd-bar"><button id="pp_cancel" class="grey">✕</button><span id="pp_title"></span></div>
+    <div class="pp-help">Tap pages to <b>exclude</b> from mining — title, copyright, blank or non-story pages. Excluded pages are greyed and skipped (no OCR charge for them).</div>
+    <div id="pp_grid" class="pp-grid"></div>
+    <div class="rd-nav"><button id="pp_go">Mine pages</button></div>
+  </div>
+
   <div id="lib_rev" hidden>
     <div class="rd-bar"><button id="rev_close" class="grey">✕</button><span id="rev_title"></span><span id="rev_cov"></span></div>
     <div class="rev-body">
-      <div class="rev-h">Exclude pages — a word is dropped when every page it appears on is excluded. Red pages are non-story pages Claude pre-excluded; tap to toggle. Tap a page number beside a word to peek at it.</div>
+      <div class="rev-h">Exclude pages — a word is dropped when every page it appears on is excluded. Tap a page to toggle it; tap a page number beside a word to peek at it. (Pages you excluded when adding the book weren't mined and don't appear here.)</div>
       <div id="rev_pages" class="rev-pages"></div>
       <div class="rev-acts">
         <button id="rev_imp">Import unknown to Anki</button>
@@ -1544,7 +1560,8 @@ function kuroTokenize(text) {
 }
 const kataToHira = s => (s || "").replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
-async function pdfPages(file) {
+async function pdfPages(file, skip) {
+  skip = skip || new Set();
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
   _c5pdf = pdf;
@@ -1555,6 +1572,7 @@ async function pdfPages(file) {
   const WEAK = [/読む前に/, /ライセンス/i, /licensed/i, /https?:\/\//i, /監修/, /NPO/];
   const pages = [];
   for (let p = 1; p <= pdf.numPages; p++) {
+    if (skip.has(p)) continue;   // manually excluded page
     const page = await pdf.getPage(p);
     const items = (await page.getTextContent()).items.filter(i => i.str && i.str.trim());
     const rawPage = items.map(i => i.str).join(" ");
@@ -1799,16 +1817,45 @@ async function makeCover(bytes) {
   } catch (e) { return { cover: "", pages: 0 }; }
 }
 // OCR + mine one book's vocab (structured tokens if a key is set, else the text layer), store on the record.
-async function mineBook(b, file) {
+async function mineBook(b, file, skip) {
   if (!file) file = new File([b.bytes], (b.name || "book") + ".pdf", { type: "application/pdf" });
+  skip = skip || new Set(b.excludePages || []);   // honor manual page exclusions
   const key = await anthropicKey();
-  const pages = key ? await ocrPdf(file, key, await ocrModelName()) : await pdfPages(file);
+  const pages = key ? await ocrPdf(file, key, await ocrModelName(), skip) : await pdfPages(file, skip);
   b.vocab = await buildVocab(pages);
-  b.autoExcluded = pages.filter(p => p.story === false).map(p => p.page);   // OCR said: not story
+  if (!(b.excludePages && b.excludePages.length)) b.autoExcluded = pages.filter(p => p.story === false).map(p => p.page);
   b.mined = Date.now();
   await libPut(b);
   return b.vocab.length;
 }
+// Manual page picker shown before mining: thumbnails of every page, tap to exclude.
+let ppResolve = null, ppEx = new Set(), ppN = 0;
+function ppUpdate() { const keep = ppN - ppEx.size; $("pp_go").textContent = ppEx.size ? `Mine ${keep} of ${ppN} page${keep === 1 ? "" : "s"}` : `Mine all ${ppN} page${ppN === 1 ? "" : "s"}`; $("pp_go").disabled = ppN > 0 && keep === 0; }
+async function pickPages(name, bytes, nPages) {
+  $("pp_title").textContent = name;
+  $("pp_grid").innerHTML = '<div class="none" style="padding:22px">Rendering pages\u2026</div>';
+  ppEx = new Set(); ppN = nPages || 0; $("pp_go").textContent = "Mine pages"; $("pp_go").disabled = false;
+  $("lib_pick_ov").hidden = false;
+  let pdf = null;
+  try { pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise; }
+  catch (e) { $("pp_grid").innerHTML = '<div class="none" style="padding:22px">Couldn\u2019t open this PDF.</div>'; }
+  if (pdf) {
+    ppN = pdf.numPages; $("pp_grid").innerHTML = "";
+    for (let p = 1; p <= ppN; p++) {
+      try {
+        const pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 0.4 });
+        const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+        await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+        $("pp_grid").insertAdjacentHTML("beforeend", `<div class="pp" data-p="${p}"><img src="${c.toDataURL("image/jpeg", 0.6)}"><span>p${p}</span></div>`);
+      } catch (e) { $("pp_grid").insertAdjacentHTML("beforeend", `<div class="pp" data-p="${p}"><span>p${p}</span></div>`); }
+    }
+    $("pp_grid").querySelectorAll(".pp").forEach(el => el.onclick = () => { const p = +el.dataset.p; if (ppEx.has(p)) { ppEx.delete(p); el.classList.remove("ex"); } else { ppEx.add(p); el.classList.add("ex"); } ppUpdate(); });
+  }
+  ppUpdate();
+  return new Promise(res => { ppResolve = res; });
+}
+if ($("pp_go")) $("pp_go").onclick = () => { $("lib_pick_ov").hidden = true; const r = ppResolve; ppResolve = null; if (r) r(new Set(ppEx)); };
+if ($("pp_cancel")) $("pp_cancel").onclick = () => { $("lib_pick_ov").hidden = true; const r = ppResolve; ppResolve = null; if (r) r(null); };
 async function addBooks(files) {
   files = [...files].filter(f => /\.pdf$/i.test(f.name));
   if (!files.length) { msg("lib_msg", "No PDFs in that selection.", true); return; }
@@ -1819,8 +1866,11 @@ async function addBooks(files) {
     try {
       const bytes = await f.arrayBuffer(), { cover, pages } = await makeCover(bytes);
       const b = { id: "b" + Date.now() + Math.random().toString(36).slice(2, 6), name: f.name.replace(/\.pdf$/i, ""), level: "0", bytes, cover, pages, added: Date.now() };
+      const ex = await pickPages(b.name, bytes, pages);        // manual page selection before mining
+      if (ex === null) { msg("lib_msg", `Skipped "${b.name}".`); continue; }
+      b.excludePages = [...ex].sort((a, b) => a - b); b.reviewed = true;   // manual exclusions are authoritative
       msg("lib_msg", `Processing ${i + 1}/${files.length}: ${b.name}${key ? " (mining\u2026)" : ""}`);
-      try { await mineBook(b, f); } catch (e) { console.warn("mine failed", e); await libPut(b); }
+      try { await mineBook(b, f, ex); } catch (e) { console.warn("mine failed", e); await libPut(b); }
       await libRender();
     } catch (err) { console.error(err); }
   }
@@ -2317,16 +2367,18 @@ async function claudeOCR(b64, key, model) {
   const j = await r.json();
   return parseOCR((j.content || []).map(b => b.text || "").join(""));
 }
-async function ocrPdf(file, key, model) {
+async function ocrPdf(file, key, model, skip) {
+  skip = skip || new Set();
   const bytes = await file.arrayBuffer();
   _c5pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
   const hash = await hashBytes(bytes.slice(0));
   const cached = await kvGet("ocr5:" + hash).catch(() => null);
-  if (cached && cached.pages) { msg("c5_pmsg", "Loaded cached OCR for this PDF \u2014 no new charges."); return cached.pages; }
+  if (cached && cached.pages) { msg("c5_pmsg", "Loaded cached OCR for this PDF \u2014 no new charges."); return cached.pages.filter(pg => !skip.has(pg.page)); }
   const N = _c5pdf.numPages, res = new Array(N + 1); let done = 0, idx = 1;
   const worker = async () => {
     while (idx <= N) {
       const p = idx++;
+      if (skip.has(p)) { res[p] = { skipped: true }; continue; }
       try { res[p] = await claudeOCR(await pageB64(await _c5pdf.getPage(p)), key, model); }
       catch (e) { if (/API (401|403)/.test(e.message)) throw e; console.warn("OCR p" + p, e); res[p] = { text: "", words: [], story: true }; }
       msg("c5_pmsg", `Reading pages with Claude OCR\u2026 ${++done}/${N}`);
@@ -2336,6 +2388,7 @@ async function ocrPdf(file, key, model) {
   const pages = [];
   for (let p = 1; p <= N; p++) {
     const o = res[p] || { text: "", words: [], story: true };
+    if (o.skipped) continue;   // manually excluded page \u2014 not OCR'd, not mined
     const text = (o.text || "").trim(), words = o.words || [];
     if (!text && !words.length && o.story !== false) continue;   // skip only empty STORY pages; keep empty non-story so it's recorded as excluded
     const edge = p <= 2 || p > N - 3;
