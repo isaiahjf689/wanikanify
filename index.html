@@ -1825,7 +1825,9 @@ async function makeCover(bytes) {
     const page = await pdf.getPage(1), vp = page.getViewport({ scale: 0.6 });
     const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
     await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
-    return { cover: c.toDataURL("image/jpeg", 0.72), pages: pdf.numPages };
+    const cover = c.toDataURL("image/jpeg", 0.72), n = pdf.numPages;
+    try { await pdf.destroy(); } catch (e) {}
+    return { cover, pages: n };
   } catch (e) { return { cover: "", pages: 0 }; }
 }
 // OCR + mine one book's vocab (structured tokens if a key is set, else the text layer), store on the record.
@@ -1835,6 +1837,7 @@ async function mineBook(b, file, skip) {
   const key = await anthropicKey();
   const pages = key ? await ocrPdf(file, key, await ocrModelName(), skip) : await pdfPages(file, skip);
   b.vocab = await buildVocab(pages);
+  try { if (_c5pdf) { await _c5pdf.destroy(); _c5pdf = null; } } catch (e) {}   // free the PDF so a batch of books doesn't exhaust memory
   if (!(b.excludePages && b.excludePages.length)) b.autoExcluded = pages.filter(p => p.story === false).map(p => p.page);
   b.mined = Date.now();
   await libPut(b);
@@ -1884,27 +1887,39 @@ async function pickPages(name, bytes, nPages) {
   ppUpdate();
   return new Promise(res => { ppResolve = res; });
 }
-if ($("pp_go")) $("pp_go").onclick = () => { $("lib_pick_ov").hidden = true; const r = ppResolve; ppResolve = null; if (r) r(new Set(ppEx)); };
-if ($("pp_cancel")) $("pp_cancel").onclick = () => { $("lib_pick_ov").hidden = true; const r = ppResolve; ppResolve = null; if (r) r(null); };
+function ppCleanup() { try { if (ppPdf) ppPdf.destroy(); } catch (e) {} ppPdf = null; $("pp_grid").innerHTML = ""; $("pp_view").hidden = true; try { $("ppv_img").removeAttribute("src"); } catch (e) {} }
+if ($("pp_go")) $("pp_go").onclick = () => { $("lib_pick_ov").hidden = true; const r = ppResolve; ppResolve = null; const ex = new Set(ppEx); ppCleanup(); if (r) r(ex); };
+if ($("pp_cancel")) $("pp_cancel").onclick = () => { $("lib_pick_ov").hidden = true; const r = ppResolve; ppResolve = null; ppCleanup(); if (r) r(null); };
 async function addBooks(files) {
   files = [...files].filter(f => /\.pdf$/i.test(f.name));
   if (!files.length) { msg("lib_msg", "No PDFs in that selection.", true); return; }
   if (!window.pdfjsLib) return msg("lib_msg", "PDF library didn't load \u2014 reload and try again.", true);
+  const existing = await libAll();
+  const haveHash = new Set(existing.map(b => b.hash).filter(Boolean));
+  const haveName = new Set(existing.map(b => b.name));
   const key = await anthropicKey();
+  let done = 0, skipped = 0;
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
     try {
-      const bytes = await f.arrayBuffer(), { cover, pages } = await makeCover(bytes);
-      const b = { id: "b" + Date.now() + Math.random().toString(36).slice(2, 6), name: f.name.replace(/\.pdf$/i, ""), level: "0", bytes, cover, pages, added: Date.now() };
+      const nm = f.name.replace(/\.pdf$/i, "");
+      const bytes = await f.arrayBuffer();
+      let hash = ""; try { hash = await hashBytes(bytes.slice(0)); } catch (e) {}
+      if ((hash && haveHash.has(hash)) || haveName.has(nm)) { skipped++; msg("lib_msg", `"${nm}" is already in your library \u2014 skipped.`); continue; }   // ignore duplicates
+      if (hash) haveHash.add(hash);
+      haveName.add(nm);
+      const { cover, pages } = await makeCover(bytes);
+      const b = { id: "b" + Date.now() + Math.random().toString(36).slice(2, 6), name: nm, level: "0", bytes, cover, pages, hash, added: Date.now() };
       const ex = await pickPages(b.name, bytes, pages);        // manual page selection before mining
       if (ex === null) { msg("lib_msg", `Skipped "${b.name}".`); continue; }
       b.excludePages = [...ex].sort((a, b) => a - b); b.reviewed = true;   // manual exclusions are authoritative
       msg("lib_msg", `Processing ${i + 1}/${files.length}: ${b.name}${key ? " (mining\u2026)" : ""}`);
-      try { await mineBook(b, f, ex); } catch (e) { console.warn("mine failed", e); await libPut(b); }
+      try { await mineBook(b, f, ex); done++; } catch (e) { console.warn("mine failed", e); await libPut(b); }
       await libRender();
+      await new Promise(r => setTimeout(r, 60));   // let the UI settle / memory reclaim between books
     } catch (err) { console.error(err); }
   }
-  msg("lib_msg", key ? `Done \u2014 ${files.length} book(s) added with coverage.` : `Added ${files.length}. Add an Anthropic key in Settings, then tap "Mine vocab" on a book for its coverage.`);
+  msg("lib_msg", `Done \u2014 ${done} added${skipped ? `, ${skipped} already in library` : ""}${key ? "" : ". Add an Anthropic key in Settings, then \u201cMine vocab\u201d for coverage."}`);
 }
 // ---- Library export / import (vocab + settings; PDFs stay on-device) ----
 async function exportLibrary() {
@@ -1997,7 +2012,7 @@ function renderLvlFilter() {
   box.querySelectorAll(".lvt").forEach(t => t.onclick = () => { const l = t.dataset.l; libFilter.levels.has(l) ? libFilter.levels.delete(l) : libFilter.levels.add(l); libRender(); });
 }
 async function libRender() {
-  try { libBooks = await libAll(); } catch (e) { msg("lib_msg", "Couldn't open on-device storage: " + esc(e.message), true); return; }
+  try { libBooks = (await libAll()).map(b => { const { bytes, ...rest } = b; return rest; }); } catch (e) { msg("lib_msg", "Couldn't open on-device storage: " + esc(e.message), true); return; }   // keep PDFs out of RAM; fetch per-book when needed
   const sort = $("lib_sort").value, rank = l => { const i = LEVELS.indexOf(l); return i < 0 ? 99 : i; };
   libBooks.sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : sort === "added" ? b.added - a.added : rank(a.level) - rank(b.level));
   renderLvlFilter();
@@ -2011,9 +2026,9 @@ async function libRender() {
     return `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span></div><div class="bk-b"><div class="bk-t">${esc(b.name)}${cov}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${(b.vocab && b.vocab.length) ? `<button class="mine-btn" data-rev="${b.id}">${b.reviewed ? "Reviewed \u2713" : "Review"}</button>` : ""}<button class="del" data-id="${b.id}">\u2715</button></div>${exLine}${miss}</div></div>`;
   }).join("") : '<div class="none">No books match \u2014 adjust the filters, or add PDFs above.</div>';
   $("lib_list").querySelectorAll(".cover").forEach(im => im.onclick = () => openReader(im.dataset.id));
-  $("lib_list").querySelectorAll("select[data-id]").forEach(s => s.onchange = async () => { const b = libBooks.find(x => x.id === s.dataset.id); if (b) { b.level = s.value; await libPut(b); libRender(); } });
+  $("lib_list").querySelectorAll("select[data-id]").forEach(s => s.onchange = async () => { const b = await libGet(s.dataset.id); if (b) { b.level = s.value; await libPut(b); libRender(); } });
   $("lib_list").querySelectorAll("button.del").forEach(bt => bt.onclick = async () => { if (confirm("Delete this book from your library?")) { await libDel(bt.dataset.id); libRender(); } });
-  $("lib_list").querySelectorAll("button[data-mine]").forEach(bt => bt.onclick = async () => { const b = libBooks.find(x => x.id === bt.dataset.mine); if (!b) return; bt.disabled = true; bt.textContent = "Mining\u2026"; try { await mineBook(b); } catch (e) { msg("lib_msg", "Mine failed: " + esc(e.message), true); } libRender(); });
+  $("lib_list").querySelectorAll("button[data-mine]").forEach(bt => bt.onclick = async () => { const b = await libGet(bt.dataset.mine); if (!b) return; bt.disabled = true; bt.textContent = "Mining\u2026"; try { await mineBook(b); } catch (e) { msg("lib_msg", "Mine failed: " + esc(e.message), true); } libRender(); });
   $("lib_list").querySelectorAll("button[data-rev]").forEach(bt => bt.onclick = () => openReview(bt.dataset.rev));
 }
 // ---- Per-book review & prune: exclude boilerplate pages, drop or blacklist words, by hand ----
