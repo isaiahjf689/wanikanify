@@ -181,6 +181,12 @@
   #lib_pick_ov .pp.ex { border-color:#e07a7a; }
   #lib_pick_ov .pp.ex img { opacity:.28; }
   #lib_pick_ov .pp.ex::after { content:"excluded"; position:absolute; top:46%; left:0; right:0; transform:translateY(-50%); text-align:center; color:#a32222; font-size:11px; font-weight:700; }
+  #lib_pick_ov .pp .ppz { position:absolute; top:3px; right:3px; background:rgba(0,0,0,.6); color:#fff; border:none; border-radius:6px; font-size:13px; padding:2px 7px; cursor:pointer; z-index:2; line-height:1.2; }
+  #pp_view { position:fixed; inset:0; z-index:101; background:#2a241f; display:flex; flex-direction:column; }
+  #pp_view #ppv_wrap { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:10px; }
+  #pp_view #ppv_img { max-width:100%; height:auto; background:#fff; border-radius:4px; }
+  #pp_view .rd-nav #ppv_tog { flex:2; background:#6e4f93; }
+  #pp_view .rd-nav #ppv_tog.exon { background:#a33; }
   .rd-bar { display:flex; align-items:center; gap:10px; padding:12px; background:#2a241f; color:#fff; }
   .rd-bar #rd_title { flex:1; font-size:14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .rd-bar #rd_page { font-size:13px; opacity:.85; white-space:nowrap; }
@@ -407,6 +413,11 @@
     <div class="pp-help">Tap pages to <b>exclude</b> from mining — title, copyright, blank or non-story pages. Excluded pages are greyed and skipped (no OCR charge for them).</div>
     <div id="pp_grid" class="pp-grid"></div>
     <div class="rd-nav"><button id="pp_go">Mine pages</button></div>
+    <div id="pp_view" hidden>
+      <div class="rd-bar"><button id="ppv_close" class="grey">✕</button><span id="ppv_title"></span></div>
+      <div id="ppv_wrap"><img id="ppv_img" alt=""></div>
+      <div class="rd-nav"><button id="ppv_prev">‹ Prev</button><button id="ppv_tog">Exclude this page</button><button id="ppv_next">Next ›</button></div>
+    </div>
   </div>
 
   <div id="lib_rev" hidden>
@@ -1829,27 +1840,45 @@ async function mineBook(b, file, skip) {
   return b.vocab.length;
 }
 // Manual page picker shown before mining: thumbnails of every page, tap to exclude.
-let ppResolve = null, ppEx = new Set(), ppN = 0;
+let ppResolve = null, ppEx = new Set(), ppN = 0, ppPdf = null, ppCur = 1;
 function ppUpdate() { const keep = ppN - ppEx.size; $("pp_go").textContent = ppEx.size ? `Mine ${keep} of ${ppN} page${keep === 1 ? "" : "s"}` : `Mine all ${ppN} page${ppN === 1 ? "" : "s"}`; $("pp_go").disabled = ppN > 0 && keep === 0; }
+function ppMarkGrid(p) { const el = $("pp_grid").querySelector(`.pp[data-p="${p}"]`); if (el) el.classList.toggle("ex", ppEx.has(p)); }
+function ppvTog() { const on = ppEx.has(ppCur), b = $("ppv_tog"); b.textContent = on ? "Excluded \u2713 — tap to include" : "Exclude this page"; b.classList.toggle("exon", on); }
+async function ppView(p) {
+  if (!ppPdf) return; ppCur = Math.max(1, Math.min(ppN, p));
+  $("ppv_title").textContent = `Page ${ppCur} of ${ppN}`; $("ppv_prev").disabled = ppCur <= 1; $("ppv_next").disabled = ppCur >= ppN;
+  $("pp_view").hidden = false; ppvTog();
+  try {
+    const pg = await ppPdf.getPage(ppCur), vp = pg.getViewport({ scale: 1.6 });
+    const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+    await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    $("ppv_img").src = c.toDataURL("image/jpeg", 0.82);
+  } catch (e) {}
+}
+if ($("ppv_tog")) $("ppv_tog").onclick = () => { ppEx.has(ppCur) ? ppEx.delete(ppCur) : ppEx.add(ppCur); ppMarkGrid(ppCur); ppUpdate(); ppvTog(); };
+if ($("ppv_prev")) $("ppv_prev").onclick = () => { if (ppCur > 1) ppView(ppCur - 1); };
+if ($("ppv_next")) $("ppv_next").onclick = () => { if (ppCur < ppN) ppView(ppCur + 1); };
+if ($("ppv_close")) $("ppv_close").onclick = () => { $("pp_view").hidden = true; };
 async function pickPages(name, bytes, nPages) {
   $("pp_title").textContent = name;
   $("pp_grid").innerHTML = '<div class="none" style="padding:22px">Rendering pages\u2026</div>';
-  ppEx = new Set(); ppN = nPages || 0; $("pp_go").textContent = "Mine pages"; $("pp_go").disabled = false;
-  $("lib_pick_ov").hidden = false;
+  ppEx = new Set(); ppN = nPages || 0; ppPdf = null; $("pp_go").textContent = "Mine pages"; $("pp_go").disabled = false;
+  $("pp_view").hidden = true; $("lib_pick_ov").hidden = false;
   let pdf = null;
   try { pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise; }
   catch (e) { $("pp_grid").innerHTML = '<div class="none" style="padding:22px">Couldn\u2019t open this PDF.</div>'; }
   if (pdf) {
-    ppN = pdf.numPages; $("pp_grid").innerHTML = "";
+    ppPdf = pdf; ppN = pdf.numPages; $("pp_grid").innerHTML = "";
     for (let p = 1; p <= ppN; p++) {
       try {
         const pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 0.4 });
         const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
         await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
-        $("pp_grid").insertAdjacentHTML("beforeend", `<div class="pp" data-p="${p}"><img src="${c.toDataURL("image/jpeg", 0.6)}"><span>p${p}</span></div>`);
-      } catch (e) { $("pp_grid").insertAdjacentHTML("beforeend", `<div class="pp" data-p="${p}"><span>p${p}</span></div>`); }
+        $("pp_grid").insertAdjacentHTML("beforeend", `<div class="pp" data-p="${p}"><button class="ppz" data-p="${p}">🔍</button><img src="${c.toDataURL("image/jpeg", 0.6)}"><span>p${p}</span></div>`);
+      } catch (e) { $("pp_grid").insertAdjacentHTML("beforeend", `<div class="pp" data-p="${p}"><button class="ppz" data-p="${p}">🔍</button><span>p${p}</span></div>`); }
     }
     $("pp_grid").querySelectorAll(".pp").forEach(el => el.onclick = () => { const p = +el.dataset.p; if (ppEx.has(p)) { ppEx.delete(p); el.classList.remove("ex"); } else { ppEx.add(p); el.classList.add("ex"); } ppUpdate(); });
+    $("pp_grid").querySelectorAll(".ppz").forEach(bt => bt.onclick = e => { e.stopPropagation(); ppView(+bt.dataset.p); });
   }
   ppUpdate();
   return new Promise(res => { ppResolve = res; });
