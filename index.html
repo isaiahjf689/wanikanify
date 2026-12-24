@@ -140,6 +140,7 @@
   .book { background:var(--card); border-radius:12px; box-shadow:0 4px 14px rgba(74,52,38,.08); overflow:hidden; border:1px solid #efe8d9; }
   .book .cover { position:relative; width:100%; aspect-ratio:3/4; background:#ece6da; display:flex; align-items:center; justify-content:center; cursor:pointer; overflow:hidden; }
   .book .cover .bksel { position:absolute; top:6px; left:6px; width:22px; height:22px; accent-color:#6e4f93; z-index:2; margin:0; }
+  .book .cover .favbtn { position:absolute; top:4px; right:4px; z-index:2; background:rgba(0,0,0,.45); color:#f0c674; border:none; border-radius:7px; font-size:16px; line-height:1; padding:3px 6px; cursor:pointer; }
   .lib-bulk { display:flex; gap:8px; align-items:center; background:#efe7d4; border:1px solid #d8cdb8; border-radius:10px; padding:8px 10px; margin-top:8px; }
   .lib-bulk #lib_bulkn { font-size:13px; color:#5a5142; flex:1; }
   .lib-bulk select { font-size:13px; padding:4px 6px; }
@@ -423,7 +424,7 @@
     <div class="row"><button id="lib_export" class="grey" style="flex:1">⬇ Export library</button><button id="lib_import" class="grey" style="flex:1">⬆ Import library</button><input id="lib_impfile" type="file" accept="application/json,.json" hidden></div>
     <div id="lib_bulk" class="lib-bulk" hidden><span id="lib_bulkn"></span><select id="lib_bulklvl"></select><button id="lib_bulkapply">Set level</button><button id="lib_bulkclear" class="grey">Clear</button></div>
     <div class="row">Sort by <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option><option value="tofinish">Fewest words to 100%</option></select></div>
-    <div class="libfilt" id="lib_filt"><div class="ff">Levels: <span id="lib_lvlf"></span></div><div class="ff">Coverage ≥ <input id="lib_covfmin" type="number" min="0" max="100" value="0">%</div><div class="ff">≤ <input id="lib_covf" type="number" min="0" max="100" value="100">%</div><div class="ff">Missing ≤ <input id="lib_missf" type="number" min="0" placeholder="∞" style="width:64px"> words</div></div>
+    <div class="libfilt" id="lib_filt"><div class="ff">Levels: <span id="lib_lvlf"></span></div><div class="ff">Coverage ≥ <input id="lib_covfmin" type="number" min="0" max="100" value="0">%</div><div class="ff">≤ <input id="lib_covf" type="number" min="0" max="100" value="100">%</div><div class="ff">Missing ≤ <input id="lib_missf" type="number" min="0" placeholder="∞" style="width:64px"> words</div><div class="ff"><label><input type="checkbox" id="lib_favf"> ★ Favorites only</label></div></div>
     <details class="planner" id="lib_planner"><summary>🎯 Coverage planner — fewest words to learn</summary><div class="msg2">Plans across the books matching the filters above. Slide your target, then Plan.</div><div class="row">Target <input id="lib_target" type="range" min="70" max="100" value="95" style="flex:1"><b id="lib_targetv">95%</b></div><button id="lib_plan">Plan</button><div id="lib_planout"></div></details>
     <div id="lib_list"></div>
   </section>
@@ -2032,8 +2033,9 @@ function bookCoverage(b) {
   const missing = vocab.filter(w => !isKnownWord(w)).sort((a, b) => b.freq - a.freq);
   return { pct: total ? Math.round(kn / total * 100) : 0, total, known: kn, missing, types: vocab.length };
 }
-let libFilter = { levels: new Set(), covMax: 100, covMin: 0, missMax: Infinity }, libSel = new Set();
+let libFilter = { levels: new Set(), covMax: 100, covMin: 0, missMax: Infinity, favOnly: false }, libSel = new Set();
 function passesFilter(b) {
+  if (libFilter.favOnly && !b.fav) return false;
   if (libFilter.levels.size && !libFilter.levels.has(b.level)) return false;
   const c = bookCoverage(b);
   const pct = c ? c.pct : 0;
@@ -2064,10 +2066,11 @@ async function libRender() {
     const miss = (c && c.missing.length) ? `<details class="bk-miss"><summary>missing ${c.missing.length} of ${c.types}</summary>${c.missing.slice(0, 40).map(w => `<span class="mw">${esc(w.surface || w.word)}${w.surface && w.surface !== w.word ? ` <small>${esc(w.word)}</small>` : ""}<small> \u00d7${w.freq}</small></span>`).join("")}${c.missing.length > 40 ? `<span class="mw">+${c.missing.length - 40} more</span>` : ""}</details>` : "";
     const exPages = b.reviewed ? (b.excludePages || []) : (b.autoExcluded || []);
     const exLine = exPages.length ? `<div class="bk-ex" title="${b.reviewed ? "pages you excluded" : "pages Claude judged not part of the story"}">excluded pages: ${exPages.slice().sort((x, y) => x - y).map(p => "p" + p).join(" ")}${b.reviewed ? "" : " (auto)"}</div>` : "";
-    return `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span><input type="checkbox" class="bksel" data-id="${b.id}"${libSel.has(b.id) ? " checked" : ""}></div><div class="bk-b"><div class="bk-t">${esc(b.name)}${cov}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${(b.vocab && b.vocab.length) ? `<button class="mine-btn" data-rev="${b.id}">${b.reviewed ? "Reviewed \u2713" : "Review"}</button>` : ""}<button class="del" data-id="${b.id}">\u2715</button></div>${exLine}${miss}</div></div>`;
+    return `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span><input type="checkbox" class="bksel" data-id="${b.id}"${libSel.has(b.id) ? " checked" : ""}><button class="favbtn${b.fav ? " on" : ""}" data-fav="${b.id}" title="Favorite">${b.fav ? "\u2605" : "\u2606"}</button></div><div class="bk-b"><div class="bk-t">${esc(b.name)}${cov}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${(b.vocab && b.vocab.length) ? `<button class="mine-btn" data-rev="${b.id}">${b.reviewed ? "Reviewed \u2713" : "Review"}</button>` : ""}<button class="del" data-id="${b.id}">\u2715</button></div>${exLine}${miss}</div></div>`;
   }).join("") : '<div class="none">No books match \u2014 adjust the filters, or add PDFs above.</div>';
   $("lib_list").querySelectorAll(".cover").forEach(im => im.onclick = () => openReader(im.dataset.id));
   $("lib_list").querySelectorAll(".bksel").forEach(cb => { cb.onclick = e => e.stopPropagation(); cb.onchange = () => { cb.checked ? libSel.add(cb.dataset.id) : libSel.delete(cb.dataset.id); renderBulkBar(); }; });
+  $("lib_list").querySelectorAll(".favbtn").forEach(bt => bt.onclick = async e => { e.stopPropagation(); const b = await libGet(bt.dataset.fav); if (b) { b.fav = !b.fav; await libPut(b); libRender(); } });
   renderBulkBar();
   $("lib_list").querySelectorAll("select[data-id]").forEach(s => s.onchange = async () => { const b = await libGet(s.dataset.id); if (b) { b.level = s.value; await libPut(b); libRender(); } });
   $("lib_list").querySelectorAll("button.del").forEach(bt => bt.onclick = async () => { if (confirm("Delete this book from your library?")) { await libDel(bt.dataset.id); libRender(); } });
@@ -2156,6 +2159,7 @@ if ($("lib_bulkclear")) $("lib_bulkclear").onclick = async () => { libSel.clear(
 if ($("lib_covf")) $("lib_covf").oninput = () => { libFilter.covMax = Math.max(0, Math.min(100, +$("lib_covf").value || 100)); libRender(); };
 if ($("lib_covfmin")) $("lib_covfmin").oninput = () => { libFilter.covMin = Math.max(0, Math.min(100, +$("lib_covfmin").value || 0)); libRender(); };
 if ($("lib_missf")) $("lib_missf").oninput = () => { const v = $("lib_missf").value.trim(); libFilter.missMax = v === "" ? Infinity : Math.max(0, +v || 0); libRender(); };
+if ($("lib_favf")) $("lib_favf").onchange = () => { libFilter.favOnly = $("lib_favf").checked; libRender(); };
 if ($("lib_target")) $("lib_target").oninput = () => { $("lib_targetv").textContent = $("lib_target").value + "%"; };
 if ($("lib_plan")) $("lib_plan").onclick = () => renderPlanner(+$("lib_target").value);
 // Fewest unknown words to raise the filtered books to the target coverage (greedy by total frequency).
