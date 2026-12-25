@@ -272,7 +272,8 @@
   body.menu-open #burger span:nth-child(1){transform:translateY(7.5px) rotate(45deg)}
   body.menu-open #burger span:nth-child(2){opacity:0;transform:scaleX(.3)}
   body.menu-open #burger span:nth-child(3){transform:translateY(-7.5px) rotate(-45deg)}
-  #charm{position:absolute;top:46px;left:30px;z-index:1;transform-origin:top center;animation:charmSwing 3.6s ease-in-out infinite;filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))}
+  .torii{flex:0 0 auto;margin-right:auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,.22))}
+  #charm{position:absolute;top:46px;right:28px;z-index:1;transform-origin:top center;animation:charmSwing 3.6s ease-in-out infinite;filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))}
   @keyframes charmSwing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
   #drawer{position:fixed;top:0;left:0;bottom:0;width:82%;max-width:320px;z-index:60;background:var(--card);box-shadow:3px 0 26px rgba(0,0,0,.22);transform:translateX(-102%);transition:transform .36s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;padding:16px 12px;overflow-y:auto;gap:2px}
   body.menu-open #drawer{transform:translateX(0)}
@@ -297,8 +298,8 @@
   @media (prefers-reduced-motion:reduce){#charm{animation:none}.navitem{animation:none!important;opacity:1;transform:none}}
 </style>
 <header id="hdr">
+  <svg class="torii" viewBox="0 0 220 172" height="48" role="img" aria-label="Wanikanki"><g fill="#fff"><path d="M6 34 q104 -26 208 0 l0 20 q-104 -22 -208 0 z"/><path d="M90 54 h40 v16 h-40 z"/><rect x="28" y="74" width="164" height="16" rx="2"/><rect x="46" y="34" width="22" height="134" rx="2"/><rect x="152" y="34" width="22" height="134" rx="2"/></g></svg>
   <button id="burger" aria-label="Open menu"><span></span><span></span><span></span></button>
-  <div class="hdr-txt"><h1>Wanikanki</h1><p id="hdr-sub">Your library</p></div>
   <div id="charm" aria-hidden="true">
     <svg viewBox="0 0 48 118" width="30" height="74">
       <line x1="24" y1="0" x2="24" y2="44" stroke="#ffe08a" stroke-width="2.5"/>
@@ -326,7 +327,7 @@
 </nav>
 <div id="scrim"></div>
 <main>
-  <section class="step" id="s1">
+  <section class="step" id="s1" hidden>
     <h2><span class="num">1</span>Choose your deck</h2>
     <label class="pick" id="pick"><span id="pickTxt">Tap to choose an .apkg file</span><input id="file" type="file" accept=".apkg"></label>
     <div class="msg" id="m1">Works with Kaishi 1.5k and most Japanese vocab decks.</div>
@@ -540,52 +541,67 @@
     <div class="row"><input id="bl_search" placeholder="Search blacklist…" style="flex:1"><button id="bl_clear">Clear all</button></div>
     <div id="bl_list" class="kwlist"></div>
 
-    <h3 style="margin-top:22px">Import known words from Anki</h3>
-    <div class="msg">Upload your whole collection or a deck (.apkg / .colpkg) and it becomes your known list — the vocab and kanji you've actually studied, plus the radicals inside those kanji. Each upload fully replaces the list and skips cards you've never seen, so Anki stays the source of truth. No field-picking. See the result on the <b>Known</b> page.</div>
-    <label class="pick" id="ak_apick"><span id="ak_apickTxt">Choose a .colpkg / .apkg</span><input id="ak_autofile" type="file" accept=".apkg,.colpkg"></label>
-    <div class="msg" id="ak_automsg"></div>
-    <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mut)">Advanced — pick the fields myself instead</summary>
-    <div class="msg" style="margin-top:8px">Upload a deck (.apkg / .colpkg), then pick its <b>reading</b> field and its <b>kanji / written-form</b> field. Each card's (reading, kanji) pair joins your known list, so book words match exactly — homophones and all.</div>
-    <label class="pick" id="ak_pick2"><span id="ak_pick2Txt">Choose an Anki deck (.apkg / .colpkg)</span><input id="ak_file2" type="file" accept=".apkg,.colpkg"></label>
-    <div class="msg" id="ak_msg2"></div>
-    <div id="ak_opts" hidden>
-      <div class="row">Note type <select id="ak_nt" style="flex:1"></select></div>
-      <div class="row">Only cards tagged <select id="ak_tag" style="flex:1"></select></div>
-      <div id="ak_fields"></div>
-      <label class="seenrow"><input type="checkbox" id="ak_seen" checked> Only words I've studied (skip new / unseen cards)</label>
-      <div class="msg" id="ak_match"></div>
-      <button id="ak_import" hidden>Add these cards to known words</button>
-    </div>
-    </details>
-
-    <h3 style="margin-top:22px">Add known words manually</h3>
-    <textarea id="kw_input" rows="3" placeholder="One per line. Plain word (猫), or give a reading for homophones: 暖かい[あたたかい]  or  あたたかい 暖かい. Commas OK for plain words."></textarea>
-    <button id="kw_add">Add words</button>
-    <div class="msg" id="kw_msg"></div>
-    <div class="row" style="margin-top:10px"><button id="kw_clear">Clear all known words</button></div>
 
   </section>
 
   <section class="step" id="s8" hidden>
     <style>
-      #kw_filters{gap:7px;flex-wrap:wrap;margin-top:6px}
-      #kw_filters .chip{padding:6px 14px;border-radius:15px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:14px;cursor:pointer;transition:background .15s,border-color .15s}
-      #kw_filters .chip.active{background:var(--voc);color:#fff;border-color:var(--voc)}
-      #kw_filters .chip[data-f="kanji"].active{background:var(--kan);border-color:var(--kan)}
-      #kw_filters .chip[data-f="radical"].active{background:var(--rad);border-color:var(--rad)}
-      .kw .kw-rd{color:var(--mut);margin-left:5px;font-size:.82em}
+      .acc{margin-top:10px;border-radius:14px;overflow:hidden;background:var(--card);box-shadow:0 3px 14px rgba(0,0,0,.05)}
+      .acc-h{width:100%;display:flex;align-items:center;gap:12px;background:var(--card);color:var(--fg);border:none;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:16px;font-size:18px;font-weight:600;cursor:pointer;text-align:left}
+      .acc .chev{display:inline-block;transition:transform .28s;color:var(--mut);font-size:19px;line-height:1}
+      .acc-h.open .chev{transform:rotate(90deg)}
+      .acc-h .acc-n{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut)}
+      .acc-body{max-height:0;overflow:hidden;transition:max-height .34s ease}
+      .acc-body.open{max-height:66vh;overflow-y:auto}
+      .acc-body-inner{padding:14px 16px}
+      .acc-body.cat{background:var(--card)}
+      .ktiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:12px}
+      .ktile{position:relative;border-radius:12px;padding:16px 10px 12px;text-align:center;color:#fff;min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+      .voc .ktile{background:var(--voc)} .kan .ktile{background:var(--kan)} .rad .ktile{background:var(--rad)}
+      .ktile .kt-char{font-size:30px;font-weight:700;line-height:1.05}
+      .ktile .kt-rd{font-size:13px;opacity:.92}
+      .ktile .kt-mean{font-size:12px;opacity:.85;line-height:1.2}
+      .ktile .kt-x{position:absolute;top:3px;right:7px;background:none;border:none;color:#fff;opacity:.4;font-size:12px;padding:3px;cursor:pointer;box-shadow:none;line-height:1}
+      .acc-body.cat .none{color:var(--mut);padding:14px 16px;grid-column:1/-1}
     </style>
     <h2><span class="num">&#10003;</span>Words you know</h2>
-    <div class="msg">Everything the app treats as known — pulled from your Anki deck over in <b>Settings</b>. Breakdown and PDF parsing auto-untick these so you never re-mine them.</div>
-    <div class="row" style="margin-top:4px"><b id="kw_count">0 known words</b></div>
-    <div class="row" id="kw_filters">
-      <button class="chip active" data-f="all">All</button>
-      <button class="chip" data-f="vocab">Vocab</button>
-      <button class="chip" data-f="kanji">Kanji</button>
-      <button class="chip" data-f="radical">Radicals</button>
+    <div class="msg">Everything the app treats as known. Tap a section to open it. Breakdown and PDF parsing auto-untick these so you never re-mine them.</div>
+    <div class="row" style="margin:6px 0"><input id="kw_search" placeholder="Search words or readings…" style="flex:1"></div>
+    <div class="acc" id="kw_acc">
+      <button class="acc-h" data-acc="add"><span class="chev">&rsaquo;</span>Add</button>
+      <div class="acc-body" id="acc_add"><div class="acc-body-inner">
+        <div class="msg" style="margin-top:0">Upload your Anki deck (.apkg / .colpkg). Each upload fully replaces your known list with the vocab and kanji you've actually studied, plus the radicals inside those kanji — Anki stays the source of truth.</div>
+        <label class="pick" id="ak_apick"><span id="ak_apickTxt">Choose a .colpkg / .apkg</span><input id="ak_autofile" type="file" accept=".apkg,.colpkg"></label>
+        <div class="msg" id="ak_automsg"></div>
+        <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mut)">Advanced — pick the fields myself instead</summary>
+        <div class="msg" style="margin-top:8px">Upload a deck, then pick its <b>reading</b> field and <b>written-form</b> field.</div>
+        <label class="pick" id="ak_pick2"><span id="ak_pick2Txt">Choose an Anki deck (.apkg / .colpkg)</span><input id="ak_file2" type="file" accept=".apkg,.colpkg"></label>
+        <div class="msg" id="ak_msg2"></div>
+        <div id="ak_opts" hidden>
+          <div class="row">Note type <select id="ak_nt" style="flex:1"></select></div>
+          <div class="row">Only cards tagged <select id="ak_tag" style="flex:1"></select></div>
+          <div id="ak_fields"></div>
+          <label class="seenrow"><input type="checkbox" id="ak_seen" checked> Only words I've studied (skip new / unseen cards)</label>
+          <div class="msg" id="ak_match"></div>
+          <button id="ak_import" hidden>Add these cards to known words</button>
+        </div>
+        </details>
+        <h3 style="margin-top:18px">Add words manually</h3>
+        <textarea id="kw_input" rows="3" placeholder="One per line. Plain word (猫), or a reading for homophones: 暖かい[あたたかい]. Commas OK."></textarea>
+        <button id="kw_add">Add words</button>
+        <div class="msg" id="kw_msg"></div>
+        <div class="row" style="margin-top:10px"><button id="kw_clear">Clear all known words</button></div>
+      </div></div>
+
+      <button class="acc-h" data-acc="vocab"><span class="chev">&rsaquo;</span>Vocabulary<span class="acc-n" id="kw_nv">0</span></button>
+      <div class="acc-body cat voc" id="acc_vocab"><div id="kw_list_v" class="ktiles"></div></div>
+
+      <button class="acc-h" data-acc="kanji"><span class="chev">&rsaquo;</span>Kanji<span class="acc-n" id="kw_nk">0</span></button>
+      <div class="acc-body cat kan" id="acc_kanji"><div id="kw_list_k" class="ktiles"></div></div>
+
+      <button class="acc-h" data-acc="radical"><span class="chev">&rsaquo;</span>Radicals<span class="acc-n" id="kw_nr">0</span></button>
+      <div class="acc-body cat rad" id="acc_radical"><div id="kw_list_r" class="ktiles"></div></div>
     </div>
-    <div class="row"><input id="kw_search" placeholder="Search words or readings…" style="flex:1"></div>
-    <div id="kw_list" class="kwlist"></div>
   </section>
 </main>
 <footer>Unofficial. Not affiliated with WaniKani or Tofugu.<br>Everything runs in your browser. Your token only goes to WaniKani.</footer>
@@ -1677,7 +1693,7 @@ $("wk_ksave").onclick = () => { if (!wkKanjiFile) return; const a = document.cre
 $("wk_kshare").onclick = () => wkKanjiFile && navigator.share({ files: [wkKanjiFile] }).catch(() => {});
 
 // Set the initial tab last, once every mode's handlers (incl. c5Update) are defined.
-setMode("library");
+setTimeout(() => { try { setMode("library"); } catch (e) { console.error(e); } }, 0);
 
 // ---- PDF import (Breakdown): PDF -> text -> words -> pick ----
 const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
@@ -2425,53 +2441,71 @@ const cleanWord = s => String(s || "")
   .replace(/&nbsp;/g, " ").replace(/[\u200b\ufeff]/g, "").trim();
 const isWordy = w => !!w && w.length <= 20 && /[\u3040-\u30ff\u4e00-\u9faf]/.test(w) && !/[\s。、！？!?.,「」『』（）()\d]/.test(w);
 
-let kwFilter = "all";
-let _kwRad = null, _kwRadIdx = null;
-function kwRadSet() {
-  if (_kwRadIdx === idx && _kwRad) return _kwRad;
-  _kwRad = new Set(); _kwRadIdx = idx;
-  if (idx && idx.byId) for (const s of idx.byId.values()) if (s.type === "radical" && s.chars) _kwRad.add(s.chars);
-  return _kwRad;
+let _radMap = null, _radMapIdx = null;
+function radByChar() {
+  if (_radMapIdx === idx && _radMap) return _radMap;
+  _radMap = new Map(); _radMapIdx = idx;
+  if (idx && idx.byId) for (const s of idx.byId.values()) if (s.type === "radical" && s.chars) _radMap.set(s.chars, s);
+  return _radMap;
 }
 // Bucket a known entry. Vocab = a word (multi-char, kana, or has a reading pair).
-// Single CJK char -> kanji if WaniKani teaches it as a kanji, else radical if it's a
-// WK radical (イ, 忄 …), else fall back by script. Each entry lands in exactly one bucket.
+// Single CJK char -> kanji if WaniKani teaches it as a kanji, else radical if it's a WK radical.
 function classifyKnown(w, written) {
-  if (written.has(w) || w.length > 1) return "vocab";     // has a reading pair, or a multi-char word
+  if (written.has(w) || w.length > 1) return "vocab";
   if (idx && idx.kanji && idx.kanji.has(w)) return "kanji";
-  if (kwRadSet().has(w)) return "radical";                // catches katakana-shaped radicals (イ, リ …)
+  if (radByChar().has(w)) return "radical";
   if (/[\u4e00-\u9fff々]/.test(w)) return "kanji";
-  return /[\u3040-\u30ffー]/.test(w) ? "vocab" : "radical"; // lone kana with no pair -> a kana word
+  return /[\u3040-\u30ffー]/.test(w) ? "vocab" : "radical";
 }
 function kwReadings(w) { const rs = []; for (const [r, set] of knownPairs) if (set.has(w)) rs.push(r); return rs; }
+// Reading + meaning for a known item, pulled from the WaniKani index when it's loaded.
+function kwInfo(key, w) {
+  let rd = "", mean = "";
+  if (key === "vocab") {
+    const rs = kwReadings(w);
+    const s = idx && idx.vocab && idx.vocab.get(w);
+    rd = (rs.length ? rs : (s && s.readings || []).map(r => r.reading || r)).slice(0, 2).join("・");
+    if (s && s.meanings) mean = s.meanings.slice(0, 2).join(", ");
+  } else if (key === "kanji") {
+    const s = idx && idx.kanji && idx.kanji.get(w);
+    if (s) { const pr = (s.readings || []).find(r => r.primary) || (s.readings || [])[0]; rd = pr ? (pr.reading || pr) : ""; mean = (s.meanings || []).slice(0, 2).join(", "); }
+  } else {
+    const s = radByChar().get(w);
+    if (s && s.meanings) mean = s.meanings.slice(0, 1).join(", ");
+  }
+  return { rd, mean };
+}
 function kwRender() {
   const written = new Set(); for (const set of knownPairs.values()) for (const w of set) written.add(w);
   const buckets = { vocab: [], kanji: [], radical: [] };
   for (const w of knownWords) buckets[classifyKnown(w, written)].push(w);
   for (const w of written) if (!knownWords.has(w)) buckets.vocab.push(w);
-  const nv = buckets.vocab.length, nk = buckets.kanji.length, nr = buckets.radical.length;
-  if ($("kw_count")) $("kw_count").textContent = `${nv + nk + nr} known · ${nv} vocab · ${nk} kanji · ${nr} radicals`;
-  if (!$("kw_list")) return;
   const q = (($("kw_search") || {}).value || "").trim();
-  const secs = [["vocab", "Vocab", "sec-v"], ["kanji", "Kanji", "sec-k"], ["radical", "Radicals", "sec-b"]];
-  let html = "";
-  for (const [key, label, cls] of secs) {
-    if (kwFilter !== "all" && kwFilter !== key) continue;
+  const LIST = { vocab: "kw_list_v", kanji: "kw_list_k", radical: "kw_list_r" };
+  const CNT = { vocab: "kw_nv", kanji: "kw_nk", radical: "kw_nr" };
+  const LABEL = { vocab: "VOCAB", kanji: "KANJI", radical: "RADICAL" };
+  for (const key of ["vocab", "kanji", "radical"]) {
+    const total = buckets[key].length;
     let arr = buckets[key].sort((a, b) => a.localeCompare(b, "ja"));
     if (q) arr = arr.filter(w => w.includes(q) || kwReadings(w).some(r => r.includes(q)));
-    if (!arr.length) continue;
+    if ($(CNT[key])) $(CNT[key]).textContent = q ? arr.length + "/" + total : String(total);
+    const el = $(LIST[key]); if (!el) continue;
     const cap = 600, show = arr.slice(0, cap);
-    html += `<h3 class="cards ${cls}" style="margin-top:14px">${label} (${arr.length})</h3><div class="kwlist">`;
-    html += show.map(w => {
-      const rs = key === "vocab" ? kwReadings(w) : [];
-      const rd = rs.length ? `<span class="kw-rd">${esc(rs.join("・"))}</span>` : "";
-      return `<span class="kw">${esc(w)}${rd}<button data-w="${esc(w)}">✕</button></span>`;
-    }).join("") + (arr.length > cap ? `<div class="none">…and ${arr.length - cap} more (search to narrow)</div>` : "") + `</div>`;
+    el.innerHTML = show.map(w => {
+      const { rd, mean } = kwInfo(key, w);
+      return `<div class="ktile"><button class="kt-x" data-w="${esc(w)}" aria-label="remove">✕</button>`
+        + `<div class="kt-char">${esc(w)}</div>`
+        + (rd ? `<div class="kt-rd">${esc(rd)}</div>` : "")
+        + `<div class="kt-mean">${esc(mean || LABEL[key])}</div></div>`;
+    }).join("") + (arr.length > cap ? `<div class="none">…and ${arr.length - cap} more — search to narrow</div>` : "") + (!arr.length ? `<div class="none">${q ? "No matches." : "Nothing here yet."}</div>` : "");
+    el.querySelectorAll("button[data-w]").forEach(b => b.onclick = async () => { const w = b.dataset.w; knownWords.delete(w); for (const [r, s] of knownPairs) { if (s.delete(w) && !s.size) knownPairs.delete(r); } await saveKnown(); kwRender(); });
+    if (q) { const body = $("acc_" + key), h = document.querySelector('.acc-h[data-acc="' + key + '"]'); if (body) body.classList.add("open"); if (h) h.classList.add("open"); }
   }
-  $("kw_list").innerHTML = html || '<div class="none">No known words yet.</div>';
-  $("kw_list").querySelectorAll("button[data-w]").forEach(b => b.onclick = async () => { const w = b.dataset.w; knownWords.delete(w); for (const [r, set] of knownPairs) { if (set.delete(w) && !set.size) knownPairs.delete(r); } await saveKnown(); kwRender(); });
 }
-(function () { const f = document.getElementById("kw_filters"); if (f) f.querySelectorAll(".chip").forEach(c => c.onclick = () => { kwFilter = c.dataset.f; f.querySelectorAll(".chip").forEach(x => x.classList.toggle("active", x === c)); kwRender(); }); })();
+(function () {
+  document.querySelectorAll(".acc-h").forEach(h => h.onclick = () => { const body = document.getElementById("acc_" + h.dataset.acc); const open = h.classList.toggle("open"); if (body) body.classList.toggle("open", open); });
+  const s = document.getElementById("kw_search"); if (s) s.oninput = kwRender;
+})();
 const isKana = s => /^[\u3040-\u30ffー]+$/.test(s);
 // Parse the manual Known-words box into { pairs:[[reading,written],...], singles:[word,...] }
 // Same (reading, written) model as the Anki import. Accepts per line:
