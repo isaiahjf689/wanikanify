@@ -1,6 +1,6 @@
 // Wanikanify service worker — offline shell + update-on-reload.
 // Bump VERSION on every deploy so clients detect and pull the new build.
-const VERSION = "2026-12-25c";
+const VERSION = "2026-12-25d";
 const CACHE = "wanikanify-" + VERSION;
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./torii.svg"];
 const LIBS = [

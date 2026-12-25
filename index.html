@@ -505,6 +505,7 @@
     <div class="msg">Upload your whole collection or a single deck (.apkg / .colpkg) and everything you know joins this list in one tap — vocab reading/written pairs, the kanji you've learned, and the radicals inside those kanji. No field-picking.</div>
     <label class="pick" id="ak_apick"><span id="ak_apickTxt">Choose a .colpkg / .apkg — import everything</span><input id="ak_autofile" type="file" accept=".apkg,.colpkg"></label>
     <label class="seenrow"><input type="checkbox" id="ak_autonew"> Include new / never-studied cards too</label>
+    <label class="seenrow"><input type="checkbox" id="ak_autoreplace"> Replace my known list (use this file as the source of truth)</label>
     <div class="msg" id="ak_automsg"></div>
     <details style="margin-top:12px"><summary style="cursor:pointer;color:#888">Advanced — pick the fields myself instead</summary>
     <div class="msg" style="margin-top:8px">Upload a deck (.apkg / .colpkg), then pick its <b>reading</b> field and its <b>kanji / written-form</b> field. Each card's (reading, kanji) pair joins your known list, so book words match exactly — homophones and all.</div>
@@ -2551,6 +2552,8 @@ const akGuess = (fl, re) => { for (let i = 0; i < fl.length; i++) if (re.test(fl
 const isKanjiCh = c => /[\u4e00-\u9fff]/.test(c);
 $("ak_autofile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
+  const replace = $("ak_autoreplace").checked;
+  if (replace && !confirm("Replace your entire known list with this file? Your current known words and reading pairs are cleared first, then rebuilt from this import.")) { e.target.value = ""; return; }
   $("ak_apickTxt").textContent = f.name; $("ak_apick").classList.add("ok");
   msg("ak_automsg", "Reading your collection\u2026");
   try {
@@ -2573,13 +2576,15 @@ $("ak_autofile").onchange = async e => {
       plan[mid] = { w, r, t };
     }
     const includeNew = $("ak_autonew").checked;
-    const notes = rows(db, "SELECT n.mid, n.flds, MAX(c.reps) FROM notes n LEFT JOIN cards c ON c.nid = n.id GROUP BY n.id");
+    // "Seen" = a card you've actually studied: it has left the New queue (type>0) or been answered (reps>0).
+    const notes = rows(db, "SELECT n.mid, n.flds, MAX(c.reps), MAX(c.type) FROM notes n LEFT JOIN cards c ON c.nid = n.id GROUP BY n.id");
     db.close();
+    if (replace) { knownWords = new Set(); knownPairs = new Map(); }
     const typeOf = s => String(s || "").replace(/<[^>]*>/g, " ").replace(/&[a-z]+;/gi, " ").trim().toLowerCase();
     let nV = 0, nK = 0, nR = 0, nRD = 0;
     const kanjiSeen = new Set();
-    for (const [mid, flds, reps] of notes) {
-      if (!includeNew && !(reps > 0)) continue;
+    for (const [mid, flds, reps, ctype] of notes) {
+      if (!includeNew && !(reps > 0 || ctype > 0)) continue;
       const p = plan[mid]; if (!p) continue;
       const F = String(flds).split("\x1f");
       let kind = "vocab";
@@ -2605,7 +2610,7 @@ $("ak_autofile").onchange = async e => {
       }
     }
     await saveKnown(); kwRender();
-    let m = `Imported <b>${nV}</b> vocab \u00b7 <b>${nK}</b> kanji \u00b7 <b>${nR + nRD}</b> radicals${nRD ? ` (${nRD} pulled from your kanji)` : ""} into known words.`;
+    let m = `${replace ? "Replaced known words with" : "Imported"} <b>${nV}</b> vocab \u00b7 <b>${nK}</b> kanji \u00b7 <b>${nR + nRD}</b> radicals${nRD ? ` (${nRD} pulled from your kanji)` : ""}${replace ? " \u2014 this file is now your source of truth." : " into known words."}`;
     if (!idx) m += " Add your WaniKani token above to also pull the radicals out of every kanji you know.";
     msg("ak_automsg", m);
   } catch (err) { console.error(err); msg("ak_automsg", "Couldn't read that file: " + esc(err.message), true); }
