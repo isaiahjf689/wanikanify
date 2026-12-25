@@ -262,19 +262,70 @@
 </style>
 </head>
 <body>
-<header>
-  <h1>Wanikanki</h1>
-  <p>WaniKani mnemonics, inside your Anki deck.</p>
-</header>
-<main>
-  <div class="tabs2" id="tabs">
-    <button class="tab active" data-mode="enhance">Enhance</button>
-    <button class="tab" data-mode="create">Create</button>
-    <button class="tab" data-mode="breakdown">Breakdown</button>
-    <button class="tab" data-mode="library">Library</button>
-    <button class="tab" data-mode="known">Known</button>
-    <button class="tab" data-mode="settings">Settings</button>
+<style>
+  #hdr{position:relative;z-index:20;overflow:visible;display:flex;align-items:center;gap:12px;padding:18px 16px 20px;text-align:left}
+  #hdr .hdr-txt{flex:1;min-width:0}
+  #hdr h1{margin:0;font-size:23px;letter-spacing:1px}
+  #hdr p{margin:2px 0 0;font-size:13px;opacity:.9}
+  #burger{flex:0 0 auto;width:44px;height:44px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:0;background:rgba(255,255,255,.16);border:none;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative;z-index:2}
+  #burger span{display:block;width:21px;height:2.5px;background:#fff;border-radius:2px;transition:transform .34s cubic-bezier(.68,-.55,.27,1.55),opacity .18s}
+  body.menu-open #burger span:nth-child(1){transform:translateY(7.5px) rotate(45deg)}
+  body.menu-open #burger span:nth-child(2){opacity:0;transform:scaleX(.3)}
+  body.menu-open #burger span:nth-child(3){transform:translateY(-7.5px) rotate(-45deg)}
+  #charm{position:absolute;top:46px;left:30px;z-index:1;transform-origin:top center;animation:charmSwing 3.6s ease-in-out infinite;filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))}
+  @keyframes charmSwing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+  #drawer{position:fixed;top:0;left:0;bottom:0;width:82%;max-width:320px;z-index:60;background:var(--card);box-shadow:3px 0 26px rgba(0,0,0,.22);transform:translateX(-102%);transition:transform .36s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;padding:16px 12px;overflow-y:auto;gap:2px}
+  body.menu-open #drawer{transform:translateX(0)}
+  .drawer-top{display:flex;flex-direction:column;gap:2px;padding:8px 12px 14px;font-size:21px;font-weight:800;color:var(--voc);letter-spacing:.5px}
+  .drawer-top .jp{font-size:11px;font-weight:600;letter-spacing:3px;color:var(--mut)}
+  .navitem{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;background:transparent;border:none;border-radius:13px;padding:12px 14px;cursor:pointer;box-shadow:none;color:var(--fg);opacity:0;transform:translateX(-14px)}
+  .navitem b{font-size:16px;font-weight:700}
+  .navitem small{font-size:12px;color:var(--mut)}
+  .navitem.active{background:color-mix(in srgb,var(--voc) 13%,transparent)}
+  .navitem.active b{color:var(--voc)}
+  body.menu-open .navitem{animation:navIn .4s cubic-bezier(.2,.7,.3,1) forwards}
+  body.menu-open .navitem:nth-child(2){animation-delay:.05s}
+  body.menu-open .navitem:nth-child(3){animation-delay:.1s}
+  body.menu-open .navitem:nth-child(4){animation-delay:.15s}
+  body.menu-open .navitem:nth-child(5){animation-delay:.2s}
+  body.menu-open .navitem:nth-child(6){animation-delay:.25s}
+  body.menu-open .navitem:nth-child(7){animation-delay:.3s}
+  @keyframes navIn{to{opacity:1;transform:translateX(0)}}
+  #scrim{position:fixed;inset:0;z-index:50;background:rgba(18,14,28,.46);opacity:0;pointer-events:none;transition:opacity .3s}
+  body.menu-open #scrim{opacity:1;pointer-events:auto}
+  body.menu-open{overflow:hidden}
+  @media (prefers-reduced-motion:reduce){#charm{animation:none}.navitem{animation:none!important;opacity:1;transform:none}}
+</style>
+<header id="hdr">
+  <button id="burger" aria-label="Open menu"><span></span><span></span><span></span></button>
+  <div class="hdr-txt"><h1>Wanikanki</h1><p id="hdr-sub">Your library</p></div>
+  <div id="charm" aria-hidden="true">
+    <svg viewBox="0 0 48 118" width="30" height="74">
+      <line x1="24" y1="0" x2="24" y2="44" stroke="#ffe08a" stroke-width="2.5"/>
+      <circle cx="24" cy="46" r="3.5" fill="#ffd23c" stroke="#e0a500" stroke-width="1"/>
+      <g>
+        <path d="M24 52 C15 52 9 96 9 102 C9 111 39 111 39 102 C39 96 33 52 24 52 Z" fill="#fffdf8" stroke="#d9cfc0" stroke-width="1.5"/>
+        <rect x="13" y="94" width="22" height="15" rx="2.5" fill="#3a3a3a"/>
+        <circle cx="18.5" cy="80" r="2.3" fill="#3a3a3a"/>
+        <circle cx="29.5" cy="80" r="2.3" fill="#3a3a3a"/>
+        <ellipse cx="14" cy="85" rx="2.6" ry="1.7" fill="#ffb3c1"/>
+        <ellipse cx="34" cy="85" rx="2.6" ry="1.7" fill="#ffb3c1"/>
+        <path d="M20.5 85 Q24 88.5 27.5 85" fill="none" stroke="#3a3a3a" stroke-width="1.5" stroke-linecap="round"/>
+      </g>
+    </svg>
   </div>
+</header>
+<nav id="drawer" aria-label="Navigation">
+  <div class="drawer-top"><span class="jp">メニュー</span>Wanikanki</div>
+  <button class="navitem" data-mode="library"><b>Library</b><small>Your readers</small></button>
+  <button class="navitem" data-mode="breakdown"><b>Breakdown</b><small>Mine &amp; break down vocab</small></button>
+  <button class="navitem" data-mode="enhance"><b>Enhance</b><small>Add WK mnemonics to a deck</small></button>
+  <button class="navitem" data-mode="create"><b>Create</b><small>New deck from words</small></button>
+  <button class="navitem" data-mode="known"><b>Known</b><small>Everything you know</small></button>
+  <button class="navitem" data-mode="settings"><b>Settings</b><small>WaniKani · OCR · import</small></button>
+</nav>
+<div id="scrim"></div>
+<main>
   <section class="step" id="s1">
     <h2><span class="num">1</span>Choose your deck</h2>
     <label class="pick" id="pick"><span id="pickTxt">Tap to choose an .apkg file</span><input id="file" type="file" accept=".apkg"></label>
@@ -489,23 +540,11 @@
     <div class="row"><input id="bl_search" placeholder="Search blacklist…" style="flex:1"><button id="bl_clear">Clear all</button></div>
     <div id="bl_list" class="kwlist"></div>
 
-  </section>
-
-  <section class="step" id="s8" hidden>
-    <style>
-      #kw_filters{gap:6px;flex-wrap:wrap;margin-top:6px}
-      #kw_filters .chip{padding:5px 13px;border-radius:14px;border:1px solid #cbc3e6;background:#f3f0fb;color:#333;font-size:14px;cursor:pointer}
-      #kw_filters .chip.active{background:#7c3aed;color:#fff;border-color:#7c3aed}
-      .kw .kw-rd{color:#888;margin-left:5px;font-size:.82em}
-    </style>
-    <h2><span class="num">&#10003;</span>Words you know</h2>
-    <div class="msg">Everything the app treats as known, split into vocab, kanji and radicals. Breakdown and PDF parsing auto-untick these so you never re-mine them.</div>
-
-    <h3>Import from an Anki deck</h3>
-    <div class="msg">Upload your whole collection or a deck (.apkg / .colpkg) and it becomes your known list — the vocab and kanji you've actually studied, plus the radicals inside those kanji. Each upload fully replaces the list and skips cards you've never seen, so Anki stays the source of truth. No field-picking.</div>
+    <h3 style="margin-top:22px">Import known words from Anki</h3>
+    <div class="msg">Upload your whole collection or a deck (.apkg / .colpkg) and it becomes your known list — the vocab and kanji you've actually studied, plus the radicals inside those kanji. Each upload fully replaces the list and skips cards you've never seen, so Anki stays the source of truth. No field-picking. See the result on the <b>Known</b> page.</div>
     <label class="pick" id="ak_apick"><span id="ak_apickTxt">Choose a .colpkg / .apkg</span><input id="ak_autofile" type="file" accept=".apkg,.colpkg"></label>
     <div class="msg" id="ak_automsg"></div>
-    <details style="margin-top:12px"><summary style="cursor:pointer;color:#888">Advanced — pick the fields myself instead</summary>
+    <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mut)">Advanced — pick the fields myself instead</summary>
     <div class="msg" style="margin-top:8px">Upload a deck (.apkg / .colpkg), then pick its <b>reading</b> field and its <b>kanji / written-form</b> field. Each card's (reading, kanji) pair joins your known list, so book words match exactly — homophones and all.</div>
     <label class="pick" id="ak_pick2"><span id="ak_pick2Txt">Choose an Anki deck (.apkg / .colpkg)</span><input id="ak_file2" type="file" accept=".apkg,.colpkg"></label>
     <div class="msg" id="ak_msg2"></div>
@@ -519,20 +558,33 @@
     </div>
     </details>
 
-    <h3 style="margin-top:22px">Add words manually</h3>
+    <h3 style="margin-top:22px">Add known words manually</h3>
     <textarea id="kw_input" rows="3" placeholder="One per line. Plain word (猫), or give a reading for homophones: 暖かい[あたたかい]  or  あたたかい 暖かい. Commas OK for plain words."></textarea>
     <button id="kw_add">Add words</button>
     <div class="msg" id="kw_msg"></div>
+    <div class="row" style="margin-top:10px"><button id="kw_clear">Clear all known words</button></div>
 
-    <h3 style="margin-top:22px">Your known words</h3>
-    <div class="row"><b id="kw_count">0 known words</b></div>
+  </section>
+
+  <section class="step" id="s8" hidden>
+    <style>
+      #kw_filters{gap:7px;flex-wrap:wrap;margin-top:6px}
+      #kw_filters .chip{padding:6px 14px;border-radius:15px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:14px;cursor:pointer;transition:background .15s,border-color .15s}
+      #kw_filters .chip.active{background:var(--voc);color:#fff;border-color:var(--voc)}
+      #kw_filters .chip[data-f="kanji"].active{background:var(--kan);border-color:var(--kan)}
+      #kw_filters .chip[data-f="radical"].active{background:var(--rad);border-color:var(--rad)}
+      .kw .kw-rd{color:var(--mut);margin-left:5px;font-size:.82em}
+    </style>
+    <h2><span class="num">&#10003;</span>Words you know</h2>
+    <div class="msg">Everything the app treats as known — pulled from your Anki deck over in <b>Settings</b>. Breakdown and PDF parsing auto-untick these so you never re-mine them.</div>
+    <div class="row" style="margin-top:4px"><b id="kw_count">0 known words</b></div>
     <div class="row" id="kw_filters">
       <button class="chip active" data-f="all">All</button>
       <button class="chip" data-f="vocab">Vocab</button>
       <button class="chip" data-f="kanji">Kanji</button>
       <button class="chip" data-f="radical">Radicals</button>
     </div>
-    <div class="row"><input id="kw_search" placeholder="Search words or readings…" style="flex:1"><button id="kw_clear">Clear all</button></div>
+    <div class="row"><input id="kw_search" placeholder="Search words or readings…" style="flex:1"></div>
     <div id="kw_list" class="kwlist"></div>
   </section>
 </main>
@@ -1233,8 +1285,11 @@ $("next").onclick = () => { page++; render(); };
 // ---- Create-cards mode ----
 let cCards = [], cBuilt = null, cRes = [], cTimer = null, cSeq = 0;
 const cUpdate = () => { const ok = !!idx; $("c_body").hidden = !ok; $("c_wait").hidden = ok; };
+const PAGE_SUB = { enhance: "Add WaniKani mnemonics to a deck", create: "Build a new deck", breakdown: "Mine & break down vocab", library: "Your readers", known: "Everything you know", settings: "WaniKani · OCR · import" };
 function setMode(m) {
-  document.querySelectorAll("#tabs .tab").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
+  document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
+  const sub = document.getElementById("hdr-sub"); if (sub) sub.textContent = PAGE_SUB[m] || "";
+  document.body.classList.remove("menu-open");
   const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings", known = m === "known";
   $("s1").hidden = !enhance; $("s3").hidden = !enhance;
   $("s2").hidden = library || settings || known; // reading books / settings / known need no WaniKani connection
@@ -1247,7 +1302,8 @@ function setMode(m) {
   if (known && typeof kwRender === "function") kwRender();
   if (settings && typeof blRender === "function") blRender();
 }
-document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => setMode(t.dataset.mode));
+document.querySelectorAll(".navitem").forEach(t => t.onclick = () => setMode(t.dataset.mode));
+(function () { const b = document.getElementById("burger"), sc = document.getElementById("scrim"); if (b) b.onclick = () => document.body.classList.toggle("menu-open"); if (sc) sc.onclick = () => document.body.classList.remove("menu-open"); })();
 
 // Build an anki:// URL that drops one note straight into AnkiMobile (no deck file).
 function ankiAddUrl(c) {
@@ -1621,7 +1677,7 @@ $("wk_ksave").onclick = () => { if (!wkKanjiFile) return; const a = document.cre
 $("wk_kshare").onclick = () => wkKanjiFile && navigator.share({ files: [wkKanjiFile] }).catch(() => {});
 
 // Set the initial tab last, once every mode's handlers (incl. c5Update) are defined.
-setMode("enhance");
+setMode("library");
 
 // ---- PDF import (Breakdown): PDF -> text -> words -> pick ----
 const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
