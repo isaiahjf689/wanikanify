@@ -284,6 +284,16 @@
   .navitem b{font-size:16px;font-weight:700}
   .navitem small{font-size:12px;color:var(--mut)}
   .navitem.active{background:color-mix(in srgb,var(--voc) 13%,transparent)}
+  .navgroup{display:flex;flex-direction:column}
+  .navparent{flex-direction:row;align-items:center}
+  .navparent .np-txt{display:flex;flex-direction:column;align-items:flex-start;gap:1px;flex:1;min-width:0}
+  .navparent .navchev{color:var(--mut);font-size:19px;transition:transform .25s;flex:0 0 auto}
+  .navparent.open .navchev{transform:rotate(90deg)}
+  .navsub{max-height:0;overflow:hidden;transition:max-height .3s ease;margin-left:6px}
+  .navsub.open{max-height:320px}
+  .navchild{flex-direction:row;align-items:center;padding:11px 14px 11px 24px;font-weight:600;font-size:15px}
+  .navchild .navn{margin-left:auto;color:var(--mut);font-size:13px;font-weight:600}
+  .navchild.active .navn{color:#fff;opacity:.85}
   .navitem.active b{color:var(--voc)}
   body.menu-open .navitem{animation:navIn .4s cubic-bezier(.2,.7,.3,1) forwards}
   body.menu-open .navitem:nth-child(2){animation-delay:.05s}
@@ -323,7 +333,15 @@
   <button class="navitem" data-mode="breakdown"><b>Breakdown</b><small>Mine &amp; break down vocab</small></button>
   <button class="navitem" data-mode="enhance"><b>Enhance</b><small>Add WK mnemonics to a deck</small></button>
   <button class="navitem" data-mode="create"><b>Create</b><small>New deck from words</small></button>
-  <button class="navitem" data-mode="known"><b>Known</b><small>Everything you know</small></button>
+  <div class="navgroup">
+    <button class="navitem navparent" data-group="known"><span class="np-txt"><b>Known</b><small>Everything you know</small></span><span class="navchev">&rsaquo;</span></button>
+    <div class="navsub" id="navsub_known">
+      <button class="navitem navchild" data-mode="known-add">Add</button>
+      <button class="navitem navchild" data-mode="known-vocab">Vocabulary<span class="navn" id="navn_vocab"></span></button>
+      <button class="navitem navchild" data-mode="known-kanji">Kanji<span class="navn" id="navn_kanji"></span></button>
+      <button class="navitem navchild" data-mode="known-radical">Radicals<span class="navn" id="navn_radical"></span></button>
+    </div>
+  </div>
   <button class="navitem" data-mode="settings"><b>Settings</b><small>WaniKani · OCR · import</small></button>
 </nav>
 <div id="scrim"></div>
@@ -340,12 +358,6 @@
     </details>
   </section>
 
-  <section class="step" id="s2">
-    <h2><span class="num">2</span>Connect WaniKani</h2>
-    <div class="row"><input id="token" type="password" placeholder="Paste your API token" autocomplete="off"><button id="connect">Connect</button></div>
-    <label class="chk"><input id="remember" type="checkbox"> Remember on this device</label>
-    <div class="msg" id="m2">Get a token at <a href="https://www.wanikani.com/settings/personal_access_tokens" target="_blank" rel="noopener">WaniKani → Settings → API Tokens</a>. Read-only is fine.</div>
-  </section>
 
   <section class="step" id="s3">
     <h2><span class="num">3</span>Get your new deck</h2>
@@ -520,7 +532,10 @@
   <section class="step" id="s7" hidden>
     <h2>⚙️ Settings</h2>
     <h3>WaniKani</h3>
-    <div class="msg">Your WaniKani data is cached on this device, so you stay connected without re-entering your token. It only updates when you tap refresh.</div>
+    <div class="msg">Connect once here. Your WaniKani data is then cached on this device, so you stay connected without re-entering your token — it only updates when you tap refresh.</div>
+    <div class="row"><input id="token" type="password" placeholder="Paste your API token" autocomplete="off"><button id="connect">Connect</button></div>
+    <label class="chk"><input id="remember" type="checkbox" checked> Remember on this device</label>
+    <div class="msg" id="m2">Get a token at <a href="https://www.wanikani.com/settings/personal_access_tokens" target="_blank" rel="noopener">WaniKani → Settings → API Tokens</a>. Read-only is fine.</div>
     <div class="msg" id="wk_status">Checking cache…</div>
     <button id="wk_refresh">Refresh from WaniKani</button>
     <div class="msg" id="wk_rmsg"></div>
@@ -547,61 +562,43 @@
 
   <section class="step" id="s8" hidden>
     <style>
-      .acc{margin-top:10px;border-radius:14px;overflow:hidden;background:var(--card);box-shadow:0 3px 14px rgba(0,0,0,.05)}
-      .acc-h{width:100%;display:flex;align-items:center;gap:12px;background:var(--card);color:var(--fg);border:none;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:16px;font-size:18px;font-weight:600;cursor:pointer;text-align:left}
-      .acc .chev{display:inline-block;transition:transform .28s;color:var(--mut);font-size:19px;line-height:1}
-      .acc-h.open .chev{transform:rotate(90deg)}
-      .acc-h .acc-n{margin-left:auto;font-size:14px;font-weight:600;color:var(--mut)}
-      .acc-body{max-height:0;overflow:hidden;transition:max-height .34s ease}
-      .acc-body.open{max-height:66vh;overflow-y:auto}
-      .acc-body-inner{padding:14px 16px}
-      .acc-body.cat{background:var(--card)}
-      .ktiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:12px}
-      .ktile{position:relative;border-radius:12px;padding:16px 10px 12px;text-align:center;color:#fff;min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-      .voc .ktile{background:var(--voc)} .kan .ktile{background:var(--kan)} .rad .ktile{background:var(--rad)}
-      .ktile .kt-char{font-size:30px;font-weight:700;line-height:1.05}
-      .ktile .kt-rd{font-size:13px;opacity:.92}
-      .ktile .kt-mean{font-size:12px;opacity:.85;line-height:1.2}
-      .ktile .kt-x{position:absolute;top:3px;right:7px;background:none;border:none;color:#fff;opacity:.4;font-size:12px;padding:3px;cursor:pointer;box-shadow:none;line-height:1}
-      .acc-body.cat .none{color:var(--mut);padding:14px 16px;grid-column:1/-1}
+      .kwfull{display:flex;flex-direction:column;gap:8px}
+      .kwrow{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border-radius:12px;color:#fff}
+      .kwrow.voc{background:var(--voc)} .kwrow.kan{background:var(--kan)} .kwrow.rad{background:var(--rad)}
+      .kwrow .kr-char{font-size:26px;font-weight:700;flex:0 0 auto;min-width:46px;text-align:center;line-height:1.1}
+      .kwrow .kr-info{flex:1;min-width:0}
+      .kwrow .kr-mean{font-size:15px;font-weight:600;line-height:1.25}
+      .kwrow .kr-rd{font-size:13px;opacity:.9;margin-top:1px}
+      .kwrow .kr-x{flex:0 0 auto;background:none;border:none;color:#fff;opacity:.5;font-size:15px;box-shadow:none;cursor:pointer;padding:4px}
+      #kw_list .none{color:var(--mut);padding:16px 2px}
     </style>
-    <h2><span class="num">&#10003;</span>Words you know</h2>
-    <div class="msg">Everything the app treats as known. Tap a section to open it. Breakdown and PDF parsing auto-untick these so you never re-mine them.</div>
-    <div class="row" style="margin:6px 0"><input id="kw_search" placeholder="Search words or readings…" style="flex:1"></div>
-    <div class="acc" id="kw_acc">
-      <button class="acc-h" data-acc="add"><span class="chev">&rsaquo;</span>Add</button>
-      <div class="acc-body" id="acc_add"><div class="acc-body-inner">
-        <div class="msg" style="margin-top:0">Upload your Anki deck (.apkg / .colpkg). Each upload fully replaces your known list with the vocab and kanji you've actually studied, plus the radicals inside those kanji — Anki stays the source of truth.</div>
-        <label class="pick" id="ak_apick"><span id="ak_apickTxt">Choose a .colpkg / .apkg</span><input id="ak_autofile" type="file" accept=".apkg,.colpkg"></label>
-        <div class="msg" id="ak_automsg"></div>
-        <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mut)">Advanced — pick the fields myself instead</summary>
-        <div class="msg" style="margin-top:8px">Upload a deck, then pick its <b>reading</b> field and <b>written-form</b> field.</div>
-        <label class="pick" id="ak_pick2"><span id="ak_pick2Txt">Choose an Anki deck (.apkg / .colpkg)</span><input id="ak_file2" type="file" accept=".apkg,.colpkg"></label>
-        <div class="msg" id="ak_msg2"></div>
-        <div id="ak_opts" hidden>
-          <div class="row">Note type <select id="ak_nt" style="flex:1"></select></div>
-          <div class="row">Only cards tagged <select id="ak_tag" style="flex:1"></select></div>
-          <div id="ak_fields"></div>
-          <label class="seenrow"><input type="checkbox" id="ak_seen" checked> Only words I've studied (skip new / unseen cards)</label>
-          <div class="msg" id="ak_match"></div>
-          <button id="ak_import" hidden>Add these cards to known words</button>
-        </div>
-        </details>
-        <h3 style="margin-top:18px">Add words manually</h3>
-        <textarea id="kw_input" rows="3" placeholder="One per line. Plain word (猫), or a reading for homophones: 暖かい[あたたかい]. Commas OK."></textarea>
-        <button id="kw_add">Add words</button>
-        <div class="msg" id="kw_msg"></div>
-        <div class="row" style="margin-top:10px"><button id="kw_clear">Clear all known words</button></div>
-      </div></div>
-
-      <button class="acc-h" data-acc="vocab"><span class="chev">&rsaquo;</span>Vocabulary<span class="acc-n" id="kw_nv">0</span></button>
-      <div class="acc-body cat voc" id="acc_vocab"><div id="kw_list_v" class="ktiles"></div></div>
-
-      <button class="acc-h" data-acc="kanji"><span class="chev">&rsaquo;</span>Kanji<span class="acc-n" id="kw_nk">0</span></button>
-      <div class="acc-body cat kan" id="acc_kanji"><div id="kw_list_k" class="ktiles"></div></div>
-
-      <button class="acc-h" data-acc="radical"><span class="chev">&rsaquo;</span>Radicals<span class="acc-n" id="kw_nr">0</span></button>
-      <div class="acc-body cat rad" id="acc_radical"><div id="kw_list_r" class="ktiles"></div></div>
+    <h2 id="kw_title">Vocabulary</h2>
+    <div id="kwp_add" hidden>
+      <div class="msg" style="margin-top:0">Upload your Anki deck (.apkg / .colpkg). Each upload fully replaces your known list with the vocab and kanji you've actually studied, plus the radicals inside those kanji — Anki stays the source of truth.</div>
+      <label class="pick" id="ak_apick"><span id="ak_apickTxt">Choose a .colpkg / .apkg</span><input id="ak_autofile" type="file" accept=".apkg,.colpkg"></label>
+      <div class="msg" id="ak_automsg"></div>
+      <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mut)">Advanced — pick the fields myself instead</summary>
+      <div class="msg" style="margin-top:8px">Upload a deck, then pick its <b>reading</b> field and <b>written-form</b> field.</div>
+      <label class="pick" id="ak_pick2"><span id="ak_pick2Txt">Choose an Anki deck (.apkg / .colpkg)</span><input id="ak_file2" type="file" accept=".apkg,.colpkg"></label>
+      <div class="msg" id="ak_msg2"></div>
+      <div id="ak_opts" hidden>
+        <div class="row">Note type <select id="ak_nt" style="flex:1"></select></div>
+        <div class="row">Only cards tagged <select id="ak_tag" style="flex:1"></select></div>
+        <div id="ak_fields"></div>
+        <label class="seenrow"><input type="checkbox" id="ak_seen" checked> Only words I've studied (skip new / unseen cards)</label>
+        <div class="msg" id="ak_match"></div>
+        <button id="ak_import" hidden>Add these cards to known words</button>
+      </div>
+      </details>
+      <h3 style="margin-top:18px">Add words manually</h3>
+      <textarea id="kw_input" rows="3" placeholder="One per line. Plain word (猫), or a reading for homophones: 暖かい[あたたかい]. Commas OK."></textarea>
+      <button id="kw_add">Add words</button>
+      <div class="msg" id="kw_msg"></div>
+      <div class="row" style="margin-top:10px"><button id="kw_clear">Clear all known words</button></div>
+    </div>
+    <div id="kwp_list">
+      <div class="row" style="margin:4px 0 10px"><input id="kw_search" placeholder="Search words or readings…" style="flex:1"></div>
+      <div id="kw_list" class="kwfull"></div>
     </div>
   </section>
 </main>
@@ -1229,7 +1226,7 @@ async function connect() {
   try {
     const subs = await fetchWK(token, (n, t) => msg("m2", `Downloading WaniKani data… ${Math.round(n / t * 100)}%`));
     idx = indexWK(subs); cacheWK(subs);
-    msg("m2", `Connected · <b>${subs.length}</b> WaniKani items`); $("s2").classList.add("done");
+    msg("m2", `Connected · <b>${subs.length}</b> WaniKani items`); void 0;
     update(); cUpdate(); if (typeof c5Update === "function") c5Update();
   } catch (err) { console.error(err); msg("m2", esc(err.message), true); }
   $("connect").disabled = false;
@@ -1305,21 +1302,23 @@ const cUpdate = () => { const ok = !!idx; $("c_body").hidden = !ok; $("c_wait").
 const PAGE_SUB = { enhance: "Add WaniKani mnemonics to a deck", create: "Build a new deck", breakdown: "Mine & break down vocab", library: "Your readers", known: "Everything you know", settings: "WaniKani · OCR · import" };
 function setMode(m) {
   document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
-  const sub = document.getElementById("hdr-sub"); if (sub) sub.textContent = PAGE_SUB[m] || "";
   document.body.classList.remove("menu-open");
-  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings", known = m === "known";
+  const known = m.indexOf("known") === 0; // known-add / known-vocab / known-kanji / known-radical
+  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings";
   $("s1").hidden = !enhance; $("s3").hidden = !enhance;
-  $("s2").hidden = library || settings || known; // reading books / settings / known need no WaniKani connection
   $("s4").hidden = !create; $("s5").hidden = !breakdown; $("s6").hidden = !library; $("s7").hidden = !settings; $("s8").hidden = !known;
-  $("s2").querySelector(".num").textContent = enhance ? "2" : "1";
   if (create) $("s4").querySelector(".num").textContent = "2";
   if (breakdown) $("s5").querySelector(".num").textContent = "2";
+  // keep the Known group expanded + the right child highlighted when on a Known page
+  const gp = document.querySelector('.navparent[data-group="known"]'), gs = document.getElementById("navsub_known");
+  if (gp) gp.classList.toggle("open", known); if (gs) gs.classList.toggle("open", known);
   cUpdate(); if (typeof c5Update === "function") c5Update();
   if (library && typeof libRender === "function") libRender();
-  if (known && typeof kwRender === "function") kwRender();
+  if (known) { kwView = m; if (typeof kwRender === "function") kwRender(); }
   if (settings && typeof blRender === "function") blRender();
 }
-document.querySelectorAll(".navitem").forEach(t => t.onclick = () => setMode(t.dataset.mode));
+document.querySelectorAll(".navitem[data-mode]").forEach(t => t.onclick = () => setMode(t.dataset.mode));
+document.querySelectorAll(".navparent[data-group]").forEach(p => p.onclick = () => { p.classList.toggle("open"); const sub = document.getElementById("navsub_" + p.dataset.group); if (sub) sub.classList.toggle("open", p.classList.contains("open")); });
 (function () { const b = document.getElementById("burger"), sc = document.getElementById("scrim"); if (b) b.onclick = () => document.body.classList.toggle("menu-open"); if (sc) sc.onclick = () => document.body.classList.remove("menu-open"); })();
 
 // Build an anki:// URL that drops one note straight into AnkiMobile (no deck file).
@@ -2476,37 +2475,36 @@ function kwInfo(key, w) {
   }
   return { rd, mean };
 }
+let kwView = "known-vocab";
+const KW_KEY = { "known-vocab": "vocab", "known-kanji": "kanji", "known-radical": "radical" };
+const KW_TITLE = { "known-add": "Add known words", "known-vocab": "Vocabulary", "known-kanji": "Kanji", "known-radical": "Radicals" };
 function kwRender() {
   const written = new Set(); for (const set of knownPairs.values()) for (const w of set) written.add(w);
   const buckets = { vocab: [], kanji: [], radical: [] };
   for (const w of knownWords) buckets[classifyKnown(w, written)].push(w);
   for (const w of written) if (!knownWords.has(w)) buckets.vocab.push(w);
+  if ($("navn_vocab")) $("navn_vocab").textContent = buckets.vocab.length;
+  if ($("navn_kanji")) $("navn_kanji").textContent = buckets.kanji.length;
+  if ($("navn_radical")) $("navn_radical").textContent = buckets.radical.length;
+  const view = kwView, key = KW_KEY[view];
+  if ($("kwp_add")) $("kwp_add").hidden = view !== "known-add";
+  if ($("kwp_list")) $("kwp_list").hidden = !key;
+  if ($("kw_title")) $("kw_title").textContent = (KW_TITLE[view] || "Known") + (key ? ` (${buckets[key].length})` : "");
+  const el = $("kw_list"); if (!key || !el) return;
   const q = (($("kw_search") || {}).value || "").trim();
-  const LIST = { vocab: "kw_list_v", kanji: "kw_list_k", radical: "kw_list_r" };
-  const CNT = { vocab: "kw_nv", kanji: "kw_nk", radical: "kw_nr" };
-  const LABEL = { vocab: "VOCAB", kanji: "KANJI", radical: "RADICAL" };
-  for (const key of ["vocab", "kanji", "radical"]) {
-    const total = buckets[key].length;
-    let arr = buckets[key].sort((a, b) => a.localeCompare(b, "ja"));
-    if (q) arr = arr.filter(w => w.includes(q) || kwReadings(w).some(r => r.includes(q)));
-    if ($(CNT[key])) $(CNT[key]).textContent = q ? arr.length + "/" + total : String(total);
-    const el = $(LIST[key]); if (!el) continue;
-    const cap = 600, show = arr.slice(0, cap);
-    el.innerHTML = show.map(w => {
-      const { rd, mean } = kwInfo(key, w);
-      return `<div class="ktile"><button class="kt-x" data-w="${esc(w)}" aria-label="remove">✕</button>`
-        + `<div class="kt-char">${esc(w)}</div>`
-        + (rd ? `<div class="kt-rd">${esc(rd)}</div>` : "")
-        + `<div class="kt-mean">${esc(mean || LABEL[key])}</div></div>`;
-    }).join("") + (arr.length > cap ? `<div class="none">…and ${arr.length - cap} more — search to narrow</div>` : "") + (!arr.length ? `<div class="none">${q ? "No matches." : "Nothing here yet."}</div>` : "");
-    el.querySelectorAll("button[data-w]").forEach(b => b.onclick = async () => { const w = b.dataset.w; knownWords.delete(w); for (const [r, s] of knownPairs) { if (s.delete(w) && !s.size) knownPairs.delete(r); } await saveKnown(); kwRender(); });
-    if (q) { const body = $("acc_" + key), h = document.querySelector('.acc-h[data-acc="' + key + '"]'); if (body) body.classList.add("open"); if (h) h.classList.add("open"); }
-  }
+  let arr = buckets[key].sort((a, b) => a.localeCompare(b, "ja"));
+  if (q) arr = arr.filter(w => w.includes(q) || kwReadings(w).some(r => r.includes(q)));
+  const cls = key === "vocab" ? "voc" : key === "kanji" ? "kan" : "rad";
+  const cap = 1000, show = arr.slice(0, cap);
+  el.innerHTML = show.map(w => {
+    const { rd, mean } = kwInfo(key, w);
+    return `<div class="kwrow ${cls}"><div class="kr-char">${esc(w)}</div>`
+      + `<div class="kr-info"><div class="kr-mean">${esc(mean || key)}</div>${rd ? `<div class="kr-rd">${esc(rd)}</div>` : ""}</div>`
+      + `<button class="kr-x" data-w="${esc(w)}" aria-label="remove">✕</button></div>`;
+  }).join("") + (arr.length > cap ? `<div class="none">…and ${arr.length - cap} more — search to narrow</div>` : "") + (!arr.length ? `<div class="none">${q ? "No matches." : "Nothing here yet."}</div>` : "");
+  el.querySelectorAll("button[data-w]").forEach(b => b.onclick = async () => { const w = b.dataset.w; knownWords.delete(w); for (const [r, s] of knownPairs) { if (s.delete(w) && !s.size) knownPairs.delete(r); } await saveKnown(); kwRender(); });
 }
-(function () {
-  document.querySelectorAll(".acc-h").forEach(h => h.onclick = () => { const body = document.getElementById("acc_" + h.dataset.acc); const open = h.classList.toggle("open"); if (body) body.classList.toggle("open", open); });
-  const s = document.getElementById("kw_search"); if (s) s.oninput = kwRender;
-})();
+(function () { const s = document.getElementById("kw_search"); if (s) s.oninput = kwRender; })();
 const isKana = s => /^[\u3040-\u30ffー]+$/.test(s);
 // Parse the manual Known-words box into { pairs:[[reading,written],...], singles:[word,...] }
 // Same (reading, written) model as the Anki import. Accepts per line:
@@ -2738,7 +2736,7 @@ async function bootWK() {
       idx = indexWK(a.subs);
       const p = await kvGet("wk_prog");
       if (p && p.rows) wkProg = new Map(p.rows);
-      $("s2").classList.add("done");
+      void 0;
       msg("m2", `Connected · <b>${a.subs.length}</b> WaniKani items (cached)`);
       update(); cUpdate(); if (typeof c5Update === "function") c5Update();
     }
