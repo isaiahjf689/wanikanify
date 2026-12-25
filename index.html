@@ -494,7 +494,13 @@
     <div id="bl_list" class="kwlist"></div>
 
     <h3 style="margin-top:22px">Import from an Anki deck</h3>
-    <div class="msg">Upload a deck (.apkg / .colpkg), then pick its <b>reading</b> field and its <b>kanji / written-form</b> field. Each card's (reading, kanji) pair joins your known list, so book words match exactly — homophones and all.</div>
+    <div class="msg">Upload your whole collection or a single deck (.apkg / .colpkg) and everything you know joins your known list in one tap — vocab reading/written pairs, the kanji you've learned, and the radicals inside those kanji. No field-picking.</div>
+    <label class="pick" id="ak_apick"><span id="ak_apickTxt">Choose a .colpkg / .apkg — import everything</span><input id="ak_autofile" type="file" accept=".apkg,.colpkg"></label>
+    <label class="seenrow"><input type="checkbox" id="ak_autonew"> Include new / never-studied cards too</label>
+    <div class="msg" id="ak_automsg"></div>
+
+    <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted,#9aa)">Advanced — pick the fields myself instead</summary>
+    <div class="msg" style="margin-top:8px">Upload a deck (.apkg / .colpkg), then pick its <b>reading</b> field and its <b>kanji / written-form</b> field. Each card's (reading, kanji) pair joins your known list, so book words match exactly — homophones and all.</div>
     <label class="pick" id="ak_pick2"><span id="ak_pick2Txt">Choose an Anki deck (.apkg / .colpkg)</span><input id="ak_file2" type="file" accept=".apkg,.colpkg"></label>
     <div class="msg" id="ak_msg2"></div>
     <div id="ak_opts" hidden>
@@ -505,6 +511,7 @@
       <div class="msg" id="ak_match"></div>
       <button id="ak_import" hidden>Add these cards to known words</button>
     </div>
+    </details>
   </section>
 </main>
 <footer>Unofficial. Not affiliated with WaniKani or Tofugu.<br>Everything runs in your browser. Your token only goes to WaniKani.</footer>
@@ -2433,6 +2440,78 @@ $("ak_import").onclick = async () => {
   const tag = $("ak_tag").value;
   await saveKnown(); kwRender();
   msg("ak_msg2", `Added ${n} new reading/kanji pair(s) from "${esc(g.name)}"${tag !== "*" ? ` tagged "${esc(tag)}"` : ""}.`);
+};
+
+// --- Auto-import: one tap, no field-picking. ---
+// Walks every note type, reading each note's written + reading fields by name.
+// Vocab -> reading/written pair + known word. Kanji -> known. Radical -> known.
+// Then every kanji you know is decomposed through the WaniKani index (when loaded),
+// so you also "know" the radicals inside kanji you never made a radical card for.
+const AK_RE_W = /characters?|kanji|word|expression|vocab|headword|term|spelling|\u8868\u8a18|\u5358\u8a9e|\u6f22\u5b57/i;
+const AK_RE_R = /read|kana|furigana|pronunc|\u4eee\u540d|\u3088\u307f/i;
+const AK_RE_T = /^type$|category|subject|kind/i;
+const akGuess = (fl, re) => { for (let i = 0; i < fl.length; i++) if (re.test(fl[i] || "")) return i; return -1; };
+const isKanjiCh = c => /[\u4e00-\u9fff]/.test(c);
+$("ak_autofile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $("ak_apickTxt").textContent = f.name; $("ak_apick").classList.add("ok");
+  msg("ak_automsg", "Reading your collection\u2026");
+  try {
+    const SQL = await sqlReady;
+    const files = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: fi => /^collection\.anki2/i.test(fi.name) });
+    const { db } = openCollection(files, SQL);
+    try { db.run("DROP TABLE IF EXISTS sqlite_stat1; DROP TABLE IF EXISTS sqlite_stat4;"); } catch (_) {}
+    const notetypes = {};
+    if (isNewSchema(db)) {
+      for (const [id, nm] of rows(db, "SELECT id, name FROM notetypes")) notetypes[id] = { fields: [] };
+      for (const [ntid, ord, nm] of rows(db, "SELECT ntid, ord, name FROM fields ORDER BY ntid, ord")) if (notetypes[ntid]) notetypes[ntid].fields[ord] = nm;
+    } else {
+      for (const m of Object.values(JSON.parse(rows(db, "SELECT models FROM col")[0][0]))) notetypes[m.id] = { fields: m.flds.sort((a, b) => a.ord - b.ord).map(x => x.name) };
+    }
+    const plan = {};
+    for (const [mid, nt] of Object.entries(notetypes)) {
+      const fl = nt.fields || [];
+      let w = akGuess(fl, AK_RE_W), r = akGuess(fl, AK_RE_R); const t = akGuess(fl, AK_RE_T);
+      if (w < 0) w = 0; if (r < 0) r = fl.length > 1 ? 1 : 0;
+      plan[mid] = { w, r, t };
+    }
+    const includeNew = $("ak_autonew").checked;
+    const notes = rows(db, "SELECT n.mid, n.flds, MAX(c.reps) FROM notes n LEFT JOIN cards c ON c.nid = n.id GROUP BY n.id");
+    db.close();
+    const typeOf = s => String(s || "").replace(/<[^>]*>/g, " ").replace(/&[a-z]+;/gi, " ").trim().toLowerCase();
+    let nV = 0, nK = 0, nR = 0, nRD = 0;
+    const kanjiSeen = new Set();
+    for (const [mid, flds, reps] of notes) {
+      if (!includeNew && !(reps > 0)) continue;
+      const p = plan[mid]; if (!p) continue;
+      const F = String(flds).split("\x1f");
+      let kind = "vocab";
+      if (p.t >= 0) { const tv = typeOf(F[p.t]); if (/rad/.test(tv)) kind = "radical"; else if (/kan/.test(tv)) kind = "kanji"; }
+      const written = cleanWord(F[p.w] || "").replace(/\s+/g, "");
+      if (!isWordy(written)) continue;              // skips image-only radicals (data: URIs), sentences, English, blanks
+      if (kind === "radical") { if (!knownWords.has(written)) { knownWords.add(written); nR++; } continue; }
+      if (kind === "kanji") {
+        if (!knownWords.has(written)) { knownWords.add(written); nK++; }
+        for (const c of written) if (isKanjiCh(c)) kanjiSeen.add(c);
+        continue;
+      }
+      const reading = kataToHira(cleanWord(F[p.r] || "").replace(/\s+/g, "") || written);
+      if (!knownWords.has(written)) { knownWords.add(written); nV++; }
+      addPair(reading, written);
+      for (const c of written) if (isKanjiCh(c)) kanjiSeen.add(c);
+    }
+    // Radicals inside every kanji you know — straight from the WaniKani index when it's loaded.
+    if (idx && idx.kanji) {
+      for (const c of kanjiSeen) {
+        const k = idx.kanji.get(c); if (!k) continue;
+        for (const rid of (k.parts || [])) { const r = idx.byId.get(rid); if (r && r.chars && !knownWords.has(r.chars)) { knownWords.add(r.chars); nRD++; } }
+      }
+    }
+    await saveKnown(); kwRender();
+    let m = `Imported <b>${nV}</b> vocab \u00b7 <b>${nK}</b> kanji \u00b7 <b>${nR + nRD}</b> radicals${nRD ? ` (${nRD} pulled from your kanji)` : ""} into known words.`;
+    if (!idx) m += " Add your WaniKani token above to also pull the radicals out of every kanji you know.";
+    msg("ak_automsg", m);
+  } catch (err) { console.error(err); msg("ak_automsg", "Couldn't read that file: " + esc(err.message), true); }
 };
 // ---- Blacklist: words removed from parse results, stored in IndexedDB ----
 let blacklist = new Set();
