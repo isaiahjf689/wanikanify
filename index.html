@@ -260,8 +260,16 @@
   #rd_pagetext .pt-bar > div { display:flex; gap:7px; }
   #rd_pagetext #pt_copy { background:#6e4f93; color:#fff; border:none; border-radius:7px; padding:5px 13px; font-size:13px; cursor:pointer; }
   #rd_pagetext #pt_parse { background:transparent; color:#cbb6e6; border:1px solid #6e4f93; border-radius:7px; padding:5px 11px; font-size:13px; cursor:pointer; }
-  #rd_pagetext .pt-body { padding:2px 15px 15px; font-size:17px; line-height:1.75; -webkit-user-select:text; user-select:text; }
+  #rd_pagetext .pt-body { padding:2px 15px 16px; font-size:18px; line-height:2; -webkit-user-select:none; user-select:none; }
+  #rd_pagetext .pt-w { border-radius:5px; padding:3px 1px; cursor:pointer; touch-action:none; }
+  #rd_pagetext .pt-w.on { background:#6e4f93; color:#fff; }
   #rd_pagetext .pt-empty { padding:2px 15px 15px; font-size:13px; opacity:.6; }
+  .pzmodal { position:fixed; inset:0; z-index:200; background:rgba(0,0,0,.45); display:flex; align-items:flex-end; justify-content:center; }
+  .pzmodal[hidden] { display:none; }
+  .pzm-sheet { background:var(--card,#faf6ec); width:100%; max-width:620px; max-height:94vh; border-radius:18px 18px 0 0; display:flex; flex-direction:column; overflow:hidden; }
+  .pzm-top { display:flex; align-items:center; justify-content:space-between; padding:13px 16px; border-bottom:1px solid #e4dcc9; }
+  .pzm-top b { font-size:17px; color:var(--fg); }
+  .pzm-scroll { overflow:auto; padding:14px 16px 26px; }
   .rd-nav { display:flex; gap:10px; padding:12px; background:#2a241f; }
   .rd-nav button { flex:1; background:#6e4f93; }
   .rd-nav button:disabled { opacity:.35; }
@@ -657,32 +665,34 @@
       <div id="kw_list" class="kwfull"></div>
     </div>
   </section>
-  <section class="step" id="s9" hidden>
+  <div id="pzmodal" class="pzmodal" hidden>
+  <div class="pzm-sheet">
+    <div class="pzm-top"><b>Parse a sentence</b><button id="pz_close" class="grey">✕</button></div>
+    <div class="pzm-scroll">
     <style>
-      #s9 .pz-sent{width:100%;min-height:64px;font-size:19px;line-height:1.6;background:var(--card);color:var(--fg);border:1px solid #d8cdb8;border-radius:12px;padding:12px;box-sizing:border-box;resize:vertical}
-      #s9 .pz-ref{margin:10px 0 4px}
-      #s9 .pz-ref summary{cursor:pointer;color:var(--voc);font-weight:600;font-size:14px}
-      #s9 .pz-refbody{font-size:13px;line-height:1.8;color:var(--fg);background:color-mix(in srgb,var(--voc) 8%,transparent);border-radius:10px;padding:10px 12px;margin-top:8px}
-      #s9 .pz-step{background:var(--card);border:1px solid #e4dcc9;border-radius:14px;padding:13px 14px;margin-top:12px}
-      #s9 .pz-h{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;margin-bottom:9px}
-      #s9 .pz-h small{font-weight:400;color:var(--mut);font-size:12px}
-      #s9 .pz-n{flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:var(--voc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
-      #s9 input,#s9 .pz-meaning{width:100%;font-size:16px;background:var(--bg,#fff);color:var(--fg);border:1px solid #d8cdb8;border-radius:9px;padding:10px;box-sizing:border-box}
-      #s9 input{margin-top:7px}
-      #s9 .pz-meaning{min-height:70px;line-height:1.5;resize:vertical}
-      #s9 .pz-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
-      #s9 .pz-chips button{background:transparent;border:1px solid var(--voc);color:var(--voc);border-radius:20px;padding:6px 13px;font-size:13px;cursor:pointer;box-shadow:none}
-      #s9 .pz-chips button.on{background:var(--voc);color:#fff}
-      #s9 .pz-zero{margin-top:7px;background:transparent;border:1px dashed var(--mut);color:var(--mut);border-radius:9px;padding:7px 12px;font-size:13px;cursor:pointer;box-shadow:none}
-      #s9 .pz-prow{display:flex;gap:6px;align-items:center;margin-top:7px}
-      #s9 .pz-prow select{flex:0 0 auto;font-size:16px;background:var(--bg,#fff);color:var(--fg);border:1px solid #d8cdb8;border-radius:9px;padding:9px 6px}
-      #s9 .pz-prow input{margin-top:0;flex:1;min-width:0}
-      #s9 .pz-prow .pz-x{flex:0 0 auto;background:none;border:none;color:#c58;font-size:16px;cursor:pointer;box-shadow:none;padding:4px 6px}
-      #s9 .pz-add{margin-top:9px;background:color-mix(in srgb,var(--voc) 14%,transparent);color:var(--voc);border:none;border-radius:9px;padding:9px 14px;font-size:14px;cursor:pointer;box-shadow:none}
-      #s9 .pz-actions{display:flex;gap:10px;margin-top:16px}
-      #s9 .pz-actions button{flex:1}
+      #pzmodal .pz-sent{width:100%;min-height:64px;font-size:19px;line-height:1.6;background:var(--card);color:var(--fg);border:1px solid #d8cdb8;border-radius:12px;padding:12px;box-sizing:border-box;resize:vertical}
+      #pzmodal .pz-ref{margin:10px 0 4px}
+      #pzmodal .pz-ref summary{cursor:pointer;color:var(--voc);font-weight:600;font-size:14px}
+      #pzmodal .pz-refbody{font-size:13px;line-height:1.8;color:var(--fg);background:color-mix(in srgb,var(--voc) 8%,transparent);border-radius:10px;padding:10px 12px;margin-top:8px}
+      #pzmodal .pz-step{background:var(--card);border:1px solid #e4dcc9;border-radius:14px;padding:13px 14px;margin-top:12px}
+      #pzmodal .pz-h{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;margin-bottom:9px}
+      #pzmodal .pz-h small{font-weight:400;color:var(--mut);font-size:12px}
+      #pzmodal .pz-n{flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:var(--voc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
+      #pzmodal input,#pzmodal .pz-meaning{width:100%;font-size:16px;background:var(--bg,#fff);color:var(--fg);border:1px solid #d8cdb8;border-radius:9px;padding:10px;box-sizing:border-box}
+      #pzmodal input{margin-top:7px}
+      #pzmodal .pz-meaning{min-height:70px;line-height:1.5;resize:vertical}
+      #pzmodal .pz-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+      #pzmodal .pz-chips button{background:transparent;border:1px solid var(--voc);color:var(--voc);border-radius:20px;padding:6px 13px;font-size:13px;cursor:pointer;box-shadow:none}
+      #pzmodal .pz-chips button.on{background:var(--voc);color:#fff}
+      #pzmodal .pz-zero{margin-top:7px;background:transparent;border:1px dashed var(--mut);color:var(--mut);border-radius:9px;padding:7px 12px;font-size:13px;cursor:pointer;box-shadow:none}
+      #pzmodal .pz-prow{display:flex;gap:6px;align-items:center;margin-top:7px}
+      #pzmodal .pz-prow select{flex:0 0 auto;font-size:16px;background:var(--bg,#fff);color:var(--fg);border:1px solid #d8cdb8;border-radius:9px;padding:9px 6px}
+      #pzmodal .pz-prow input{margin-top:0;flex:1;min-width:0}
+      #pzmodal .pz-prow .pz-x{flex:0 0 auto;background:none;border:none;color:#c58;font-size:16px;cursor:pointer;box-shadow:none;padding:4px 6px}
+      #pzmodal .pz-add{margin-top:9px;background:color-mix(in srgb,var(--voc) 14%,transparent);color:var(--voc);border:none;border-radius:9px;padding:9px 14px;font-size:14px;cursor:pointer;box-shadow:none}
+      #pzmodal .pz-actions{display:flex;gap:10px;margin-top:16px}
+      #pzmodal .pz-actions button{flex:1}
     </style>
-    <h2>Parse a sentence</h2>
     <p class="sub" style="color:var(--mut);margin:-4px 0 12px;font-size:14px">Work it down with Dolly's engine model — you fill each step, you reach the meaning.</p>
     <textarea id="pz_sent" class="pz-sent" placeholder="Paste or type a Japanese sentence…"></textarea>
     <details class="pz-ref"><summary>Particle cheat-sheet</summary>
@@ -709,7 +719,9 @@
       <textarea id="pz_meaning" class="pz-meaning" placeholder="read the picture back: [subject] does/is [engine], its cars… then your English"></textarea>
     </div>
     <div class="pz-actions"><button id="pz_copy">Copy parse</button><button id="pz_clear" class="grey">Clear</button></div>
-  </section>
+    </div>
+  </div>
+</div>
 </main>
 <footer>Unofficial. Not affiliated with WaniKani or Tofugu.<br>Everything runs in your browser. Your token only goes to WaniKani.</footer>
 
@@ -1410,13 +1422,13 @@ let cCards = [], cBuilt = null, cRes = [], cTimer = null, cSeq = 0;
 const cUpdate = () => { const ok = !!idx; $("c_body").hidden = !ok; $("c_wait").hidden = ok; };
 const PAGE_SUB = { enhance: "Add WaniKani mnemonics to a deck", create: "Build a new deck", breakdown: "Mine & break down vocab", library: "Your readers", known: "Everything you know", settings: "WaniKani · OCR · import" };
 function setMode(m) {
+  if (m === "parse") { document.body.classList.remove("menu-open"); if (typeof openParse === "function") openParse(); return; }
   document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
   document.body.classList.remove("menu-open");
   const known = m.indexOf("known") === 0; // known-add / known-vocab / known-kanji / known-radical
-  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings", parse = m === "parse";
+  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings";
   $("s1").hidden = !enhance; $("s3").hidden = !enhance;
   $("s4").hidden = !create; $("s5").hidden = !breakdown; $("s6").hidden = !library; $("s7").hidden = !settings; $("s8").hidden = !known;
-  $("s9").hidden = !parse;
   if (create) $("s4").querySelector(".num").textContent = "2";
   if (breakdown) $("s5").querySelector(".num").textContent = "2";
   // keep the Known group expanded + the right child highlighted when on a Known page
@@ -1426,7 +1438,6 @@ function setMode(m) {
   if (library && typeof libRender === "function") libRender();
   if (known) { kwView = m; if (typeof kwRender === "function") kwRender(); }
   if (settings && typeof blRender === "function") blRender();
-  if (parse && typeof parseInit === "function") parseInit();
 }
 document.querySelectorAll(".navitem[data-mode]").forEach(t => t.onclick = () => setMode(t.dataset.mode));
 document.querySelectorAll(".navparent[data-group]").forEach(p => p.onclick = () => { p.classList.toggle("open"); const sub = document.getElementById("navsub_" + p.dataset.group); if (sub) sub.classList.toggle("open", p.classList.contains("open")); });
@@ -2095,7 +2106,7 @@ $("c5_addsel").onclick = () => {
 
 // ---- Library: upload PDFs -> IndexedDB -> sort -> in-app reader ----
 const LIB_DB = "wk_library", LIB_STORE = "books", LEVELS = ["Start", "0", "1", "2", "3", "4", "5", "?"];
-let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1, rdBook = null, rdHash = "", rdTrans = null, rdTrOn = false, rdNoteOn = false, rdNoteTimer = null, rdPlanOn = false, rdPlanTimer = null, rdOcrMap = null;
+let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1, rdBook = null, rdHash = "", rdTrans = null, rdTrOn = false, rdNoteOn = false, rdNoteTimer = null, rdPlanOn = false, rdPlanTimer = null, rdOcrMap = null, rdSegs = [], rdPick = null;
 function libIdb() { return new Promise((res, rej) => { const r = indexedDB.open(LIB_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(LIB_STORE, { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function libPut(b) { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readwrite"); tx.objectStore(LIB_STORE).put(b); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
 async function libAll() { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readonly"); const q = tx.objectStore(LIB_STORE).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); }
@@ -2569,10 +2580,27 @@ async function updatePageText() {
   el.hidden = false;
   const p = rdPage, t = await pageTextFor(p);
   if (p !== rdPage) return;   // page changed while awaiting
-  el.innerHTML = `<div class="pt-bar"><span>Page ${p} text</span><div><button id="pt_parse">Parse \u25b8</button><button id="pt_copy">Copy</button></div></div>`
-    + (t ? `<div class="pt-body">${esc(t).replace(/\n/g, "<br>")}</div>` : '<div class="pt-empty">No text on this page.</div>');
-  const cb = $("pt_copy"); if (cb) cb.onclick = async () => { const ok = await copyText(t); cb.textContent = ok ? "Copied \u2713" : "Failed"; setTimeout(() => { const b = $("pt_copy"); if (b) b.textContent = "Copy"; }, 1200); };
-  const pb = $("pt_parse"); if (pb) pb.onclick = async () => { let sel = ""; try { sel = String(window.getSelection() || ""); } catch (e) {} await pzSeed(sel.trim() || t); $("rd_close").click(); setMode("parse"); };
+  rdSegs = t ? new TinySegmenter().segment(t) : [];
+  rdPick = new Set();
+  const body = t
+    ? `<div class="pt-body" id="pt_body">${rdSegs.map((s, i) => `<span class="pt-w" data-i="${i}">${esc(s)}</span>`).join("")}</div>`
+    : '<div class="pt-empty">No text on this page.</div>';
+  el.innerHTML = `<div class="pt-bar"><span id="pt_label">Page ${p} \u2014 tap or swipe words</span><div><button id="pt_parse">Parse \u25b8</button><button id="pt_copy">Copy</button></div></div>` + body;
+  bindPageText(t);
+}
+function pickedText() { return rdPick ? [...rdPick].sort((a, b) => a - b).map(i => rdSegs[i]).join("") : ""; }
+function updatePickLabel() { const l = $("pt_label"); if (l) l.textContent = (rdPick && rdPick.size) ? `${rdPick.size} word${rdPick.size > 1 ? "s" : ""} picked \u2014 Parse \u25b8` : "tap or swipe words"; }
+function bindPageText(fullText) {
+  const cb = $("pt_copy"); if (cb) cb.onclick = async () => { const ok = await copyText(pickedText() || fullText); cb.textContent = ok ? "Copied \u2713" : "Failed"; setTimeout(() => { const b = $("pt_copy"); if (b) b.textContent = "Copy"; }, 1200); };
+  const pb = $("pt_parse"); if (pb) pb.onclick = async () => { await pzSeed(pickedText() || fullText); openParse(); };
+  const body = $("pt_body"); if (!body) return;
+  let painting = false, mode = "on";
+  const apply = i => { if (i == null || isNaN(i)) return; mode === "on" ? rdPick.add(i) : rdPick.delete(i); const sp = body.querySelector(`.pt-w[data-i="${i}"]`); if (sp) sp.classList.toggle("on", rdPick.has(i)); updatePickLabel(); };
+  const idxAt = (x, y) => { const e = document.elementFromPoint(x, y); return (e && e.classList.contains("pt-w")) ? +e.dataset.i : null; };
+  body.addEventListener("pointerdown", e => { const w = e.target.closest(".pt-w"); if (!w) return; e.preventDefault(); try { w.setPointerCapture(e.pointerId); } catch (_) {} painting = true; const i = +w.dataset.i; mode = rdPick.has(i) ? "off" : "on"; apply(i); });
+  body.addEventListener("pointermove", e => { if (!painting) return; e.preventDefault(); apply(idxAt(e.clientX, e.clientY)); });
+  const end = () => { painting = false; };
+  body.addEventListener("pointerup", end); body.addEventListener("pointercancel", end);
 }
 
 async function openReader(id) {
@@ -3149,6 +3177,7 @@ function pzBind() {
   $("pz_zero").onclick = () => { pz.ga = "\u2205 (hidden \u2014 it / from context)"; $("pz_ga").value = pz.ga; pzSave(); };
   $("pz_addpart").onclick = () => { pz.parts.push({ p: "\u3092", phrase: "", role: "" }); pzSave(); pzRenderParts(); };
   $("pz_clear").onclick = () => { if (!confirm("Clear this parse?")) return; pz = PZ_BLANK(); pzFill(); pzSave(); };
+  if ($("pz_close")) $("pz_close").onclick = () => { $("pzmodal").hidden = true; };
   $("pz_copy").onclick = async () => {
     const L = ["Sentence: " + (pz.sent || "")];
     L.push("1. Engine: " + (pz.engine || "") + (pz.etype ? ` [${pz.etype}]` : "") + (pz.helpers ? ` + ${pz.helpers}` : ""));
@@ -3173,6 +3202,7 @@ async function pzSeed(text) {
   pz.sent = String(text || "").trim();
   try { await kvPut({ k: PZ_KEY, v: pz }); } catch (e) {}
 }
+function openParse() { document.body.classList.remove("menu-open"); const m = $("pzmodal"); if (m) { m.hidden = false; parseInit(); } }
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
 <script>
