@@ -206,6 +206,37 @@
   .rd-bar #rd_note { font-size:14px; padding:5px 10px; }
   .rd-bar #rd_note.on { background:#b9893f; color:#fff; }
   .rd-bar #rd_note.has::after { content:"•"; color:#f0c674; margin-left:1px; }
+  .rd-bar #rd_plan { font-size:13px; padding:5px 12px; }
+  .rd-bar #rd_plan.on { background:#6e4f93; color:#fff; }
+  #rd_planpanel { background:#201b15; padding:12px; border-top:2px solid #6e4f93; max-height:60vh; overflow:auto; color:#f0e9dc; }
+  .pl-note, .pl-empty { font-size:13px; opacity:.7; padding:4px 0; }
+  .pl-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; }
+  .pl-head b { font-size:15px; color:#cbb6e6; }
+  .pl-head span { font-size:12px; opacity:.8; }
+  .pl-steps { display:flex; flex-direction:column; gap:7px; margin-bottom:14px; }
+  .pl-step { display:flex; gap:10px; align-items:flex-start; text-align:left; width:100%; background:#2c261e; border:1px solid #4a4030; border-radius:10px; padding:9px 11px; color:#f0e9dc; cursor:pointer; }
+  .pl-step.done { background:#2a2630; border-color:#6e4f93; }
+  .pl-box { flex:none; width:24px; height:24px; border-radius:50%; background:#4a4030; color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; }
+  .pl-step.done .pl-box { background:#6e4f93; }
+  .pl-sx { display:flex; flex-direction:column; gap:2px; }
+  .pl-sx b { font-size:14px; }
+  .pl-sx small { font-size:12px; opacity:.78; line-height:1.35; }
+  .pl-sec { font-size:13px; font-weight:700; color:#cbb6e6; margin:4px 0 7px; }
+  .pl-sec small { font-weight:400; opacity:.65; }
+  .pl-flag { width:100%; background:#6e4f93; color:#fff; border:none; border-radius:9px; padding:9px; font-size:14px; cursor:pointer; margin-bottom:8px; }
+  .pl-bklist { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+  .pl-bk { display:flex; gap:7px; align-items:center; }
+  .pl-jump { flex:none; background:#3a3346; color:#cbb6e6; border:1px solid #6e4f93; border-radius:7px; padding:5px 9px; font-size:13px; cursor:pointer; }
+  .pl-bknote { flex:1; background:#2c261e; color:#f0e9dc; border:1px solid #4a4030; border-radius:7px; padding:7px 9px; font-size:16px; box-sizing:border-box; }
+  .pl-del { flex:none; background:none; border:none; color:#c58; font-size:15px; cursor:pointer; padding:4px 6px; }
+  .pl-miadd { display:flex; flex-direction:column; gap:6px; margin-bottom:10px; }
+  .pl-miadd textarea { width:100%; background:#2c261e; color:#f0e9dc; border:1px solid #4a4030; border-radius:8px; padding:9px; font-size:16px; resize:vertical; box-sizing:border-box; }
+  .pl-miadd button { align-self:flex-start; background:#6e4f93; color:#fff; border:none; border-radius:8px; padding:8px 16px; font-size:14px; cursor:pointer; }
+  .pl-milist { display:flex; flex-direction:column; gap:8px; }
+  .pl-mi { background:#2c261e; border:1px solid #4a4030; border-radius:9px; padding:9px 11px; }
+  .pl-mihead { display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; }
+  .pl-misent { font-size:15px; line-height:1.5; margin-bottom:4px; }
+  .pl-minote { font-size:13px; opacity:.8; line-height:1.4; }
   #rd_notepanel { background:#201b15; padding:11px 12px; border-top:2px solid #b9893f; max-height:48vh; overflow:auto; }
   #rd_notepanel textarea { width:100%; min-height:84px; background:#2c261e; color:#f0e9dc; border:1px solid #4a4030; border-radius:8px; padding:10px; font-size:16px; resize:vertical; box-sizing:border-box; }
   #rd_notepanel .rn-hint { color:#a79e8c; font-size:11px; margin:5px 0; min-height:13px; }
@@ -496,9 +527,10 @@
     <div id="lib_list"></div>
   </section>
   <div id="reader" hidden>
-    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><button id="rd_copy" class="grey" title="Copy full transcript">📋</button><button id="rd_note" class="grey">📝</button><button id="rd_tr" class="grey">EN</button><span id="rd_page"></span></div>
+    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><button id="rd_plan" class="grey">Plan</button><button id="rd_copy" class="grey" title="Copy full transcript">📋</button><button id="rd_note" class="grey">📝</button><button id="rd_tr" class="grey">EN</button><span id="rd_page"></span></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div id="rd_trans" hidden></div>
+    <div id="rd_planpanel" hidden></div>
     <div id="rd_notepanel" hidden><textarea id="rd_noteinput" placeholder="Your notes for this page… (typing bookmarks the page)"></textarea><div class="rn-hint" id="rd_notehint"></div><div id="rd_notelist" class="rn-list"></div></div>
     <div class="rd-nav"><button id="rd_prev">‹ Prev</button><button id="rd_next">Next ›</button></div>
   </div>
@@ -1984,7 +2016,7 @@ $("c5_addsel").onclick = () => {
 
 // ---- Library: upload PDFs -> IndexedDB -> sort -> in-app reader ----
 const LIB_DB = "wk_library", LIB_STORE = "books", LEVELS = ["Start", "0", "1", "2", "3", "4", "5", "?"];
-let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1, rdBook = null, rdHash = "", rdTrans = null, rdTrOn = false, rdNoteOn = false, rdNoteTimer = null;
+let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1, rdBook = null, rdHash = "", rdTrans = null, rdTrOn = false, rdNoteOn = false, rdNoteTimer = null, rdPlanOn = false, rdPlanTimer = null;
 function libIdb() { return new Promise((res, rej) => { const r = indexedDB.open(LIB_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(LIB_STORE, { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function libPut(b) { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readwrite"); tx.objectStore(LIB_STORE).put(b); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
 async function libAll() { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readonly"); const q = tx.objectStore(LIB_STORE).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); }
@@ -2388,10 +2420,61 @@ $("rd_noteinput").oninput = () => {
     catch (e) { $("rd_notehint").textContent = "Couldn't save."; }
   }, 500);
 };
+// --- Reading plan (per book) ---
+const PLAN_STEPS = {
+  light: [
+    { k: 1, t: "Cold read", d: "Whole book, no lookups. Flag a page when you lose the thread \u2014 keep moving." },
+    { k: 3, t: "Reread", d: "Read it again at speed. The flagged spots should flow now." }
+  ],
+  full: [
+    { k: 1, t: "Cold read", d: "Whole book, no lookups. Flag the pages that break \u2014 keep moving." },
+    { k: 2, t: "Parse the breaks", d: "Only the flagged pages. Find the \u304c, name the engine, give each particle its job. Translate only to confirm." },
+    { k: 3, t: "Cold reread", d: "Read the whole thing again at speed. Banks the gain." }
+  ]
+};
+function planLoop(level) { return (level === "Start" || level === "0" || level === "1") ? "light" : "full"; }
+function ensurePlan() { if (rdBook && !rdBook.plan) rdBook.plan = { pass: {}, breaks: [], mistakes: [] }; return rdBook ? rdBook.plan : null; }
+function savePlan() { if (!rdBook) return; clearTimeout(rdPlanTimer); rdPlanTimer = setTimeout(() => { libPut(rdBook).catch(() => {}); }, 400); }
+function updatePlanPanel() {
+  $("rd_plan").classList.toggle("on", rdPlanOn);
+  if (!rdPlanOn) { $("rd_planpanel").hidden = true; return; }
+  const panel = $("rd_planpanel"); panel.hidden = false;
+  if (!rdBook) { panel.innerHTML = '<div class="pl-note">Open a book to start a reading plan.</div>'; return; }
+  const plan = ensurePlan(), loop = planLoop(rdBook.level), steps = PLAN_STEPS[loop];
+  const doneN = steps.filter(s => plan.pass[s.k]).length;
+  const stepsH = steps.map((s, i) => `<button class="pl-step${plan.pass[s.k] ? " done" : ""}" data-k="${s.k}"><span class="pl-box">${plan.pass[s.k] ? "\u2713" : i + 1}</span><span class="pl-sx"><b>${esc(s.t)}</b><small>${esc(s.d)}</small></span></button>`).join("");
+  const breaks = (plan.breaks || []).slice().sort((a, b) => a.p - b.p);
+  const breaksH = breaks.length
+    ? breaks.map(b => `<div class="pl-bk"><button class="pl-jump" data-p="${b.p}">p${b.p}</button><input class="pl-bknote" data-p="${b.p}" value="${esc(b.note || "")}" placeholder="what broke?"><button class="pl-del pl-bkdel" data-p="${b.p}">\u2715</button></div>`).join("")
+    : '<div class="pl-empty">No flagged pages yet.</div>';
+  const mis = plan.mistakes || [];
+  const misH = mis.length
+    ? mis.map((m, i) => `<div class="pl-mi"><div class="pl-mihead"><button class="pl-jump" data-p="${m.p}">p${m.p}</button><button class="pl-del pl-midel" data-i="${i}">\u2715</button></div>${m.sentence ? `<div class="pl-misent">${esc(m.sentence)}</div>` : ""}${m.note ? `<div class="pl-minote">${esc(m.note)}</div>` : ""}</div>`).join("")
+    : '<div class="pl-empty">No misreads logged.</div>';
+  panel.innerHTML =
+    `<div class="pl-head"><b>${loop === "light" ? "Light loop" : "Full loop"}</b><span>Lv ${esc(rdBook.level || "?")} \u00b7 ${doneN}/${steps.length} done</span></div>`
+    + `<div class="pl-steps">${stepsH}</div>`
+    + `<div class="pl-sec">Flagged pages <small>(from cold read)</small></div>`
+    + `<button class="pl-flag" id="pl_flag">+ Flag page ${rdPage}</button>`
+    + `<div class="pl-bklist">${breaksH}</div>`
+    + `<div class="pl-sec">Misreads <small>(structure, not vocab)</small></div>`
+    + `<div class="pl-miadd"><textarea id="pl_sent" rows="2" placeholder="the sentence (p${rdPage})"></textarea><textarea id="pl_note" rows="2" placeholder="how you misparsed it"></textarea><button id="pl_add">Add misread</button></div>`
+    + `<div class="pl-milist">${misH}</div>`;
+  panel.querySelectorAll(".pl-step").forEach(el => el.onclick = () => { const k = +el.dataset.k; plan.pass[k] = !plan.pass[k]; savePlan(); updatePlanPanel(); });
+  panel.querySelectorAll(".pl-jump").forEach(el => el.onclick = () => { const p = +el.dataset.p; if (p >= 1 && p <= rdPages) { rdPage = p; renderPage(); } });
+  $("pl_flag").onclick = () => { if (!plan.breaks) plan.breaks = []; if (!plan.breaks.some(b => b.p === rdPage)) { plan.breaks.push({ p: rdPage, note: "" }); savePlan(); updatePlanPanel(); } };
+  panel.querySelectorAll(".pl-bknote").forEach(inp => inp.oninput = () => { const p = +inp.dataset.p, b = plan.breaks.find(x => x.p === p); if (b) { b.note = inp.value; savePlan(); } });
+  panel.querySelectorAll(".pl-bkdel").forEach(el => el.onclick = () => { const p = +el.dataset.p; plan.breaks = plan.breaks.filter(x => x.p !== p); savePlan(); updatePlanPanel(); });
+  panel.querySelectorAll(".pl-midel").forEach(el => el.onclick = () => { const i = +el.dataset.i; plan.mistakes.splice(i, 1); savePlan(); updatePlanPanel(); });
+  $("pl_add").onclick = () => { const s = $("pl_sent").value.trim(), n = $("pl_note").value.trim(); if (!s && !n) return; if (!plan.mistakes) plan.mistakes = []; plan.mistakes.push({ p: rdPage, sentence: s, note: n }); savePlan(); updatePlanPanel(); };
+}
+$("rd_plan").onclick = () => { rdPlanOn = !rdPlanOn; updatePlanPanel(); };
+
 async function openReader(id) {
   const b = await libGet(id); if (!b) return;
   rdTrOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true;
   rdNoteOn = false; $("rd_note").classList.remove("on"); $("rd_notepanel").hidden = true;
+  rdPlanOn = false; $("rd_plan").classList.remove("on"); $("rd_planpanel").hidden = true;
   await loadReaderTrans(b);
   $("reader").hidden = false; $("rd_title").textContent = b.name;
   try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; rdPage = 1; renderPage(); }
@@ -2408,10 +2491,11 @@ async function renderPage() {
   $("rd_prev").disabled = rdPage <= 1; $("rd_next").disabled = rdPage >= rdPages;
   updateTransPanel();
   updateNotePanel();
+  updatePlanPanel();
 }
 $("rd_prev").onclick = () => { if (rdPage > 1) { rdPage--; renderPage(); } };
 $("rd_next").onclick = () => { if (rdPage < rdPages) { rdPage++; renderPage(); } };
-$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdTrOn = false; rdNoteOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; $("rd_note").classList.remove("on", "has"); $("rd_notepanel").hidden = true; };
+$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdTrOn = false; rdNoteOn = false; rdPlanOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; $("rd_note").classList.remove("on", "has"); $("rd_notepanel").hidden = true; $("rd_plan").classList.remove("on"); $("rd_planpanel").hidden = true; };
 
 // ---- Settings: known words (IndexedDB) + Anki-deck import ----
 const SET_DB = "wk_settings";
