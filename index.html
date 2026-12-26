@@ -215,19 +215,19 @@
   .rd-bar #rd_over.on { background:#6e4f93; color:#fff; }
   #rd_overscrim { position:fixed; inset:0; z-index:129; background:rgba(0,0,0,.45); }
   #rd_overscrim[hidden] { display:none; }
-  #rd_overpanel { position:fixed; top:0; right:0; bottom:0; width:84%; max-width:340px; z-index:130; background:#201b15; color:#f0e9dc; transform:translateX(102%); transition:transform .3s cubic-bezier(.4,0,.2,1); overflow:auto; box-shadow:-4px 0 26px rgba(0,0,0,.5); }
+  #rd_overpanel { position:fixed; top:0; right:0; bottom:0; width:86%; max-width:360px; z-index:130; background:#17130f; color:#f3ece0; transform:translateX(102%); transition:transform .3s cubic-bezier(.4,0,.2,1); overflow:auto; box-shadow:-6px 0 30px rgba(0,0,0,.55); }
   #rd_overpanel.open { transform:translateX(0); }
-  #rd_overpanel .ov-top { display:flex; justify-content:space-between; align-items:center; padding:14px 14px 10px; position:sticky; top:0; background:#201b15; }
-  #rd_overpanel .ov-top b { font-size:16px; }
-  #rd_overpanel .ov-leg { display:flex; flex-wrap:wrap; gap:7px 13px; padding:0 14px 11px; font-size:11px; color:#a79e8c; }
-  #rd_overpanel .ov-leg span { display:flex; align-items:center; gap:4px; }
-  #rd_overpanel .ov-list { display:flex; flex-direction:column; padding:0 8px 24px; }
-  #rd_overpanel .ov-row { display:flex; align-items:center; gap:9px; text-align:left; width:100%; background:transparent; border:none; border-radius:9px; padding:10px 8px; color:#f0e9dc; cursor:pointer; box-shadow:none; }
-  #rd_overpanel .ov-row.cur { background:#2c2620; }
-  #rd_overpanel .ov-dot { flex:none; width:11px; height:11px; border-radius:50%; display:inline-block; }
-  #rd_overpanel .ov-p { flex:none; width:30px; font-weight:700; font-size:13px; color:#f0c674; }
-  #rd_overpanel .ov-lab { flex:none; font-size:12px; width:50px; }
-  #rd_overpanel .ov-note { flex:1; min-width:0; font-size:12px; opacity:.7; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #rd_overpanel .ov-top { display:flex; justify-content:space-between; align-items:center; padding:16px 16px 13px; position:sticky; top:0; background:#17130f; z-index:1; border-bottom:1px solid #2c2620; }
+  #rd_overpanel .ov-top b { font-size:18px; letter-spacing:.3px; }
+  #rd_overpanel .ov-leg { display:flex; flex-wrap:wrap; gap:6px; padding:13px 16px 4px; }
+  #rd_overpanel .ov-list { display:flex; flex-direction:column; gap:7px; padding:9px 12px 28px; }
+  #rd_overpanel .ov-row { display:flex; align-items:center; gap:11px; text-align:left; width:100%; background:#241f1a; border:1px solid #332c24; border-left:4px solid #3a332a; border-radius:12px; padding:11px 13px; color:#f3ece0; cursor:pointer; box-shadow:none; }
+  #rd_overpanel .ov-row.cur { background:#2e2820; border-color:#6e4f93; }
+  #rd_overpanel .ov-p { flex:none; min-width:28px; font-weight:800; font-size:15px; }
+  #rd_overpanel .ov-slot { flex:none; width:70px; }
+  #rd_overpanel .ov-note { flex:1; min-width:0; font-size:12.5px; opacity:.6; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #rd_overpanel .ov-pill { display:inline-block; padding:3px 11px; border-radius:999px; font-size:11.5px; font-weight:700; color:#fff; }
+  #rd_overpanel .ov-pill.sm { padding:4px 12px; font-size:12px; }
   #rd_notepanel { background:#201b15; padding:11px 12px; border-top:2px solid #b9893f; max-height:78vh; overflow:auto; }
   #rd_notepanel textarea { width:100%; min-height:300px; background:#2c261e; color:#f0e9dc; border:1px solid #4a4030; border-radius:8px; padding:12px; font-size:16px; line-height:1.5; resize:vertical; box-sizing:border-box; }
   #rd_notepanel .rn-hint { color:#a79e8c; font-size:11px; margin:5px 0; min-height:13px; }
@@ -2413,10 +2413,10 @@ async function doTranslate() {
 $("rd_tr").onclick = () => { rdTrOn = !rdTrOn; $("rd_tr").classList.toggle("on", rdTrOn); updateTransPanel(); updatePageText(); };
 // --- Per-page notes + confidence rating ---
 const RATE = [
-  { k: "blocker", t: "Blocker", c: "#c0392b" },
-  { k: "gist", t: "Gist", c: "#cf8a1e" },
-  { k: "good", t: "Good", c: "#2e9e57" },
-  { k: "easy", t: "Easy", c: "#3184c0" }
+  { k: "blocker", t: "Blocker", c: "#e24b4b" },
+  { k: "gist", t: "Gist", c: "#e0962f" },
+  { k: "good", t: "Good", c: "#34b96a" },
+  { k: "easy", t: "Easy", c: "#3b97dd" }
 ];
 const rateInfo = k => RATE.find(r => r.k === k) || null;
 const noteFor = p => (rdBook && rdBook.notes && rdBook.notes[p]) || "";
@@ -2457,12 +2457,12 @@ $("rd_noteinput").oninput = () => {
 // --- Overview sidebar: confidence rating + notes per page ---
 function renderOverview() {
   const panel = $("rd_overpanel"); if (!panel) return;
-  const leg = RATE.map(r => `<span><i class="ov-dot" style="background:${r.c}"></i>${r.t}</span>`).join("");
+  const leg = RATE.map(r => `<span class="ov-pill sm" style="background:${r.c}">${r.t}</span>`).join("");
   let rows = "";
   if (rdBook && rdPdf) {
     for (let p = 1; p <= rdPages; p++) {
       const ri = rateInfo(rateFor(p)), nt = noteFor(p).replace(/\s+/g, " ").trim();
-      rows += `<button class="ov-row${p === rdPage ? " cur" : ""}" data-p="${p}"><span class="ov-dot" style="background:${ri ? ri.c : "#4a4030"}"></span><span class="ov-p">p${p}</span><span class="ov-lab" style="color:${ri ? ri.c : "#8a7f6a"}">${ri ? ri.t : ""}</span><span class="ov-note">${esc(nt.slice(0, 50))}</span></button>`;
+      rows += `<button class="ov-row${p === rdPage ? " cur" : ""}" data-p="${p}"${ri ? ` style="border-left-color:${ri.c}"` : ""}><span class="ov-p">${p}</span><span class="ov-slot">${ri ? `<span class="ov-pill" style="background:${ri.c}">${ri.t}</span>` : ""}</span><span class="ov-note">${esc(nt.slice(0, 60))}</span></button>`;
     }
   } else rows = '<div style="padding:16px;opacity:.6;font-size:13px">Open a book to see its pages.</div>';
   panel.innerHTML = `<div class="ov-top"><b>Pages</b><button id="ov_close" class="grey">\u2715</button></div><div class="ov-leg">${leg}</div><div class="ov-list">${rows}</div>`;
