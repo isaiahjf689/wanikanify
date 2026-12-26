@@ -257,19 +257,22 @@
   #rd_pagetext { background:#1c1813; color:#efe7d9; border-top:2px solid #4a4030; max-height:40vh; overflow:auto; }
   #rd_pagetext .pt-bar { display:flex; justify-content:space-between; align-items:center; padding:8px 14px; position:sticky; top:0; background:#1c1813; }
   #rd_pagetext .pt-bar span { font-size:12px; opacity:.65; }
-  #rd_pagetext .pt-bar > div { display:flex; gap:7px; }
   #rd_pagetext #pt_copy { background:#6e4f93; color:#fff; border:none; border-radius:7px; padding:5px 13px; font-size:13px; cursor:pointer; }
-  #rd_pagetext #pt_parse { background:transparent; color:#cbb6e6; border:1px solid #6e4f93; border-radius:7px; padding:5px 11px; font-size:13px; cursor:pointer; }
   #rd_pagetext .pt-body { padding:2px 15px 16px; font-size:18px; line-height:2; -webkit-user-select:none; user-select:none; }
-  #rd_pagetext .pt-w { border-radius:5px; padding:3px 1px; cursor:pointer; touch-action:none; }
+  #rd_pagetext .pt-w { border-radius:5px; padding:3px 2px; cursor:pointer; }
   #rd_pagetext .pt-w.on { background:#6e4f93; color:#fff; }
   #rd_pagetext .pt-empty { padding:2px 15px 15px; font-size:13px; opacity:.6; }
-  .pzmodal { position:fixed; inset:0; z-index:200; background:rgba(0,0,0,.45); display:flex; align-items:flex-end; justify-content:center; }
-  .pzmodal[hidden] { display:none; }
-  .pzm-sheet { background:var(--card,#faf6ec); width:100%; max-width:620px; max-height:94vh; border-radius:18px 18px 0 0; display:flex; flex-direction:column; overflow:hidden; }
-  .pzm-top { display:flex; align-items:center; justify-content:space-between; padding:13px 16px; border-bottom:1px solid #e4dcc9; }
-  .pzm-top b { font-size:17px; color:var(--fg); }
-  .pzm-scroll { overflow:auto; padding:14px 16px 26px; }
+  #rd_dict { position:fixed; left:0; right:0; bottom:0; z-index:120; background:#201b15; color:#f0e9dc; border-top:2px solid #6e4f93; border-radius:16px 16px 0 0; box-shadow:0 -8px 30px rgba(0,0,0,.5); padding-bottom:18px; max-height:60vh; overflow:auto; }
+  #rd_dict[hidden] { display:none; }
+  #rd_dict .dk-top { display:flex; justify-content:space-between; align-items:center; padding:13px 16px; position:sticky; top:0; background:#201b15; }
+  #rd_dict .dk-top b { font-size:23px; }
+  #rd_dict .dk-body { padding:4px 16px 8px; }
+  #rd_dict .dk-helper { font-size:13px; color:#cbb6e6; margin-bottom:9px; }
+  #rd_dict .dk-word { font-size:21px; font-weight:700; }
+  #rd_dict .dk-rd { font-size:15px; opacity:.8; margin-left:7px; }
+  #rd_dict .dk-mean { font-size:16px; line-height:1.5; margin-top:4px; }
+  #rd_dict .dk-none { opacity:.7; font-size:14px; }
+  #rd_dict .dk-src { font-size:11px; opacity:.45; margin-top:12px; text-transform:uppercase; letter-spacing:.5px; }
   .rd-nav { display:flex; gap:10px; padding:12px; background:#2a241f; }
   .rd-nav button { flex:1; background:#6e4f93; }
   .rd-nav button:disabled { opacity:.35; }
@@ -392,7 +395,6 @@
   <div class="drawer-top"><span class="jp">メニュー</span>Wanikanki</div>
   <button class="navitem" data-mode="library"><b>Library</b><small>Your readers</small></button>
   <button class="navitem" data-mode="breakdown"><b>Breakdown</b><small>Mine &amp; break down vocab</small></button>
-  <button class="navitem" data-mode="parse"><b>Parse</b><small>Break a sentence down (Dolly)</small></button>
   <button class="navitem" data-mode="enhance"><b>Enhance</b><small>Add WK mnemonics to a deck</small></button>
   <button class="navitem" data-mode="create"><b>Create</b><small>New deck from words</small></button>
   <div class="navgroup">
@@ -564,6 +566,7 @@
     <div id="rd_planpanel" hidden></div>
     <div id="rd_notepanel" hidden><textarea id="rd_noteinput" placeholder="Your notes for this page… (typing bookmarks the page)"></textarea><div class="rn-hint" id="rd_notehint"></div><div id="rd_notelist" class="rn-list"></div></div>
     <div id="rd_pagetext" hidden></div>
+    <div id="rd_dict" hidden></div>
     <div class="rd-nav"><button id="rd_prev">‹ Prev</button><button id="rd_next">Next ›</button></div>
   </div>
 
@@ -665,63 +668,6 @@
       <div id="kw_list" class="kwfull"></div>
     </div>
   </section>
-  <div id="pzmodal" class="pzmodal" hidden>
-  <div class="pzm-sheet">
-    <div class="pzm-top"><b>Parse a sentence</b><button id="pz_close" class="grey">✕</button></div>
-    <div class="pzm-scroll">
-    <style>
-      #pzmodal .pz-sent{width:100%;min-height:64px;font-size:19px;line-height:1.6;background:var(--card);color:var(--fg);border:1px solid #d8cdb8;border-radius:12px;padding:12px;box-sizing:border-box;resize:vertical}
-      #pzmodal .pz-ref{margin:10px 0 4px}
-      #pzmodal .pz-ref summary{cursor:pointer;color:var(--voc);font-weight:600;font-size:14px}
-      #pzmodal .pz-refbody{font-size:13px;line-height:1.8;color:var(--fg);background:color-mix(in srgb,var(--voc) 8%,transparent);border-radius:10px;padding:10px 12px;margin-top:8px}
-      #pzmodal .pz-step{background:var(--card);border:1px solid #e4dcc9;border-radius:14px;padding:13px 14px;margin-top:12px}
-      #pzmodal .pz-h{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;margin-bottom:9px}
-      #pzmodal .pz-h small{font-weight:400;color:var(--mut);font-size:12px}
-      #pzmodal .pz-n{flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:var(--voc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
-      #pzmodal input,#pzmodal .pz-meaning{width:100%;font-size:16px;background:var(--bg,#fff);color:var(--fg);border:1px solid #d8cdb8;border-radius:9px;padding:10px;box-sizing:border-box}
-      #pzmodal input{margin-top:7px}
-      #pzmodal .pz-meaning{min-height:70px;line-height:1.5;resize:vertical}
-      #pzmodal .pz-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
-      #pzmodal .pz-chips button{background:transparent;border:1px solid var(--voc);color:var(--voc);border-radius:20px;padding:6px 13px;font-size:13px;cursor:pointer;box-shadow:none}
-      #pzmodal .pz-chips button.on{background:var(--voc);color:#fff}
-      #pzmodal .pz-zero{margin-top:7px;background:transparent;border:1px dashed var(--mut);color:var(--mut);border-radius:9px;padding:7px 12px;font-size:13px;cursor:pointer;box-shadow:none}
-      #pzmodal .pz-prow{display:flex;gap:6px;align-items:center;margin-top:7px}
-      #pzmodal .pz-prow select{flex:0 0 auto;font-size:16px;background:var(--bg,#fff);color:var(--fg);border:1px solid #d8cdb8;border-radius:9px;padding:9px 6px}
-      #pzmodal .pz-prow input{margin-top:0;flex:1;min-width:0}
-      #pzmodal .pz-prow .pz-x{flex:0 0 auto;background:none;border:none;color:#c58;font-size:16px;cursor:pointer;box-shadow:none;padding:4px 6px}
-      #pzmodal .pz-add{margin-top:9px;background:color-mix(in srgb,var(--voc) 14%,transparent);color:var(--voc);border:none;border-radius:9px;padding:9px 14px;font-size:14px;cursor:pointer;box-shadow:none}
-      #pzmodal .pz-actions{display:flex;gap:10px;margin-top:16px}
-      #pzmodal .pz-actions button{flex:1}
-    </style>
-    <p class="sub" style="color:var(--mut);margin:-4px 0 12px;font-size:14px">Work it down with Dolly's engine model — you fill each step, you reach the meaning.</p>
-    <textarea id="pz_sent" class="pz-sent" placeholder="Paste or type a Japanese sentence…"></textarea>
-    <details class="pz-ref"><summary>Cheat-sheet — particles &amp; polite forms</summary>
-      <div class="pz-refbody"><b>Particles</b><br>を — what? (object) · に — to where/whom (target, destination) · で — where it happens / by what means · へ — toward · と — with / and / "quote" · から — from · まで — up to · より — than · は — topic (the stage) · も — also · が — the subject, often hidden (∅)<br><br><b>Polite forms (ます / です)</b><br>Strip the helper off, parse the plain engine, read tense/mood off the end:<br>〜ます = does / will · 〜ました = did · 〜ません = doesn't · 〜ませんでした = didn't · 〜ましょう = let's · です = is (polite だ)<br>ます clips to the い-stem: 食べます→食べる · 行きます→行く · します→する · 来ます→来る</div>
-    </details>
-    <div class="pz-step"><div class="pz-h"><span class="pz-n">1</span>Engine <small>— the end of the sentence</small></div>
-      <input id="pz_engine" placeholder="the predicate at the end, e.g. 行く">
-      <div class="pz-chips" id="pz_etype"><button data-t="verb">Verb · does</button><button data-t="adj">Adjective · describes</button><button data-t="noun">Noun + だ · A is B</button></div>
-      <input id="pz_helpers" placeholder="helpers riding on it — ます / た / ている / たい / ましょう …">
-    </div>
-    <div class="pz-step"><div class="pz-h"><span class="pz-n">2</span>が-subject <small>— who/what does the engine</small></div>
-      <input id="pz_ga" placeholder="the subject"><button class="pz-zero" id="pz_zero">∅ it's hidden (zero-が)</button>
-    </div>
-    <div class="pz-step"><div class="pz-h"><span class="pz-n">3</span>は / も layer <small>— topic / also (not logical)</small></div>
-      <input id="pz_topic" placeholder="topic or も phrase + what logical particle it hides (optional)">
-    </div>
-    <div class="pz-step"><div class="pz-h"><span class="pz-n">4</span>Logical particles <small>— one question each</small></div>
-      <div id="pz_parts"></div><button class="pz-add" id="pz_addpart">+ Add particle</button>
-    </div>
-    <div class="pz-step"><div class="pz-h"><span class="pz-n">5</span>Modifiers <small>— white engines on nouns</small></div>
-      <input id="pz_mod" placeholder="what modifies what, e.g. いい → 天気 (optional)">
-    </div>
-    <div class="pz-step"><div class="pz-h"><span class="pz-n">6</span>Your meaning</div>
-      <textarea id="pz_meaning" class="pz-meaning" placeholder="read the picture back: [subject] does/is [engine], its cars… then your English"></textarea>
-    </div>
-    <div class="pz-actions"><button id="pz_copy">Copy parse</button><button id="pz_clear" class="grey">Clear</button></div>
-    </div>
-  </div>
-</div>
 </main>
 <footer>Unofficial. Not affiliated with WaniKani or Tofugu.<br>Everything runs in your browser. Your token only goes to WaniKani.</footer>
 
@@ -1422,7 +1368,6 @@ let cCards = [], cBuilt = null, cRes = [], cTimer = null, cSeq = 0;
 const cUpdate = () => { const ok = !!idx; $("c_body").hidden = !ok; $("c_wait").hidden = ok; };
 const PAGE_SUB = { enhance: "Add WaniKani mnemonics to a deck", create: "Build a new deck", breakdown: "Mine & break down vocab", library: "Your readers", known: "Everything you know", settings: "WaniKani · OCR · import" };
 function setMode(m) {
-  if (m === "parse") { document.body.classList.remove("menu-open"); if (typeof openParse === "function") openParse(); return; }
   document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
   document.body.classList.remove("menu-open");
   const known = m.indexOf("known") === 0; // known-add / known-vocab / known-kanji / known-radical
@@ -2106,7 +2051,7 @@ $("c5_addsel").onclick = () => {
 
 // ---- Library: upload PDFs -> IndexedDB -> sort -> in-app reader ----
 const LIB_DB = "wk_library", LIB_STORE = "books", LEVELS = ["Start", "0", "1", "2", "3", "4", "5", "?"];
-let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1, rdBook = null, rdHash = "", rdTrans = null, rdTrOn = false, rdNoteOn = false, rdNoteTimer = null, rdPlanOn = false, rdPlanTimer = null, rdOcrMap = null, rdSegs = [], rdPick = null;
+let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1, rdBook = null, rdHash = "", rdTrans = null, rdTrOn = false, rdNoteOn = false, rdNoteTimer = null, rdPlanOn = false, rdPlanTimer = null, rdOcrMap = null, rdSegs = [];
 function libIdb() { return new Promise((res, rej) => { const r = indexedDB.open(LIB_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(LIB_STORE, { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function libPut(b) { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readwrite"); tx.objectStore(LIB_STORE).put(b); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
 async function libAll() { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readonly"); const q = tx.objectStore(LIB_STORE).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); }
@@ -2576,31 +2521,66 @@ async function pageTextFor(p) {
 }
 async function updatePageText() {
   const el = $("rd_pagetext"); if (!el) return;
+  const dk = $("rd_dict"); if (dk) dk.hidden = true;
   if (rdTrOn || rdNoteOn || rdPlanOn || !rdPdf) { el.hidden = true; return; }   // a panel is open — the transcript yields to it
   el.hidden = false;
   const p = rdPage, t = await pageTextFor(p);
   if (p !== rdPage) return;   // page changed while awaiting
   rdSegs = t ? new TinySegmenter().segment(t) : [];
-  rdPick = new Set();
   const body = t
     ? `<div class="pt-body" id="pt_body">${rdSegs.map((s, i) => `<span class="pt-w" data-i="${i}">${esc(s)}</span>`).join("")}</div>`
     : '<div class="pt-empty">No text on this page.</div>';
-  el.innerHTML = `<div class="pt-bar"><span id="pt_label">Page ${p} \u2014 tap or swipe words</span><div><button id="pt_parse">Parse \u25b8</button><button id="pt_copy">Copy</button></div></div>` + body;
-  bindPageText(t);
+  el.innerHTML = `<div class="pt-bar"><span>Page ${p} \u2014 tap a word</span><button id="pt_copy">Copy</button></div>` + body;
+  const cb = $("pt_copy"); if (cb) cb.onclick = async () => { const ok = await copyText(t); cb.textContent = ok ? "Copied \u2713" : "Failed"; setTimeout(() => { const b = $("pt_copy"); if (b) b.textContent = "Copy"; }, 1200); };
+  const bodyEl = $("pt_body");
+  if (bodyEl) bodyEl.querySelectorAll(".pt-w").forEach(w => w.onclick = () => { bodyEl.querySelectorAll(".pt-w.on").forEach(x => x.classList.remove("on")); w.classList.add("on"); showDict(rdSegs[+w.dataset.i]); });
 }
-function pickedText() { return rdPick ? [...rdPick].sort((a, b) => a - b).map(i => rdSegs[i]).join("") : ""; }
-function updatePickLabel() { const l = $("pt_label"); if (l) l.textContent = (rdPick && rdPick.size) ? `${rdPick.size} word${rdPick.size > 1 ? "s" : ""} picked \u2014 Parse \u25b8` : "tap or swipe words"; }
-function bindPageText(fullText) {
-  const cb = $("pt_copy"); if (cb) cb.onclick = async () => { const ok = await copyText(pickedText() || fullText); cb.textContent = ok ? "Copied \u2713" : "Failed"; setTimeout(() => { const b = $("pt_copy"); if (b) b.textContent = "Copy"; }, 1200); };
-  const pb = $("pt_parse"); if (pb) pb.onclick = async () => { await pzSeed(pickedText() || fullText); openParse(); };
-  const body = $("pt_body"); if (!body) return;
-  let painting = false, mode = "on";
-  const apply = i => { if (i == null || isNaN(i)) return; mode === "on" ? rdPick.add(i) : rdPick.delete(i); const sp = body.querySelector(`.pt-w[data-i="${i}"]`); if (sp) sp.classList.toggle("on", rdPick.has(i)); updatePickLabel(); };
-  const idxAt = (x, y) => { const e = document.elementFromPoint(x, y); return (e && e.classList.contains("pt-w")) ? +e.dataset.i : null; };
-  body.addEventListener("pointerdown", e => { const w = e.target.closest(".pt-w"); if (!w) return; e.preventDefault(); try { w.setPointerCapture(e.pointerId); } catch (_) {} painting = true; const i = +w.dataset.i; mode = rdPick.has(i) ? "off" : "on"; apply(i); });
-  body.addEventListener("pointermove", e => { if (!painting) return; e.preventDefault(); apply(idxAt(e.clientX, e.clientY)); });
-  const end = () => { painting = false; };
-  body.addEventListener("pointerup", end); body.addEventListener("pointercancel", end);
+// --- Tap-a-word dictionary lookup (with polite-helper detection) ---
+function politeHelper(w) {
+  const sufs = [["ませんでした", "past negative \u00b7 polite"], ["ましょう", "let's (volitional)"], ["ません", "negative \u00b7 polite"], ["ました", "past \u00b7 polite"], ["まして", "te-form \u00b7 polite"], ["ます", "polite (non-past)"], ["でした", "was (polite \u3060)"], ["です", "is (polite \u3060)"]];
+  for (const [suf, label] of sufs) if (w.length > suf.length && w.endsWith(suf)) return { label, stem: w.slice(0, -suf.length), copula: suf === "です" || suf === "でした" };
+  if (w === "です") return { label: "is (polite \u3060)", stem: "", copula: true };
+  if (w === "でした") return { label: "was (polite \u3060)", stem: "", copula: true };
+  return null;
+}
+function stemCands(stem) {
+  if (!stem) return [];
+  if (stem === "し") return ["する"];
+  if (stem === "き" || stem === "来") return ["来る", "くる"];
+  const last = stem.slice(-1), iU = { "い": "う", "き": "く", "ぎ": "ぐ", "し": "す", "ち": "つ", "に": "ぬ", "び": "ぶ", "み": "む", "り": "る" };
+  const c = [stem + "る"];
+  if (iU[last]) c.push(stem.slice(0, -1) + iU[last]);
+  return c;
+}
+async function lookupWord(surf) {
+  const h = politeHelper(surf), helper = h ? h.label : "";
+  let cands = [];
+  if (h && !h.copula) cands = stemCands(h.stem);
+  else if (h && h.copula && h.stem) cands = [h.stem];
+  cands.push(surf);
+  for (const c of cands) {
+    const v = idx && idx.vocab && idx.vocab.get(c);
+    if (v) return { helper, dict: v.chars || c, reading: (v.readings && v.readings[0] && (v.readings[0].reading || v.readings[0])) || "", meaning: (v.meanings || []).slice(0, 4).join(", "), src: "WaniKani" };
+    if (c.length === 1 && idx && idx.kanji && idx.kanji.get(c)) { const k = idx.kanji.get(c), pr = (k.readings || []).find(r => r.primary) || (k.readings || [])[0]; return { helper, dict: c, reading: pr ? (pr.reading || pr) : "", meaning: (k.meanings || []).slice(0, 3).join(", "), src: "WaniKani" }; }
+  }
+  for (const c of cands) {
+    try { const ws = await jotoba(c); if (ws && ws.length) { const m = mapWord(ws[0]); return { helper, dict: m.word || c, reading: m.reading || "", meaning: m.meaning || "", src: "dictionary" }; } } catch (e) {}
+  }
+  return { helper, dict: surf, reading: "", meaning: "", src: "none" };
+}
+async function showDict(surf) {
+  const el = $("rd_dict"); if (!el) return;
+  const close = () => { el.hidden = true; const b = $("pt_body"); if (b) b.querySelectorAll(".pt-w.on").forEach(x => x.classList.remove("on")); };
+  el.hidden = false;
+  el.innerHTML = `<div class="dk-top"><b>${esc(surf)}</b><button id="dk_close" class="grey">\u2715</button></div><div class="dk-body">Looking up\u2026</div>`;
+  $("dk_close").onclick = close;
+  const r = await lookupWord(surf);
+  const dictLine = r.meaning
+    ? `<div class="dk-dict"><span class="dk-word">${esc(r.dict)}</span>${(r.reading && r.reading !== r.dict) ? ` <span class="dk-rd">${esc(r.reading)}</span>` : ""}</div><div class="dk-mean">${esc(r.meaning)}</div>`
+    : '<div class="dk-mean dk-none">No dictionary match \u2014 try the plain (dictionary) form.</div>';
+  el.innerHTML = `<div class="dk-top"><b>${esc(surf)}</b><button id="dk_close" class="grey">\u2715</button></div>`
+    + `<div class="dk-body">${r.helper ? `<div class="dk-helper">\u3008helper\u3009 ${esc(r.helper)}</div>` : ""}${dictLine}${(r.src && r.src !== "none") ? `<div class="dk-src">${esc(r.src)}</div>` : ""}</div>`;
+  $("dk_close").onclick = close;
 }
 
 async function openReader(id) {
@@ -2629,7 +2609,7 @@ async function renderPage() {
 }
 $("rd_prev").onclick = () => { if (rdPage > 1) { rdPage--; renderPage(); } };
 $("rd_next").onclick = () => { if (rdPage < rdPages) { rdPage++; renderPage(); } };
-$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdOcrMap = null; rdTrOn = false; rdNoteOn = false; rdPlanOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; $("rd_note").classList.remove("on", "has"); $("rd_notepanel").hidden = true; $("rd_plan").classList.remove("on"); $("rd_planpanel").hidden = true; $("rd_pagetext").hidden = true; };
+$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdOcrMap = null; rdTrOn = false; rdNoteOn = false; rdPlanOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; $("rd_note").classList.remove("on", "has"); $("rd_notepanel").hidden = true; $("rd_plan").classList.remove("on"); $("rd_planpanel").hidden = true; $("rd_pagetext").hidden = true; $("rd_dict").hidden = true; };
 
 // ---- Settings: known words (IndexedDB) + Anki-deck import ----
 const SET_DB = "wk_settings";
@@ -3146,63 +3126,6 @@ if ($("rd_copy")) $("rd_copy").onclick = async () => {
   setTimeout(() => { btn.textContent = orig; }, 1500);
 };
 
-// --- Parse workbench (Dolly engine model, self-guided) ---
-const PZ_KEY = "parse_scratch";
-const PZ_BLANK = () => ({ sent: "", engine: "", etype: "", helpers: "", ga: "", topic: "", parts: [], mod: "", meaning: "" });
-let pz = PZ_BLANK(), pzTimer = null, pzBound = false;
-function pzSave() { clearTimeout(pzTimer); pzTimer = setTimeout(() => { kvPut({ k: PZ_KEY, v: pz }).catch(() => {}); }, 350); }
-function pzRenderParts() {
-  const box = $("pz_parts"); if (!box) return;
-  const opts = ["\u3092", "\u306b", "\u3067", "\u3078", "\u3068", "\u304b\u3089", "\u307e\u3067", "\u3088\u308a", "\u304c"];
-  box.innerHTML = pz.parts.map((r, i) =>
-    `<div class="pz-prow"><select data-i="${i}">${opts.map(o => `<option ${o === r.p ? "selected" : ""}>${o}</option>`).join("")}</select>`
-    + `<input data-i="${i}" data-f="phrase" value="${esc(r.phrase || "")}" placeholder="phrase">`
-    + `<input data-i="${i}" data-f="role" value="${esc(r.role || "")}" placeholder="its one question / role">`
-    + `<button class="pz-x" data-i="${i}" aria-label="remove">\u2715</button></div>`).join("");
-  box.querySelectorAll("select[data-i]").forEach(s => s.onchange = () => { pz.parts[+s.dataset.i].p = s.value; pzSave(); });
-  box.querySelectorAll("input[data-i]").forEach(inp => inp.oninput = () => { pz.parts[+inp.dataset.i][inp.dataset.f] = inp.value; pzSave(); });
-  box.querySelectorAll(".pz-x").forEach(b => b.onclick = () => { pz.parts.splice(+b.dataset.i, 1); pzSave(); pzRenderParts(); });
-}
-function pzFill() {
-  $("pz_sent").value = pz.sent || ""; $("pz_engine").value = pz.engine || ""; $("pz_helpers").value = pz.helpers || "";
-  $("pz_ga").value = pz.ga || ""; $("pz_topic").value = pz.topic || ""; $("pz_mod").value = pz.mod || ""; $("pz_meaning").value = pz.meaning || "";
-  $("pz_etype").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === pz.etype));
-  pzRenderParts();
-}
-function pzBind() {
-  if (pzBound) return; pzBound = true;
-  const map = { pz_sent: "sent", pz_engine: "engine", pz_helpers: "helpers", pz_ga: "ga", pz_topic: "topic", pz_mod: "mod", pz_meaning: "meaning" };
-  for (const id in map) $(id).oninput = () => { pz[map[id]] = $(id).value; pzSave(); };
-  $("pz_etype").querySelectorAll("button").forEach(b => b.onclick = () => { pz.etype = pz.etype === b.dataset.t ? "" : b.dataset.t; pzFill(); pzSave(); });
-  $("pz_zero").onclick = () => { pz.ga = "\u2205 (hidden \u2014 it / from context)"; $("pz_ga").value = pz.ga; pzSave(); };
-  $("pz_addpart").onclick = () => { pz.parts.push({ p: "\u3092", phrase: "", role: "" }); pzSave(); pzRenderParts(); };
-  $("pz_clear").onclick = () => { if (!confirm("Clear this parse?")) return; pz = PZ_BLANK(); pzFill(); pzSave(); };
-  if ($("pz_close")) $("pz_close").onclick = () => { $("pzmodal").hidden = true; };
-  $("pz_copy").onclick = async () => {
-    const L = ["Sentence: " + (pz.sent || "")];
-    L.push("1. Engine: " + (pz.engine || "") + (pz.etype ? ` [${pz.etype}]` : "") + (pz.helpers ? ` + ${pz.helpers}` : ""));
-    L.push("2. \u304c-subject: " + (pz.ga || ""));
-    if (pz.topic) L.push("3. \u306f/\u3082: " + pz.topic);
-    if (pz.parts.length) L.push("4. Particles:\n" + pz.parts.map(r => `   ${r.p} ${r.phrase || ""} \u2014 ${r.role || ""}`).join("\n"));
-    if (pz.mod) L.push("5. Modifiers: " + pz.mod);
-    if (pz.meaning) L.push("6. Meaning: " + pz.meaning);
-    const ok = await copyText(L.join("\n")), b = $("pz_copy"), o = b.textContent;
-    b.textContent = ok ? "Copied \u2713" : "Failed"; setTimeout(() => { b.textContent = o; }, 1200);
-  };
-}
-async function parseInit() {
-  pzBind();
-  try { const r = await kvGet(PZ_KEY); if (r && r.v) pz = Object.assign(PZ_BLANK(), r.v); } catch (e) {}
-  if (!Array.isArray(pz.parts)) pz.parts = [];
-  pzFill();
-}
-async function pzSeed(text) {
-  try { const r = await kvGet(PZ_KEY); if (r && r.v) pz = Object.assign(PZ_BLANK(), r.v); } catch (e) {}
-  if (!Array.isArray(pz.parts)) pz.parts = [];
-  pz.sent = String(text || "").trim();
-  try { await kvPut({ k: PZ_KEY, v: pz }); } catch (e) {}
-}
-function openParse() { document.body.classList.remove("menu-open"); const m = $("pzmodal"); if (m) { m.hidden = false; parseInit(); } }
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
 <script>
