@@ -208,39 +208,26 @@
   .rd-bar #rd_note.has::after { content:"•"; color:#f0c674; margin-left:1px; }
   .rd-bar #rd_plan { font-size:13px; padding:5px 12px; }
   .rd-bar #rd_plan.on { background:#6e4f93; color:#fff; }
-  #rd_planpanel { background:#201b15; padding:12px; border-top:2px solid #6e4f93; max-height:60vh; overflow:auto; color:#f0e9dc; }
-  .pl-note, .pl-empty { font-size:13px; opacity:.7; padding:4px 0; }
-  .pl-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; }
-  .pl-head b { font-size:15px; color:#cbb6e6; }
-  .pl-head span { font-size:12px; opacity:.8; }
-  .pl-loop { display:flex; gap:0; border:1px solid #6e4f93; border-radius:9px; overflow:hidden; }
-  .pl-loopbtn { background:#2c261e; color:#cbb6e6; border:none; padding:6px 16px; font-size:13px; cursor:pointer; }
-  .pl-loopbtn.on { background:#6e4f93; color:#fff; }
-  .pl-loopdesc { font-size:12px; opacity:.7; margin:-4px 0 12px; }
-  .pl-steps { display:flex; flex-direction:column; gap:7px; margin-bottom:14px; }
-  .pl-step { display:flex; gap:10px; align-items:flex-start; text-align:left; width:100%; background:#2c261e; border:1px solid #4a4030; border-radius:10px; padding:9px 11px; color:#f0e9dc; cursor:pointer; }
-  .pl-step.done { background:#2a2630; border-color:#6e4f93; }
-  .pl-box { flex:none; width:24px; height:24px; border-radius:50%; background:#4a4030; color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; }
-  .pl-step.done .pl-box { background:#6e4f93; }
-  .pl-sx { display:flex; flex-direction:column; gap:2px; }
-  .pl-sx b { font-size:14px; }
-  .pl-sx small { font-size:12px; opacity:.78; line-height:1.35; }
-  .pl-sec { font-size:13px; font-weight:700; color:#cbb6e6; margin:4px 0 7px; }
-  .pl-sec small { font-weight:400; opacity:.65; }
-  .pl-flag { width:100%; background:#6e4f93; color:#fff; border:none; border-radius:9px; padding:9px; font-size:14px; cursor:pointer; margin-bottom:8px; }
-  .pl-bklist { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
-  .pl-bk { display:flex; gap:7px; align-items:center; }
-  .pl-jump { flex:none; background:#3a3346; color:#cbb6e6; border:1px solid #6e4f93; border-radius:7px; padding:5px 9px; font-size:13px; cursor:pointer; }
-  .pl-bknote { flex:1; background:#2c261e; color:#f0e9dc; border:1px solid #4a4030; border-radius:7px; padding:7px 9px; font-size:16px; box-sizing:border-box; }
-  .pl-del { flex:none; background:none; border:none; color:#c58; font-size:15px; cursor:pointer; padding:4px 6px; }
-  .pl-miadd { display:flex; flex-direction:column; gap:6px; margin-bottom:10px; }
-  .pl-miadd textarea { width:100%; background:#2c261e; color:#f0e9dc; border:1px solid #4a4030; border-radius:8px; padding:9px; font-size:16px; resize:vertical; box-sizing:border-box; }
-  .pl-miadd button { align-self:flex-start; background:#6e4f93; color:#fff; border:none; border-radius:8px; padding:8px 16px; font-size:14px; cursor:pointer; }
-  .pl-milist { display:flex; flex-direction:column; gap:8px; }
-  .pl-mi { background:#2c261e; border:1px solid #4a4030; border-radius:9px; padding:9px 11px; }
-  .pl-mihead { display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; }
-  .pl-misent { font-size:15px; line-height:1.5; margin-bottom:4px; }
-  .pl-minote { font-size:13px; opacity:.8; line-height:1.4; }
+  .rn-rate { display:flex; gap:6px; margin-bottom:9px; }
+  .rn-chip { flex:1; background:#2c261e; color:#cbbfa8; border:1px solid var(--rc,#4a4030); border-radius:8px; padding:8px 4px; font-size:13px; cursor:pointer; }
+  .rn-chip.on { background:var(--rc); color:#fff; border-color:var(--rc); font-weight:700; }
+  .rd-bar #rd_over { font-size:13px; padding:5px 11px; }
+  .rd-bar #rd_over.on { background:#6e4f93; color:#fff; }
+  #rd_overscrim { position:fixed; inset:0; z-index:129; background:rgba(0,0,0,.45); }
+  #rd_overscrim[hidden] { display:none; }
+  #rd_overpanel { position:fixed; top:0; right:0; bottom:0; width:84%; max-width:340px; z-index:130; background:#201b15; color:#f0e9dc; transform:translateX(102%); transition:transform .3s cubic-bezier(.4,0,.2,1); overflow:auto; box-shadow:-4px 0 26px rgba(0,0,0,.5); }
+  #rd_overpanel.open { transform:translateX(0); }
+  #rd_overpanel .ov-top { display:flex; justify-content:space-between; align-items:center; padding:14px 14px 10px; position:sticky; top:0; background:#201b15; }
+  #rd_overpanel .ov-top b { font-size:16px; }
+  #rd_overpanel .ov-leg { display:flex; flex-wrap:wrap; gap:7px 13px; padding:0 14px 11px; font-size:11px; color:#a79e8c; }
+  #rd_overpanel .ov-leg span { display:flex; align-items:center; gap:4px; }
+  #rd_overpanel .ov-list { display:flex; flex-direction:column; padding:0 8px 24px; }
+  #rd_overpanel .ov-row { display:flex; align-items:center; gap:9px; text-align:left; width:100%; background:transparent; border:none; border-radius:9px; padding:10px 8px; color:#f0e9dc; cursor:pointer; box-shadow:none; }
+  #rd_overpanel .ov-row.cur { background:#2c2620; }
+  #rd_overpanel .ov-dot { flex:none; width:11px; height:11px; border-radius:50%; display:inline-block; }
+  #rd_overpanel .ov-p { flex:none; width:30px; font-weight:700; font-size:13px; color:#f0c674; }
+  #rd_overpanel .ov-lab { flex:none; font-size:12px; width:50px; }
+  #rd_overpanel .ov-note { flex:1; min-width:0; font-size:12px; opacity:.7; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #rd_notepanel { background:#201b15; padding:11px 12px; border-top:2px solid #b9893f; max-height:48vh; overflow:auto; }
   #rd_notepanel textarea { width:100%; min-height:84px; background:#2c261e; color:#f0e9dc; border:1px solid #4a4030; border-radius:8px; padding:10px; font-size:16px; resize:vertical; box-sizing:border-box; }
   #rd_notepanel .rn-hint { color:#a79e8c; font-size:11px; margin:5px 0; min-height:13px; }
@@ -560,11 +547,12 @@
     <div id="lib_list"></div>
   </section>
   <div id="reader" hidden>
-    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><button id="rd_plan" class="grey">Plan</button><button id="rd_copy" class="grey" title="Copy full transcript">📋</button><button id="rd_note" class="grey">📝</button><button id="rd_tr" class="grey">EN</button><span id="rd_page"></span></div>
+    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><button id="rd_over" class="grey">Pages</button><button id="rd_copy" class="grey" title="Copy full transcript">📋</button><button id="rd_note" class="grey">📝</button><button id="rd_tr" class="grey">EN</button><span id="rd_page"></span></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div id="rd_trans" hidden></div>
-    <div id="rd_planpanel" hidden></div>
-    <div id="rd_notepanel" hidden><textarea id="rd_noteinput" placeholder="Your notes for this page… (typing bookmarks the page)"></textarea><div class="rn-hint" id="rd_notehint"></div><div id="rd_notelist" class="rn-list"></div></div>
+    <div id="rd_notepanel" hidden><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div>
+    <div id="rd_overscrim" hidden></div>
+    <div id="rd_overpanel"></div>
     <div id="rd_pagetext" hidden></div>
     <div id="rd_dict" hidden></div>
     <div class="rd-nav"><button id="rd_prev">‹ Prev</button><button id="rd_next">Next ›</button></div>
@@ -2051,7 +2039,7 @@ $("c5_addsel").onclick = () => {
 
 // ---- Library: upload PDFs -> IndexedDB -> sort -> in-app reader ----
 const LIB_DB = "wk_library", LIB_STORE = "books", LEVELS = ["Start", "0", "1", "2", "3", "4", "5", "?"];
-let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1, rdBook = null, rdHash = "", rdTrans = null, rdTrOn = false, rdNoteOn = false, rdNoteTimer = null, rdPlanOn = false, rdPlanTimer = null, rdOcrMap = null, rdSegs = [];
+let libBooks = [], rdPdf = null, rdPage = 1, rdPages = 1, rdBook = null, rdHash = "", rdTrans = null, rdTrOn = false, rdNoteOn = false, rdNoteTimer = null, rdOverOn = false, rdSaveTimer = null, rdOcrMap = null, rdSegs = [];
 function libIdb() { return new Promise((res, rej) => { const r = indexedDB.open(LIB_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(LIB_STORE, { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function libPut(b) { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readwrite"); tx.objectStore(LIB_STORE).put(b); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
 async function libAll() { const db = await libIdb(); return new Promise((res, rej) => { const tx = db.transaction(LIB_STORE, "readonly"); const q = tx.objectStore(LIB_STORE).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); }
@@ -2423,88 +2411,68 @@ async function doTranslate() {
   } catch (e) { console.error(e); $("rd_trans").innerHTML = '<span class="tr-note" style="color:#f0a">Translation failed: ' + esc(e.message) + '</span>'; }
 }
 $("rd_tr").onclick = () => { rdTrOn = !rdTrOn; $("rd_tr").classList.toggle("on", rdTrOn); updateTransPanel(); updatePageText(); };
-// --- Per-page notes / bookmarks ---
+// --- Per-page notes + confidence rating ---
+const RATE = [
+  { k: "blocker", t: "Blocker", c: "#c0392b" },
+  { k: "gist", t: "Gist", c: "#cf8a1e" },
+  { k: "good", t: "Good", c: "#2e9e57" },
+  { k: "easy", t: "Easy", c: "#3184c0" }
+];
+const rateInfo = k => RATE.find(r => r.k === k) || null;
 const noteFor = p => (rdBook && rdBook.notes && rdBook.notes[p]) || "";
-function updateNoteBtn() { $("rd_note").classList.toggle("has", !!noteFor(rdPage).trim()); }
-function renderNoteList() {
-  const n = (rdBook && rdBook.notes) || {};
-  const pages = Object.keys(n).map(Number).filter(p => n[p] && String(n[p]).trim()).sort((a, b) => a - b);
-  if (!pages.length) { $("rd_notelist").innerHTML = '<div class="rn-empty">No bookmarks yet — type a note and this page is bookmarked.</div>'; return; }
-  $("rd_notelist").innerHTML = `<div class="rn-head">Bookmarks (${pages.length})</div>` + pages.map(p => `<button class="rn-item${p === rdPage ? " cur" : ""}" data-p="${p}"><b>p${p}</b><span>${esc(String(n[p]).replace(/\s+/g, " ").slice(0, 60))}</span></button>`).join("");
-  $("rd_notelist").querySelectorAll(".rn-item").forEach(b => b.onclick = () => { rdPage = +b.dataset.p; renderPage(); });
+const rateFor = p => (rdBook && rdBook.ratings && rdBook.ratings[p]) || "";
+function updateNoteBtn() { $("rd_note").classList.toggle("has", !!noteFor(rdPage).trim() || !!rateFor(rdPage)); }
+function saveBook() { if (!rdBook) return; clearTimeout(rdSaveTimer); rdSaveTimer = setTimeout(() => { libPut(rdBook).catch(() => {}); }, 400); }
+function renderRateChips() {
+  const box = $("rd_rate"); if (!box) return;
+  const cur = rateFor(rdPage);
+  box.innerHTML = RATE.map(r => `<button class="rn-chip${cur === r.k ? " on" : ""}" data-k="${r.k}" style="--rc:${r.c}">${r.t}</button>`).join("");
+  box.querySelectorAll(".rn-chip").forEach(b => b.onclick = () => {
+    if (!rdBook) return; if (!rdBook.ratings) rdBook.ratings = {};
+    if (rdBook.ratings[rdPage] === b.dataset.k) delete rdBook.ratings[rdPage]; else rdBook.ratings[rdPage] = b.dataset.k;
+    saveBook(); renderRateChips(); updateNoteBtn(); if (rdOverOn) renderOverview();
+  });
 }
 function updateNotePanel() {
   updateNoteBtn();
   $("rd_note").classList.toggle("on", rdNoteOn);
   if (!rdNoteOn) { $("rd_notepanel").hidden = true; return; }
   $("rd_notepanel").hidden = false;
+  renderRateChips();
   if (document.activeElement !== $("rd_noteinput")) $("rd_noteinput").value = noteFor(rdPage);
-  $("rd_notehint").textContent = rdBook ? "" : "Open a book to add notes.";
-  renderNoteList();
+  $("rd_notehint").textContent = rdBook ? "Page " + rdPage : "Open a book to add notes.";
 }
 $("rd_note").onclick = () => { rdNoteOn = !rdNoteOn; updateNotePanel(); updatePageText(); if (rdNoteOn) $("rd_noteinput").focus(); };
 $("rd_noteinput").oninput = () => {
-  if (!rdBook) return;
-  if (!rdBook.notes) rdBook.notes = {};
+  if (!rdBook) return; if (!rdBook.notes) rdBook.notes = {};
   const v = $("rd_noteinput").value;
   if (v.trim()) rdBook.notes[rdPage] = v; else delete rdBook.notes[rdPage];
   $("rd_notehint").textContent = "Saving\u2026";
   clearTimeout(rdNoteTimer);
   rdNoteTimer = setTimeout(async () => {
-    try { await libPut(rdBook); $("rd_notehint").textContent = "Saved \u2713"; updateNoteBtn(); renderNoteList(); }
+    try { await libPut(rdBook); $("rd_notehint").textContent = "Saved \u2713"; updateNoteBtn(); if (rdOverOn) renderOverview(); }
     catch (e) { $("rd_notehint").textContent = "Couldn't save."; }
   }, 500);
 };
-// --- Reading plan (per book) ---
-const PLAN_STEPS = {
-  light: [
-    { k: 1, t: "Cold read", d: "Whole book, no lookups. Flag a page when you lose the thread \u2014 keep moving." },
-    { k: 3, t: "Reread", d: "Read it again at speed. The flagged spots should flow now." }
-  ],
-  full: [
-    { k: 1, t: "Cold read", d: "Whole book, no lookups. Flag the pages that break \u2014 keep moving." },
-    { k: 2, t: "Parse the breaks", d: "Only the flagged pages. Find the \u304c, name the engine, give each particle its job. Translate only to confirm." },
-    { k: 3, t: "Cold reread", d: "Read the whole thing again at speed. Banks the gain." }
-  ]
-};
-function ensurePlan() { if (rdBook && !rdBook.plan) rdBook.plan = { pass: {}, breaks: [], mistakes: [] }; return rdBook ? rdBook.plan : null; }
-function savePlan() { if (!rdBook) return; clearTimeout(rdPlanTimer); rdPlanTimer = setTimeout(() => { libPut(rdBook).catch(() => {}); }, 400); }
-function updatePlanPanel() {
-  $("rd_plan").classList.toggle("on", rdPlanOn);
-  if (!rdPlanOn) { $("rd_planpanel").hidden = true; return; }
-  const panel = $("rd_planpanel"); panel.hidden = false;
-  if (!rdBook) { panel.innerHTML = '<div class="pl-note">Open a book to start a reading plan.</div>'; return; }
-  const plan = ensurePlan(), loop = (plan.loop === "light" || plan.loop === "full") ? plan.loop : "full", steps = PLAN_STEPS[loop];
-  const doneN = steps.filter(s => plan.pass[s.k]).length;
-  const stepsH = steps.map((s, i) => `<button class="pl-step${plan.pass[s.k] ? " done" : ""}" data-k="${s.k}"><span class="pl-box">${plan.pass[s.k] ? "\u2713" : i + 1}</span><span class="pl-sx"><b>${esc(s.t)}</b><small>${esc(s.d)}</small></span></button>`).join("");
-  const breaks = (plan.breaks || []).slice().sort((a, b) => a.p - b.p);
-  const breaksH = breaks.length
-    ? breaks.map(b => `<div class="pl-bk"><button class="pl-jump" data-p="${b.p}">p${b.p}</button><input class="pl-bknote" data-p="${b.p}" value="${esc(b.note || "")}" placeholder="what broke?"><button class="pl-del pl-bkdel" data-p="${b.p}">\u2715</button></div>`).join("")
-    : '<div class="pl-empty">No flagged pages yet.</div>';
-  const mis = plan.mistakes || [];
-  const misH = mis.length
-    ? mis.map((m, i) => `<div class="pl-mi"><div class="pl-mihead"><button class="pl-jump" data-p="${m.p}">p${m.p}</button><button class="pl-del pl-midel" data-i="${i}">\u2715</button></div>${m.sentence ? `<div class="pl-misent">${esc(m.sentence)}</div>` : ""}${m.note ? `<div class="pl-minote">${esc(m.note)}</div>` : ""}</div>`).join("")
-    : '<div class="pl-empty">No misreads logged.</div>';
-  panel.innerHTML =
-    `<div class="pl-head"><div class="pl-loop"><button class="pl-loopbtn${loop === "light" ? " on" : ""}" data-loop="light">Light</button><button class="pl-loopbtn${loop === "full" ? " on" : ""}" data-loop="full">Full</button></div><span>${doneN}/${steps.length} done</span></div>`
-    + `<div class="pl-loopdesc">${loop === "light" ? "Cold read \u2192 reread" : "Cold read \u2192 parse breaks \u2192 reread"}</div>`
-    + `<div class="pl-steps">${stepsH}</div>`
-    + `<div class="pl-sec">Flagged pages <small>(from cold read)</small></div>`
-    + `<button class="pl-flag" id="pl_flag">+ Flag page ${rdPage}</button>`
-    + `<div class="pl-bklist">${breaksH}</div>`
-    + `<div class="pl-sec">Misreads <small>(structure, not vocab)</small></div>`
-    + `<div class="pl-miadd"><textarea id="pl_sent" rows="2" placeholder="the sentence (p${rdPage})"></textarea><textarea id="pl_note" rows="2" placeholder="how you misparsed it"></textarea><button id="pl_add">Add misread</button></div>`
-    + `<div class="pl-milist">${misH}</div>`;
-  panel.querySelectorAll(".pl-loopbtn").forEach(el => el.onclick = () => { plan.loop = el.dataset.loop; savePlan(); updatePlanPanel(); });
-  panel.querySelectorAll(".pl-step").forEach(el => el.onclick = () => { const k = +el.dataset.k; plan.pass[k] = !plan.pass[k]; savePlan(); updatePlanPanel(); });
-  panel.querySelectorAll(".pl-jump").forEach(el => el.onclick = () => { const p = +el.dataset.p; if (p >= 1 && p <= rdPages) { rdPage = p; renderPage(); } });
-  $("pl_flag").onclick = () => { if (!plan.breaks) plan.breaks = []; if (!plan.breaks.some(b => b.p === rdPage)) { plan.breaks.push({ p: rdPage, note: "" }); savePlan(); updatePlanPanel(); } };
-  panel.querySelectorAll(".pl-bknote").forEach(inp => inp.oninput = () => { const p = +inp.dataset.p, b = plan.breaks.find(x => x.p === p); if (b) { b.note = inp.value; savePlan(); } });
-  panel.querySelectorAll(".pl-bkdel").forEach(el => el.onclick = () => { const p = +el.dataset.p; plan.breaks = plan.breaks.filter(x => x.p !== p); savePlan(); updatePlanPanel(); });
-  panel.querySelectorAll(".pl-midel").forEach(el => el.onclick = () => { const i = +el.dataset.i; plan.mistakes.splice(i, 1); savePlan(); updatePlanPanel(); });
-  $("pl_add").onclick = () => { const s = $("pl_sent").value.trim(), n = $("pl_note").value.trim(); if (!s && !n) return; if (!plan.mistakes) plan.mistakes = []; plan.mistakes.push({ p: rdPage, sentence: s, note: n }); savePlan(); updatePlanPanel(); };
+// --- Overview sidebar: confidence rating + notes per page ---
+function renderOverview() {
+  const panel = $("rd_overpanel"); if (!panel) return;
+  const leg = RATE.map(r => `<span><i class="ov-dot" style="background:${r.c}"></i>${r.t}</span>`).join("");
+  let rows = "";
+  if (rdBook && rdPdf) {
+    for (let p = 1; p <= rdPages; p++) {
+      const ri = rateInfo(rateFor(p)), nt = noteFor(p).replace(/\s+/g, " ").trim();
+      rows += `<button class="ov-row${p === rdPage ? " cur" : ""}" data-p="${p}"><span class="ov-dot" style="background:${ri ? ri.c : "#4a4030"}"></span><span class="ov-p">p${p}</span><span class="ov-lab" style="color:${ri ? ri.c : "#8a7f6a"}">${ri ? ri.t : ""}</span><span class="ov-note">${esc(nt.slice(0, 50))}</span></button>`;
+    }
+  } else rows = '<div style="padding:16px;opacity:.6;font-size:13px">Open a book to see its pages.</div>';
+  panel.innerHTML = `<div class="ov-top"><b>Pages</b><button id="ov_close" class="grey">\u2715</button></div><div class="ov-leg">${leg}</div><div class="ov-list">${rows}</div>`;
+  $("ov_close").onclick = closeOverview;
+  panel.querySelectorAll(".ov-row").forEach(b => b.onclick = () => { rdPage = +b.dataset.p; closeOverview(); renderPage(); });
 }
-$("rd_plan").onclick = () => { rdPlanOn = !rdPlanOn; updatePlanPanel(); updatePageText(); };
+function openOverview() { rdOverOn = true; $("rd_over").classList.add("on"); $("rd_overscrim").hidden = false; $("rd_overpanel").classList.add("open"); renderOverview(); }
+function closeOverview() { rdOverOn = false; $("rd_over").classList.remove("on"); $("rd_overscrim").hidden = true; $("rd_overpanel").classList.remove("open"); }
+$("rd_over").onclick = () => { rdOverOn ? closeOverview() : openOverview(); };
+$("rd_overscrim").onclick = closeOverview;
 
 // --- Default page transcript (shown when no panel is open, for quick copying) ---
 async function ensureOcrMap() {
@@ -2522,7 +2490,7 @@ async function pageTextFor(p) {
 async function updatePageText() {
   const el = $("rd_pagetext"); if (!el) return;
   const dk = $("rd_dict"); if (dk) dk.hidden = true;
-  if (rdTrOn || rdNoteOn || rdPlanOn || !rdPdf) { el.hidden = true; return; }   // a panel is open — the transcript yields to it
+  if (rdTrOn || rdNoteOn || !rdPdf) { el.hidden = true; return; }   // a panel is open — the transcript yields to it
   el.hidden = false;
   const p = rdPage, t = await pageTextFor(p);
   if (p !== rdPage) return;   // page changed while awaiting
@@ -2587,7 +2555,7 @@ async function openReader(id) {
   const b = await libGet(id); if (!b) return;
   rdTrOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true;
   rdNoteOn = false; $("rd_note").classList.remove("on"); $("rd_notepanel").hidden = true;
-  rdPlanOn = false; $("rd_plan").classList.remove("on"); $("rd_planpanel").hidden = true;
+  rdOverOn = false; $("rd_over").classList.remove("on"); $("rd_overscrim").hidden = true; $("rd_overpanel").classList.remove("open");
   await loadReaderTrans(b);
   $("reader").hidden = false; $("rd_title").textContent = b.name;
   try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; rdPage = 1; renderPage(); }
@@ -2604,12 +2572,12 @@ async function renderPage() {
   $("rd_prev").disabled = rdPage <= 1; $("rd_next").disabled = rdPage >= rdPages;
   updateTransPanel();
   updateNotePanel();
-  updatePlanPanel();
+  if (rdOverOn) renderOverview();
   updatePageText();
 }
 $("rd_prev").onclick = () => { if (rdPage > 1) { rdPage--; renderPage(); } };
 $("rd_next").onclick = () => { if (rdPage < rdPages) { rdPage++; renderPage(); } };
-$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdOcrMap = null; rdTrOn = false; rdNoteOn = false; rdPlanOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; $("rd_note").classList.remove("on", "has"); $("rd_notepanel").hidden = true; $("rd_plan").classList.remove("on"); $("rd_planpanel").hidden = true; $("rd_pagetext").hidden = true; $("rd_dict").hidden = true; };
+$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdOcrMap = null; rdTrOn = false; rdNoteOn = false; rdOverOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; $("rd_note").classList.remove("on", "has"); $("rd_notepanel").hidden = true; $("rd_over").classList.remove("on"); $("rd_overscrim").hidden = true; $("rd_overpanel").classList.remove("open"); $("rd_pagetext").hidden = true; $("rd_dict").hidden = true; };
 
 // ---- Settings: known words (IndexedDB) + Anki-deck import ----
 const SET_DB = "wk_settings";
