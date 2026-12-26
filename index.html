@@ -202,6 +202,8 @@
   .rd-top .rd-x { flex:none; width:34px; height:34px; border-radius:50%; background:#3a332a; color:#f0e9dc; border:none; font-size:15px; cursor:pointer; }
   .rd-top #rd_title { flex:1; font-size:12.5px; color:#9b9484; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .rd-top #rd_page { flex:none; font-size:13px; font-weight:700; color:#f0e9dc; white-space:nowrap; }
+  .rd-top #rd_ratebadge { flex:none; padding:3px 11px; border-radius:999px; font-size:12px; font-weight:700; color:#fff; }
+  .rd-top #rd_ratebadge[hidden] { display:none; }
   .rd-top2 { display:flex; gap:7px; }
   .rd-tool { flex:1; background:#241f1a; color:#e8dfce; border:1px solid #3a342a; border-radius:10px; padding:10px 0; font-size:13px; font-weight:600; cursor:pointer; }
   .rd-tool.on { background:#6e4f93; color:#fff; border-color:#6e4f93; }
@@ -550,7 +552,7 @@
     <div id="lib_list"></div>
   </section>
   <div id="reader" hidden>
-    <div class="rd-top"><div class="rd-top1"><button id="rd_close" class="rd-x">✕</button><span id="rd_title"></span><span id="rd_page"></span></div><div class="rd-top2"><button id="rd_over" class="rd-tool">Pages</button><button id="rd_copy" class="rd-tool" title="Copy full transcript">Copy</button><button id="rd_note" class="rd-tool hero">Notes</button><button id="rd_tr" class="rd-tool">EN</button></div></div>
+    <div class="rd-top"><div class="rd-top1"><button id="rd_close" class="rd-x">✕</button><span id="rd_title"></span><span id="rd_ratebadge" hidden></span><span id="rd_page"></span></div><div class="rd-top2"><button id="rd_over" class="rd-tool">Pages</button><button id="rd_copy" class="rd-tool" title="Copy full transcript">Copy</button><button id="rd_note" class="rd-tool hero">Notes</button><button id="rd_tr" class="rd-tool">EN</button></div></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div id="rd_trans" hidden></div>
     <div id="rd_notepanel" hidden><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button></div><div id="rn_page"><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div></div>
@@ -2426,6 +2428,13 @@ const noteFor = p => (rdBook && rdBook.notes && rdBook.notes[p]) || "";
 const rateFor = p => (rdBook && rdBook.ratings && rdBook.ratings[p]) || "";
 function updateNoteBtn() { $("rd_note").classList.toggle("has", !!noteFor(rdPage).trim() || !!rateFor(rdPage)); }
 function saveBook() { if (!rdBook) return; clearTimeout(rdSaveTimer); rdSaveTimer = setTimeout(() => { libPut(rdBook).catch(() => {}); }, 400); }
+function applyPageRating() {
+  const ri = rateInfo(rateFor(rdPage));
+  const cv = $("rd_canvas");
+  if (cv) cv.style.boxShadow = ri ? `0 0 0 3px ${ri.c}, 0 6px 24px rgba(0,0,0,.5)` : "0 6px 24px rgba(0,0,0,.5)";
+  const bd = $("rd_ratebadge");
+  if (bd) { if (ri) { bd.textContent = ri.t; bd.style.background = ri.c; bd.hidden = false; } else bd.hidden = true; }
+}
 function renderRateChips() {
   const box = $("rd_rate"); if (!box) return;
   const cur = rateFor(rdPage);
@@ -2433,7 +2442,7 @@ function renderRateChips() {
   box.querySelectorAll(".rn-chip").forEach(b => b.onclick = () => {
     if (!rdBook) return; if (!rdBook.ratings) rdBook.ratings = {};
     if (rdBook.ratings[rdPage] === b.dataset.k) delete rdBook.ratings[rdPage]; else rdBook.ratings[rdPage] = b.dataset.k;
-    saveBook(); renderRateChips(); updateNoteBtn(); if (rdOverOn) renderOverview();
+    saveBook(); renderRateChips(); updateNoteBtn(); applyPageRating(); if (rdOverOn) renderOverview();
   });
 }
 let rnTab = "page";
@@ -2606,6 +2615,7 @@ async function renderPage() {
   updateNotePanel();
   if (rdOverOn) renderOverview();
   updatePageText();
+  applyPageRating();
 }
 $("rd_prev").onclick = () => { if (rdPage > 1) { rdPage--; renderPage(); } };
 $("rd_next").onclick = () => { if (rdPage < rdPages) { rdPage++; renderPage(); } };
