@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=overlays-content">
 <meta name="theme-color" content="#6e4f93">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2459,7 +2459,7 @@ function updateNotePanel() {
     renderBookLinks();
   }
 }
-$("rd_note").onclick = () => { rdNoteOn = !rdNoteOn; updateNotePanel(); updatePageText(); if (rdNoteOn && rnTab === "page") $("rd_noteinput").focus(); };
+$("rd_note").onclick = () => { rdNoteOn = !rdNoteOn; updateNotePanel(); updatePageText(); };
 $("rd_notepanel").querySelectorAll(".rn-tabs button").forEach(b => b.onclick = () => { rnTab = b.dataset.t; updateNotePanel(); });
 $("rd_noteinput").oninput = () => {
   if (!rdBook) return; if (!rdBook.notes) rdBook.notes = {};
