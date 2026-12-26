@@ -197,17 +197,21 @@
   #pp_view .rd-nav #ppv_tog { flex:2; background:#6e4f93; }
   #pp_view .rd-nav #ppv_tog.exon { background:#a33; }
   .rd-bar { display:flex; align-items:center; gap:10px; padding:12px; background:#2a241f; color:#fff; }
-  .rd-bar #rd_title { flex:1; font-size:14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-  .rd-bar #rd_page { font-size:13px; opacity:.85; white-space:nowrap; }
+  .rd-top { background:#2a241f; padding:10px 12px 11px; display:flex; flex-direction:column; gap:9px; }
+  .rd-top1 { display:flex; align-items:center; gap:10px; }
+  .rd-top .rd-x { flex:none; width:34px; height:34px; border-radius:50%; background:#3a332a; color:#f0e9dc; border:none; font-size:15px; cursor:pointer; }
+  .rd-top #rd_title { flex:1; font-size:12.5px; color:#9b9484; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .rd-top #rd_page { flex:none; font-size:13px; font-weight:700; color:#f0e9dc; white-space:nowrap; }
+  .rd-top2 { display:flex; gap:7px; }
+  .rd-tool { flex:1; background:#241f1a; color:#e8dfce; border:1px solid #3a342a; border-radius:10px; padding:10px 0; font-size:13px; font-weight:600; cursor:pointer; }
+  .rd-tool.on { background:#6e4f93; color:#fff; border-color:#6e4f93; }
+  #rd_note.hero { background:#3a2f1e; border-color:#b9893f; color:#f0c674; flex:1.35; }
+  #rd_note.hero.on { background:#b9893f; color:#17130f; border-color:#b9893f; }
+  #rd_note.has::after { content:"•"; color:#f0c674; margin-left:4px; }
+  #rd_note.hero.on.has::after { color:#17130f; }
   .rd-stage { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:10px; }
   .rd-stage canvas { background:#fff; box-shadow:0 6px 24px rgba(0,0,0,.5); border-radius:4px; }
-  .rd-bar #rd_tr { font-size:13px; padding:5px 12px; }
-  .rd-bar #rd_tr.on { background:#6e4f93; color:#fff; }
-  .rd-bar #rd_note { font-size:14px; padding:5px 10px; }
-  .rd-bar #rd_note.on { background:#b9893f; color:#fff; }
-  .rd-bar #rd_note.has::after { content:"•"; color:#f0c674; margin-left:1px; }
-  .rd-bar #rd_plan { font-size:13px; padding:5px 12px; }
-  .rd-bar #rd_plan.on { background:#6e4f93; color:#fff; }
+  /* reader toolbar styles live in .rd-top above */
   .rn-rate { display:flex; gap:7px; margin-bottom:12px; }
   .rn-chip { flex:1; background:#241f1a; color:#cbbfa8; border:1px solid var(--rc,#4a4030); border-radius:10px; padding:10px 4px; font-size:13px; font-weight:600; cursor:pointer; }
   .rn-chip.on { background:var(--rc); color:#fff; border-color:var(--rc); }
@@ -546,7 +550,7 @@
     <div id="lib_list"></div>
   </section>
   <div id="reader" hidden>
-    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><button id="rd_over" class="grey">Pages</button><button id="rd_copy" class="grey" title="Copy full transcript">📋</button><button id="rd_note" class="grey">📝</button><button id="rd_tr" class="grey">EN</button><span id="rd_page"></span></div>
+    <div class="rd-top"><div class="rd-top1"><button id="rd_close" class="rd-x">✕</button><span id="rd_title"></span><span id="rd_page"></span></div><div class="rd-top2"><button id="rd_over" class="rd-tool">Pages</button><button id="rd_copy" class="rd-tool" title="Copy full transcript">Copy</button><button id="rd_note" class="rd-tool hero">Notes</button><button id="rd_tr" class="rd-tool">EN</button></div></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div id="rd_trans" hidden></div>
     <div id="rd_notepanel" hidden><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button></div><div id="rn_page"><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div></div>
