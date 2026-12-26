@@ -213,6 +213,10 @@
   .pl-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; }
   .pl-head b { font-size:15px; color:#cbb6e6; }
   .pl-head span { font-size:12px; opacity:.8; }
+  .pl-loop { display:flex; gap:0; border:1px solid #6e4f93; border-radius:9px; overflow:hidden; }
+  .pl-loopbtn { background:#2c261e; color:#cbb6e6; border:none; padding:6px 16px; font-size:13px; cursor:pointer; }
+  .pl-loopbtn.on { background:#6e4f93; color:#fff; }
+  .pl-loopdesc { font-size:12px; opacity:.7; margin:-4px 0 12px; }
   .pl-steps { display:flex; flex-direction:column; gap:7px; margin-bottom:14px; }
   .pl-step { display:flex; gap:10px; align-items:flex-start; text-align:left; width:100%; background:#2c261e; border:1px solid #4a4030; border-radius:10px; padding:9px 11px; color:#f0e9dc; cursor:pointer; }
   .pl-step.done { background:#2a2630; border-color:#6e4f93; }
@@ -2432,7 +2436,6 @@ const PLAN_STEPS = {
     { k: 3, t: "Cold reread", d: "Read the whole thing again at speed. Banks the gain." }
   ]
 };
-function planLoop(level) { return (level === "Start" || level === "0" || level === "1") ? "light" : "full"; }
 function ensurePlan() { if (rdBook && !rdBook.plan) rdBook.plan = { pass: {}, breaks: [], mistakes: [] }; return rdBook ? rdBook.plan : null; }
 function savePlan() { if (!rdBook) return; clearTimeout(rdPlanTimer); rdPlanTimer = setTimeout(() => { libPut(rdBook).catch(() => {}); }, 400); }
 function updatePlanPanel() {
@@ -2440,7 +2443,7 @@ function updatePlanPanel() {
   if (!rdPlanOn) { $("rd_planpanel").hidden = true; return; }
   const panel = $("rd_planpanel"); panel.hidden = false;
   if (!rdBook) { panel.innerHTML = '<div class="pl-note">Open a book to start a reading plan.</div>'; return; }
-  const plan = ensurePlan(), loop = planLoop(rdBook.level), steps = PLAN_STEPS[loop];
+  const plan = ensurePlan(), loop = (plan.loop === "light" || plan.loop === "full") ? plan.loop : "full", steps = PLAN_STEPS[loop];
   const doneN = steps.filter(s => plan.pass[s.k]).length;
   const stepsH = steps.map((s, i) => `<button class="pl-step${plan.pass[s.k] ? " done" : ""}" data-k="${s.k}"><span class="pl-box">${plan.pass[s.k] ? "\u2713" : i + 1}</span><span class="pl-sx"><b>${esc(s.t)}</b><small>${esc(s.d)}</small></span></button>`).join("");
   const breaks = (plan.breaks || []).slice().sort((a, b) => a.p - b.p);
@@ -2452,7 +2455,8 @@ function updatePlanPanel() {
     ? mis.map((m, i) => `<div class="pl-mi"><div class="pl-mihead"><button class="pl-jump" data-p="${m.p}">p${m.p}</button><button class="pl-del pl-midel" data-i="${i}">\u2715</button></div>${m.sentence ? `<div class="pl-misent">${esc(m.sentence)}</div>` : ""}${m.note ? `<div class="pl-minote">${esc(m.note)}</div>` : ""}</div>`).join("")
     : '<div class="pl-empty">No misreads logged.</div>';
   panel.innerHTML =
-    `<div class="pl-head"><b>${loop === "light" ? "Light loop" : "Full loop"}</b><span>Lv ${esc(rdBook.level || "?")} \u00b7 ${doneN}/${steps.length} done</span></div>`
+    `<div class="pl-head"><div class="pl-loop"><button class="pl-loopbtn${loop === "light" ? " on" : ""}" data-loop="light">Light</button><button class="pl-loopbtn${loop === "full" ? " on" : ""}" data-loop="full">Full</button></div><span>${doneN}/${steps.length} done</span></div>`
+    + `<div class="pl-loopdesc">${loop === "light" ? "Cold read \u2192 reread" : "Cold read \u2192 parse breaks \u2192 reread"}</div>`
     + `<div class="pl-steps">${stepsH}</div>`
     + `<div class="pl-sec">Flagged pages <small>(from cold read)</small></div>`
     + `<button class="pl-flag" id="pl_flag">+ Flag page ${rdPage}</button>`
@@ -2460,6 +2464,7 @@ function updatePlanPanel() {
     + `<div class="pl-sec">Misreads <small>(structure, not vocab)</small></div>`
     + `<div class="pl-miadd"><textarea id="pl_sent" rows="2" placeholder="the sentence (p${rdPage})"></textarea><textarea id="pl_note" rows="2" placeholder="how you misparsed it"></textarea><button id="pl_add">Add misread</button></div>`
     + `<div class="pl-milist">${misH}</div>`;
+  panel.querySelectorAll(".pl-loopbtn").forEach(el => el.onclick = () => { plan.loop = el.dataset.loop; savePlan(); updatePlanPanel(); });
   panel.querySelectorAll(".pl-step").forEach(el => el.onclick = () => { const k = +el.dataset.k; plan.pass[k] = !plan.pass[k]; savePlan(); updatePlanPanel(); });
   panel.querySelectorAll(".pl-jump").forEach(el => el.onclick = () => { const p = +el.dataset.p; if (p >= 1 && p <= rdPages) { rdPage = p; renderPage(); } });
   $("pl_flag").onclick = () => { if (!plan.breaks) plan.breaks = []; if (!plan.breaks.some(b => b.p === rdPage)) { plan.breaks.push({ p: rdPage, note: "" }); savePlan(); updatePlanPanel(); } };
