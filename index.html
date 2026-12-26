@@ -3007,14 +3007,18 @@ if ($("rd_copy")) $("rd_copy").onclick = async () => {
     const map = {}; if (ocr && ocr.pages) for (const pg of ocr.pages) map[pg.page] = (pg.text || "").trim();
     const notes = (rdBook && rdBook.notes) || {}, plan = (rdBook && rdBook.plan) || {};
     const breaks = plan.breaks || [], mistakes = plan.mistakes || [];
+    // Only the pages you actually mined (plus any page you annotated, so notes aren't lost).
+    const mined = new Set(); if (rdBook) for (const w of activeVocab(rdBook)) for (const pg of (w.pages || [])) mined.add(pg);
+    const useMined = mined.size > 0;
     const out = [];
     for (let p = 1; p <= rdPages; p++) {
-      let t = map[p];
-      if (t == null) { try { const page = await rdPdf.getPage(p); const tc = await page.getTextContent(); t = tc.items.map(i => i.str).join("").trim(); } catch (e) { t = ""; } }
       const ann = [];
       const note = String(notes[p] || "").trim(); if (note) ann.push("Note: " + note);
       for (const b of breaks) if (b.p === p) { const bn = String(b.note || "").trim(); ann.push(bn ? "Flagged: " + bn : "Flagged"); }
       for (const m of mistakes) if (m.p === p) { const s = String(m.sentence || "").trim(), n = String(m.note || "").trim(); ann.push("Misread: " + [s, n].filter(Boolean).join(" \u2014 ")); }
+      if (useMined && !mined.has(p) && !ann.length) continue;   // skip pages you didn't mine (keep annotated ones)
+      let t = map[p];
+      if (t == null) { try { const page = await rdPdf.getPage(p); const tc = await page.getTextContent(); t = tc.items.map(i => i.str).join("").trim(); } catch (e) { t = ""; } }
       out.push("Page " + p + "\n" + t + (ann.length ? "\n\n" + ann.join("\n") : ""));
     }
     const ok = await copyText(out.join("\n\n"));
