@@ -2933,8 +2933,9 @@ if ("serviceWorker" in navigator) {
         nw.addEventListener("statechange", () => { if (nw.state === "installed" && navigator.serviceWorker.controller) show(nw); });
       });
       // Poll for a new version periodically and whenever the app regains focus.
-      setInterval(() => reg.update().catch(() => {}), 60000);
+      setInterval(() => reg.update().catch(() => {}), 10000);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+      window.addEventListener("focus", () => reg.update().catch(() => {}));
       let reloaded = false;
       navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloaded) return; reloaded = true; location.reload(); });
     } catch (e) { console.error("SW registration failed", e); }
