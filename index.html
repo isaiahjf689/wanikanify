@@ -496,7 +496,7 @@
     <div id="lib_list"></div>
   </section>
   <div id="reader" hidden>
-    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><button id="rd_note" class="grey">📝</button><button id="rd_tr" class="grey">EN</button><span id="rd_page"></span></div>
+    <div class="rd-bar"><button id="rd_close" class="grey">✕</button><span id="rd_title"></span><button id="rd_copy" class="grey" title="Copy full transcript">📋</button><button id="rd_note" class="grey">📝</button><button id="rd_tr" class="grey">EN</button><span id="rd_page"></span></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div id="rd_trans" hidden></div>
     <div id="rd_notepanel" hidden><textarea id="rd_noteinput" placeholder="Your notes for this page… (typing bookmarks the page)"></textarea><div class="rn-hint" id="rd_notehint"></div><div id="rd_notelist" class="rn-list"></div></div>
@@ -2892,6 +2892,30 @@ if ($("ocr_save")) $("ocr_save").onclick = async () => {
   const k = $("ocr_key").value.trim(), m = $("ocr_model_in").value.trim() || "claude-haiku-5-5";
   try { await kvPut({ k: "anthropic_key", v: k }); await kvPut({ k: "ocr_model", v: m }); msg("ocr_msg", k ? "Saved \u2014 PDFs will use Claude OCR." : "Cleared \u2014 PDFs will use the text layer.", false); }
   catch (e) { msg("ocr_msg", "Couldn't save: " + esc(e.message), true); }
+};
+
+// Copy the whole book as plain text, one labelled block per page.
+// Prefers cached OCR text (ocr5), falls back to the PDF's own text layer per page.
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  try { const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.focus(); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; } catch (e) { return false; }
+}
+if ($("rd_copy")) $("rd_copy").onclick = async () => {
+  if (!rdPdf) return;
+  const btn = $("rd_copy"), orig = btn.textContent; btn.textContent = "\u2026";
+  try {
+    const ocr = rdHash ? await kvGet("ocr5:" + rdHash).catch(() => null) : null;
+    const map = {}; if (ocr && ocr.pages) for (const pg of ocr.pages) map[pg.page] = (pg.text || "").trim();
+    const out = [];
+    for (let p = 1; p <= rdPages; p++) {
+      let t = map[p];
+      if (t == null) { try { const page = await rdPdf.getPage(p); const tc = await page.getTextContent(); t = tc.items.map(i => i.str).join("").trim(); } catch (e) { t = ""; } }
+      out.push("Page " + p + "\n" + t);
+    }
+    const ok = await copyText(out.join("\n\n"));
+    btn.textContent = ok ? "\u2713" : "\u2717";
+  } catch (e) { console.error(e); btn.textContent = "\u2717"; }
+  setTimeout(() => { btn.textContent = orig; }, 1500);
 };
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
