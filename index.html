@@ -217,7 +217,13 @@
   .rn-rate { display:flex; gap:7px; margin-bottom:12px; }
   .rn-chip { flex:1; background:#241f1a; color:#cbbfa8; border:1px solid var(--rc,#4a4030); border-radius:10px; padding:10px 4px; font-size:13px; font-weight:600; cursor:pointer; }
   .rn-chip.on { background:var(--rc); color:#fff; border-color:var(--rc); }
+  .rn-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:13px; }
+  .rn-fullbtn { flex:none; background:#241f1a; color:#cbb6e6; border:1px solid #3a342a; border-radius:9px; padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer; }
+  #rd_notepanel.full { position:fixed; inset:0; z-index:140; max-height:none; display:flex; flex-direction:column; padding:14px; padding-top:calc(14px + env(safe-area-inset-top)); }
+  #rd_notepanel.full #rn_page:not([hidden]), #rd_notepanel.full #rn_book:not([hidden]) { display:flex; flex-direction:column; flex:1; min-height:0; }
+  #rd_notepanel.full textarea { flex:1; min-height:0; }
   .rn-tabs { display:flex; border:1px solid #6e4f93; border-radius:10px; overflow:hidden; width:fit-content; margin-bottom:13px; }
+  .rn-head .rn-tabs { margin-bottom:0; }
   .rn-tabs button { background:#241f1a; color:#cbb6e6; border:none; padding:8px 20px; font-size:13px; font-weight:600; cursor:pointer; }
   .rn-tabs button.on { background:#6e4f93; color:#fff; }
   .rn-links { display:flex; flex-wrap:wrap; gap:7px; margin-top:11px; }
@@ -555,7 +561,7 @@
     <div class="rd-top"><div class="rd-top1"><button id="rd_close" class="rd-x">✕</button><span id="rd_title"></span><span id="rd_ratebadge" hidden></span><span id="rd_page"></span></div><div class="rd-top2"><button id="rd_over" class="rd-tool">Pages</button><button id="rd_copy" class="rd-tool" title="Copy full transcript">Copy</button><button id="rd_note" class="rd-tool hero">Notes</button><button id="rd_tr" class="rd-tool">EN</button></div></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div id="rd_trans" hidden></div>
-    <div id="rd_notepanel" hidden><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button></div><div id="rn_page"><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div></div>
+    <div id="rd_notepanel" hidden><div class="rn-head"><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button></div><button id="rn_full" class="rn-fullbtn">Expand</button></div><div id="rn_page"><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div></div>
     <div id="rd_overscrim" hidden></div>
     <div id="rd_overpanel"></div>
     <div id="rd_pagetext" hidden></div>
@@ -2457,7 +2463,7 @@ function renderBookLinks() {
 function updateNotePanel() {
   updateNoteBtn();
   $("rd_note").classList.toggle("on", rdNoteOn);
-  if (!rdNoteOn) { $("rd_notepanel").hidden = true; return; }
+  if (!rdNoteOn) { $("rd_notepanel").hidden = true; $("rd_notepanel").classList.remove("full"); const fb = $("rn_full"); if (fb) fb.textContent = "Expand"; return; }
   $("rd_notepanel").hidden = false;
   $("rd_notepanel").querySelectorAll(".rn-tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === rnTab));
   $("rn_page").hidden = rnTab !== "page";
@@ -2474,6 +2480,7 @@ function updateNotePanel() {
 }
 $("rd_note").onclick = () => { rdNoteOn = !rdNoteOn; updateNotePanel(); updatePageText(); };
 $("rd_notepanel").querySelectorAll(".rn-tabs button").forEach(b => b.onclick = () => { rnTab = b.dataset.t; updateNotePanel(); });
+$("rn_full").onclick = () => { const f = $("rd_notepanel").classList.toggle("full"); $("rn_full").textContent = f ? "Shrink" : "Expand"; };
 $("rd_noteinput").oninput = () => {
   if (!rdBook) return; if (!rdBook.notes) rdBook.notes = {};
   const v = $("rd_noteinput").value;
@@ -2619,7 +2626,7 @@ async function renderPage() {
 }
 $("rd_prev").onclick = () => { if (rdPage > 1) { rdPage--; renderPage(); } };
 $("rd_next").onclick = () => { if (rdPage < rdPages) { rdPage++; renderPage(); } };
-$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdOcrMap = null; rdTrOn = false; rdNoteOn = false; rdOverOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; $("rd_note").classList.remove("on", "has"); $("rd_notepanel").hidden = true; $("rd_over").classList.remove("on"); $("rd_overscrim").hidden = true; $("rd_overpanel").classList.remove("open"); $("rd_pagetext").hidden = true; $("rd_dict").hidden = true; };
+$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdOcrMap = null; rdTrOn = false; rdNoteOn = false; rdOverOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; $("rd_note").classList.remove("on", "has"); $("rd_notepanel").hidden = true; $("rd_notepanel").classList.remove("full"); $("rn_full").textContent = "Expand"; $("rd_over").classList.remove("on"); $("rd_overscrim").hidden = true; $("rd_overpanel").classList.remove("open"); $("rd_pagetext").hidden = true; $("rd_dict").hidden = true; };
 
 // ---- Settings: known words (IndexedDB) + Anki-deck import ----
 const SET_DB = "wk_settings";
