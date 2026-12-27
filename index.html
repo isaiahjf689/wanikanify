@@ -707,11 +707,12 @@
     <div class="dr-sec">Verbs to drill</div>
     <label class="dr-ck"><input type="checkbox" id="drv_suru" checked> する</label>
     <label class="dr-ck"><input type="checkbox" id="drv_kuru" checked> 来る</label>
-    <label class="dr-ck"><input type="checkbox" id="drv_reg"> Regular verbs</label>
-    <label class="dr-ck dr-sub"><input type="checkbox" id="drv_known"> …only ones I know</label>
+    <label class="dr-ck"><input type="checkbox" id="drv_reg" checked> Regular verbs</label>
+    <label class="dr-ck dr-sub"><input type="checkbox" id="drv_known" checked> …only ones I know</label>
     <div class="dr-sec">Forms to test</div>
     <div id="dr_forms"></div>
     <button id="dr_start" class="dr-start">Start drilling</button>
+    <button id="dr_quick" class="dr-start" style="background:#3a332a;margin-top:10px">Quick drill — one of each</button>
     <div id="dr_setupmsg" class="dr-msg"></div>
   </div>
   <div id="dr_run" hidden>
@@ -3244,8 +3245,7 @@ function conjVerb(v, form) {
   return { d: conjReg(v.dict, v.type, form), r: conjReg(v.read, v.type, form) };
 }
 const DR_CURATED = [
-  ["\u98df\u3079\u308b", "\u305f\u3079\u308b", "ichidan"], ["\u898b\u308b", "\u307f\u308b", "ichidan"], ["\u8d77\u304d\u308b", "\u304a\u304d\u308b", "ichidan"], ["\u5bdd\u308b", "\u306d\u308b", "ichidan"], ["\u51fa\u308b", "\u3067\u308b", "ichidan"], ["\u6559\u3048\u308b", "\u304a\u3057\u3048\u308b", "ichidan"], ["\u899a\u3048\u308b", "\u304a\u307c\u3048\u308b", "ichidan"], ["\u7740\u308b", "\u304d\u308b", "ichidan"], ["\u958b\u3051\u308b", "\u3042\u3051\u308b", "ichidan"], ["\u8003\u3048\u308b", "\u304b\u3093\u304c\u3048\u308b", "ichidan"],
-  ["\u98f2\u3080", "\u306e\u3080", "godan"], ["\u884c\u304f", "\u3044\u304f", "godan"], ["\u8a71\u3059", "\u306f\u306a\u3059", "godan"], ["\u8aad\u3080", "\u3088\u3080", "godan"], ["\u66f8\u304f", "\u304b\u304f", "godan"], ["\u805e\u304f", "\u304d\u304f", "godan"], ["\u8cb7\u3046", "\u304b\u3046", "godan"], ["\u5f85\u3064", "\u307e\u3064", "godan"], ["\u5e30\u308b", "\u304b\u3048\u308b", "godan"], ["\u8d70\u308b", "\u306f\u3057\u308b", "godan"], ["\u5206\u304b\u308b", "\u308f\u304b\u308b", "godan"], ["\u4f5c\u308b", "\u3064\u304f\u308b", "godan"], ["\u4f7f\u3046", "\u3064\u304b\u3046", "godan"], ["\u5165\u308b", "\u306f\u3044\u308b", "godan"], ["\u6301\u3064", "\u3082\u3064", "godan"], ["\u7acb\u3064", "\u305f\u3064", "godan"], ["\u6b7b\u306c", "\u3057\u306c", "godan"], ["\u6cf3\u3050", "\u304a\u3088\u3050", "godan"], ["\u904a\u3076", "\u3042\u305d\u3076", "godan"], ["\u6b4c\u3046", "\u3046\u305f\u3046", "godan"], ["\u98db\u3076", "\u3068\u3076", "godan"]
+  ["食べる","たべる","ichidan"],["見る","みる","ichidan"],["寝る","ねる","ichidan"],["出る","でる","ichidan"],["起きる","おきる","ichidan"],["着る","きる","ichidan"],["開ける","あける","ichidan"],["閉める","しめる","ichidan"],["教える","おしえる","ichidan"],["覚える","おぼえる","ichidan"],["考える","かんがえる","ichidan"],["答える","こたえる","ichidan"],["入れる","いれる","ichidan"],["忘れる","わすれる","ichidan"],["疲れる","つかれる","ichidan"],["続ける","つづける","ichidan"],["始める","はじめる","ichidan"],["見せる","みせる","ichidan"],["借りる","かりる","ichidan"],["降りる","おりる","ichidan"],["浴びる","あびる","ichidan"],["信じる","しんじる","ichidan"],["感じる","かんじる","ichidan"],["捨てる","すてる","ichidan"],["調べる","しらべる","ichidan"],["集める","あつめる","ichidan"],["決める","きめる","ichidan"],["変える","かえる","ichidan"],["伝える","つたえる","ichidan"],["育てる","そだてる","ichidan"],["見つける","みつける","ichidan"],["流れる","ながれる","ichidan"],["慣れる","なれる","ichidan"],["別れる","わかれる","ichidan"],["止める","やめる","ichidan"],["迎える","むかえる","ichidan"],["届ける","とどける","ichidan"],["数える","かぞえる","ichidan"],["飲む","のむ","godan"],["行く","いく","godan"],["話す","はなす","godan"],["読む","よむ","godan"],["書く","かく","godan"],["聞く","きく","godan"],["買う","かう","godan"],["待つ","まつ","godan"],["帰る","かえる","godan"],["走る","はしる","godan"],["分かる","わかる","godan"],["作る","つくる","godan"],["使う","つかう","godan"],["入る","はいる","godan"],["持つ","もつ","godan"],["立つ","たつ","godan"],["死ぬ","しぬ","godan"],["泳ぐ","およぐ","godan"],["遊ぶ","あそぶ","godan"],["歌う","うたう","godan"],["飛ぶ","とぶ","godan"],["会う","あう","godan"],["言う","いう","godan"],["思う","おもう","godan"],["取る","とる","godan"],["住む","すむ","godan"],["働く","はたらく","godan"],["歩く","あるく","godan"],["急ぐ","いそぐ","godan"],["泣く","なく","godan"],["笑う","わらう","godan"],["洗う","あらう","godan"],["払う","はらう","godan"],["送る","おくる","godan"],["守る","まもる","godan"],["知る","しる","godan"],["切る","きる","godan"],["乗る","のる","godan"],["登る","のぼる","godan"],["終わる","おわる","godan"],["始まる","はじまる","godan"],["止まる","とまる","godan"],["集まる","あつまる","godan"],["決まる","きまる","godan"],["変わる","かわる","godan"],["習う","ならう","godan"],["手伝う","てつだう","godan"],["向かう","むかう","godan"],["頼む","たのむ","godan"],["進む","すすむ","godan"],["運ぶ","はこぶ","godan"],["選ぶ","えらぶ","godan"],["呼ぶ","よぶ","godan"],["並ぶ","ならぶ","godan"],["返す","かえす","godan"],["貸す","かす","godan"],["直す","なおす","godan"],["探す","さがす","godan"],["出す","だす","godan"],["押す","おす","godan"],["渡す","わたす","godan"],["消す","けす","godan"]
 ].map(a => ({ dict: a[0], read: a[1], type: a[2] }));
 function drKnownVerb(v) { return (typeof knownWords !== "undefined" && knownWords && (knownWords.has(v.dict) || knownWords.has(v.read))) || (typeof knownPairs !== "undefined" && knownPairs && knownPairs.has(v.read)); }
 function drVerbPool(onlyKnown) {
@@ -3268,20 +3268,32 @@ function renderDrForms() {
 }
 function openDrills() { document.body.classList.remove("menu-open"); const d = $("drills"); if (!d) return; d.hidden = false; $("dr_setup").hidden = false; $("dr_run").hidden = true; $("dr_done").hidden = true; $("dr_prog").textContent = ""; renderDrForms(); $("dr_dir").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.d === drDir)); }
 function closeDrills() { $("drills").hidden = true; }
-function drStart() {
-  const verbs = [];
-  if ($("drv_suru").checked) verbs.push({ dict: "\u3059\u308b", read: "\u3059\u308b", type: "suru" });
-  if ($("drv_kuru").checked) verbs.push({ dict: "\u6765\u308b", read: "\u304f\u308b", type: "kuru" });
-  if ($("drv_reg").checked) for (const v of drVerbPool($("drv_known").checked)) verbs.push(v);
-  const forms = [...document.querySelectorAll(".drf:checked")].map(c => c.value);
-  if (!verbs.length) { $("dr_setupmsg").textContent = "Pick at least one verb set."; return; }
-  if (!forms.length) { $("dr_setupmsg").textContent = "Pick at least one form."; return; }
+function drRun(verbs, forms) {
   drDeck = [];
   for (const v of verbs) for (const k of forms) drDeck.push({ v, k });
   for (let i = drDeck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [drDeck[i], drDeck[j]] = [drDeck[j], drDeck[i]]; }
   drIdx = 0; drMissed = []; drGot = 0;
   $("dr_setup").hidden = true; $("dr_done").hidden = true; $("dr_run").hidden = false;
   drShow();
+}
+function drStart() {
+  const verbs = [];
+  if ($("drv_suru").checked) verbs.push({ dict: "\u3059\u308b", read: "\u3059\u308b", type: "suru" });
+  if ($("drv_kuru").checked) verbs.push({ dict: "\u6765\u308b", read: "\u304f\u308b", type: "kuru" });
+  let regEmpty = false;
+  if ($("drv_reg").checked) { const pool = drVerbPool($("drv_known").checked); if (!pool.length && $("drv_known").checked) regEmpty = true; for (const v of pool) verbs.push(v); }
+  const forms = [...document.querySelectorAll(".drf:checked")].map(c => c.value);
+  if (!verbs.length) { $("dr_setupmsg").textContent = regEmpty ? "No known regular verbs matched — uncheck ‘only ones I know’ or re-sync WaniKani." : "Pick at least one verb set."; return; }
+  if (!forms.length) { $("dr_setupmsg").textContent = "Pick at least one form."; return; }
+  drRun(verbs, forms);
+}
+function drQuick() {
+  drRun([
+    { dict: "\u98df\u3079\u308b", read: "\u305f\u3079\u308b", type: "ichidan" },
+    { dict: "\u98f2\u3080", read: "\u306e\u3080", type: "godan" },
+    { dict: "\u3059\u308b", read: "\u3059\u308b", type: "suru" },
+    { dict: "\u6765\u308b", read: "\u304f\u308b", type: "kuru" }
+  ], DFORMS.map(f => f.k));
 }
 function drShow() {
   const card = drDeck[drIdx]; if (!card) return drFinish();
@@ -3327,6 +3339,7 @@ function drFinish() {
 }
 $("dr_close").onclick = closeDrills;
 $("dr_start").onclick = drStart;
+$("dr_quick").onclick = drQuick;
 $("dr_dir").querySelectorAll("button").forEach(b => b.onclick = () => { drDir = b.dataset.d; $("dr_dir").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); });
 
 </script>
