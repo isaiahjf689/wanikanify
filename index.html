@@ -3286,10 +3286,10 @@ function drShow() {
   $("dr_prog").textContent = (drIdx + 1) + " / " + drDeck.length;
   const v = card.v;
   if (drDir === "fwd") {
-    $("dr_q").innerHTML = `<span class="dr-word">${esc(v.dict)}</span>${v.read !== v.dict ? `<span class="dr-read">${esc(v.read)}</span>` : ""}<span class="dr-form">\u2192 ${esc(dLabel(card.k))}</span>`;
+    $("dr_q").innerHTML = `<span class="dr-word">${esc(v.dict)}</span><span class="dr-form">\u2192 ${esc(dLabel(card.k))}</span>`;
   } else {
     const ans = conjVerb(v, card.k);
-    $("dr_q").innerHTML = `<span class="dr-word">${esc(ans.d)}</span>${ans.r !== ans.d ? `<span class="dr-read">${esc(ans.r)}</span>` : ""}<span class="dr-form">\u2192 what is it?</span>`;
+    $("dr_q").innerHTML = `<span class="dr-word">${esc(ans.d)}</span><span class="dr-form">\u2192 what is it?</span>`;
   }
   $("dr_a").hidden = true; $("dr_a").innerHTML = "";
   $("dr_controls").innerHTML = '<button class="dr-show" id="dr_reveal">Show answer</button>';
