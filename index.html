@@ -237,6 +237,7 @@
   .dr-q .dr-form { display:block; font-size:19px; color:#cbb6e6; margin-top:18px; }
   .dr-a { font-size:44px; font-weight:700; color:#f0c674; }
   .dr-a .dr-aread { display:block; font-size:21px; color:#a79e8c; font-weight:400; margin-top:8px; }
+  .dr-a .dr-rule { display:block; font-size:14px; font-weight:400; color:#cbb6e6; margin-top:16px; }
   .dr-controls { display:flex; gap:10px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); }
   .dr-controls button { flex:1; border:none; border-radius:12px; padding:17px; font-size:16px; font-weight:700; cursor:pointer; }
   .dr-show { background:#3a332a; color:#f3ece0; }
@@ -3244,6 +3245,25 @@ function conjVerb(v, form) {
   if (v.type === "kuru") return { d: KURU_D[form], r: KURU_R[form] };
   return { d: conjReg(v.dict, v.type, form), r: conjReg(v.read, v.type, form) };
 }
+function ruleText(v, form) {
+  const END = { masu: "ます", masupast: "ました", masuneg: "ません", masupastneg: "ませんでした", want: "たい", masho: "ましょう", past: "た", te: "て", neg: "ない", teiru: "ている" };
+  if (v.type === "suru") return form === "pot" ? "irregular: する → できる" : "irregular: する → し + " + SURU[form].slice(1);
+  if (v.type === "kuru") {
+    if (form === "pot") return "irregular: 来 → こ + られる";
+    if (form === "neg") return "irregular: 来 → こ + ない";
+    return "irregular: 来 → き + " + KURU_R[form].slice(1);
+  }
+  if (v.type === "ichidan") return form === "pot" ? "ichidan: drop る, + られる" : "ichidan: drop る, + " + END[form];
+  // godan
+  const last = v.read.slice(-1), iku = (v.read === "いく");
+  if (["masu", "masupast", "masuneg", "masupastneg", "want", "masho"].includes(form)) return `godan: ${last} → ${G_I[last]} (い-row), + ${END[form]}`;
+  if (form === "neg") return `godan: ${last} → ${G_A[last]} (あ-row), + ない`;
+  if (form === "pot") return `godan: ${last} → ${G_E[last]} (え-row), + る`;
+  if (form === "past") return iku ? "godan: 行く → 行った (exception)" : `godan: ${last} → ${G_TA[last]}`;
+  if (form === "te") return iku ? "godan: 行く → 行って (exception)" : `godan: ${last} → ${G_TE[last]}`;
+  if (form === "teiru") return iku ? "godan: 行く → 行って + いる" : `godan: ${last} → ${G_TE[last]} + いる`;
+  return "";
+}
 const DR_CURATED = [
   ["食べる","たべる","ichidan"],["見る","みる","ichidan"],["寝る","ねる","ichidan"],["出る","でる","ichidan"],["起きる","おきる","ichidan"],["着る","きる","ichidan"],["開ける","あける","ichidan"],["閉める","しめる","ichidan"],["教える","おしえる","ichidan"],["覚える","おぼえる","ichidan"],["考える","かんがえる","ichidan"],["答える","こたえる","ichidan"],["入れる","いれる","ichidan"],["忘れる","わすれる","ichidan"],["疲れる","つかれる","ichidan"],["続ける","つづける","ichidan"],["始める","はじめる","ichidan"],["見せる","みせる","ichidan"],["借りる","かりる","ichidan"],["降りる","おりる","ichidan"],["浴びる","あびる","ichidan"],["信じる","しんじる","ichidan"],["感じる","かんじる","ichidan"],["捨てる","すてる","ichidan"],["調べる","しらべる","ichidan"],["集める","あつめる","ichidan"],["決める","きめる","ichidan"],["変える","かえる","ichidan"],["伝える","つたえる","ichidan"],["育てる","そだてる","ichidan"],["見つける","みつける","ichidan"],["流れる","ながれる","ichidan"],["慣れる","なれる","ichidan"],["別れる","わかれる","ichidan"],["止める","やめる","ichidan"],["迎える","むかえる","ichidan"],["届ける","とどける","ichidan"],["数える","かぞえる","ichidan"],["飲む","のむ","godan"],["行く","いく","godan"],["話す","はなす","godan"],["読む","よむ","godan"],["書く","かく","godan"],["聞く","きく","godan"],["買う","かう","godan"],["待つ","まつ","godan"],["帰る","かえる","godan"],["走る","はしる","godan"],["分かる","わかる","godan"],["作る","つくる","godan"],["使う","つかう","godan"],["入る","はいる","godan"],["持つ","もつ","godan"],["立つ","たつ","godan"],["死ぬ","しぬ","godan"],["泳ぐ","およぐ","godan"],["遊ぶ","あそぶ","godan"],["歌う","うたう","godan"],["飛ぶ","とぶ","godan"],["会う","あう","godan"],["言う","いう","godan"],["思う","おもう","godan"],["取る","とる","godan"],["住む","すむ","godan"],["働く","はたらく","godan"],["歩く","あるく","godan"],["急ぐ","いそぐ","godan"],["泣く","なく","godan"],["笑う","わらう","godan"],["洗う","あらう","godan"],["払う","はらう","godan"],["送る","おくる","godan"],["守る","まもる","godan"],["知る","しる","godan"],["切る","きる","godan"],["乗る","のる","godan"],["登る","のぼる","godan"],["終わる","おわる","godan"],["始まる","はじまる","godan"],["止まる","とまる","godan"],["集まる","あつまる","godan"],["決まる","きまる","godan"],["変わる","かわる","godan"],["習う","ならう","godan"],["手伝う","てつだう","godan"],["向かう","むかう","godan"],["頼む","たのむ","godan"],["進む","すすむ","godan"],["運ぶ","はこぶ","godan"],["選ぶ","えらぶ","godan"],["呼ぶ","よぶ","godan"],["並ぶ","ならぶ","godan"],["返す","かえす","godan"],["貸す","かす","godan"],["直す","なおす","godan"],["探す","さがす","godan"],["出す","だす","godan"],["押す","おす","godan"],["渡す","わたす","godan"],["消す","けす","godan"]
 ].map(a => ({ dict: a[0], read: a[1], type: a[2] }));
@@ -3313,11 +3333,12 @@ function drShow() {
 }
 function drReveal() {
   const card = drDeck[drIdx], v = card.v;
+  const rule = `<span class="dr-rule">${esc(ruleText(v, card.k))}</span>`;
   if (drDir === "fwd") {
     const ans = conjVerb(v, card.k);
-    $("dr_a").innerHTML = `${esc(ans.d)}${ans.r && ans.r !== ans.d ? `<span class="dr-aread">${esc(ans.r)}</span>` : ""}`;
+    $("dr_a").innerHTML = `${esc(ans.d)}${ans.r && ans.r !== ans.d ? `<span class="dr-aread">${esc(ans.r)}</span>` : ""}${rule}`;
   } else {
-    $("dr_a").innerHTML = `${esc(v.dict)}<span class="dr-aread">${v.read !== v.dict ? esc(v.read) + " \u00b7 " : ""}${esc(dLabel(card.k))}</span>`;
+    $("dr_a").innerHTML = `${esc(v.dict)}<span class="dr-aread">${v.read !== v.dict ? esc(v.read) + " \u00b7 " : ""}${esc(dLabel(card.k))}</span>${rule}`;
   }
   $("dr_a").hidden = false;
   $("dr_controls").innerHTML = '<button class="dr-miss" id="dr_miss">Missed</button><button class="dr-good" id="dr_good">Good</button>';
