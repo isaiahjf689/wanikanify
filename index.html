@@ -3277,7 +3277,7 @@ function drStart() {
 }
 function drShow() {
   const card = drDeck[drIdx]; if (!card) return drFinish();
-  const label = (DFORMS.find(f => f.k === card.k) || {}).label || card.k;
+  const label = ((DFORMS.find(f => f.k === card.k) || {}).label || card.k).replace(/\s*\([^)]*\)\s*$/, "");
   $("dr_prog").textContent = (drIdx + 1) + " / " + drDeck.length;
   const v = card.v;
   $("dr_q").innerHTML = `<span class="dr-word">${esc(v.dict)}</span>${v.read !== v.dict ? `<span class="dr-read">${esc(v.read)}</span>` : ""}<span class="dr-form">\u2192 ${esc(label)}</span>`;
