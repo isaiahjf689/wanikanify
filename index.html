@@ -214,6 +214,33 @@
   .rd-stage { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:10px; }
   .rd-stage canvas { background:#fff; box-shadow:0 6px 24px rgba(0,0,0,.5); border-radius:4px; }
   /* reader toolbar styles live in .rd-top above */
+  #drills { position:fixed; inset:0; z-index:110; background:#17130f; color:#f3ece0; display:flex; flex-direction:column; }
+  #drills[hidden] { display:none; }
+  #drills .dr-top { display:flex; align-items:center; gap:12px; padding:14px 14px 12px; border-bottom:1px solid #2c2620; }
+  #drills .dr-top b { font-size:18px; flex:1; }
+  #drills #dr_prog { font-size:13px; color:#a79e8c; font-weight:700; }
+  .dr-scroll { flex:1; overflow:auto; padding:16px; box-sizing:border-box; }
+  .dr-sec { font-size:13px; font-weight:700; color:#cbb6e6; margin:16px 0 9px; }
+  .dr-sec:first-child { margin-top:2px; }
+  .dr-ck { display:flex; align-items:center; gap:11px; padding:12px 13px; background:#241f1a; border:1px solid #332c24; border-radius:10px; margin-bottom:8px; font-size:15px; cursor:pointer; }
+  .dr-ck input { width:20px; height:20px; accent-color:#6e4f93; flex:none; }
+  .dr-ck.dr-sub { margin-left:24px; font-size:13px; color:#cbbfa8; }
+  .dr-start { width:100%; background:#6e4f93; color:#fff; border:none; border-radius:12px; padding:15px; font-size:16px; font-weight:700; margin-top:22px; cursor:pointer; }
+  .dr-msg { color:#e0962f; font-size:13px; margin-top:12px; text-align:center; min-height:16px; }
+  #dr_run { flex:1; display:flex; flex-direction:column; min-height:0; }
+  #dr_run .dr-card { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px; padding:24px; text-align:center; }
+  .dr-q .dr-word { display:block; font-size:42px; font-weight:700; color:#f3ece0; }
+  .dr-q .dr-read { display:block; font-size:19px; color:#a79e8c; margin-top:6px; }
+  .dr-q .dr-form { display:block; font-size:19px; color:#cbb6e6; margin-top:18px; }
+  .dr-a { font-size:44px; font-weight:700; color:#f0c674; }
+  .dr-a .dr-aread { display:block; font-size:21px; color:#a79e8c; font-weight:400; margin-top:8px; }
+  .dr-controls { display:flex; gap:10px; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); }
+  .dr-controls button { flex:1; border:none; border-radius:12px; padding:17px; font-size:16px; font-weight:700; cursor:pointer; }
+  .dr-show { background:#3a332a; color:#f3ece0; }
+  .dr-miss { background:#c0392b; color:#fff; }
+  .dr-good { background:#2e9e57; color:#fff; }
+  #dr_done .dr-bigstat { text-align:center; font-size:22px; font-weight:700; margin:20px 0; }
+  #dr_done .dr-bigstat small { display:block; font-size:14px; color:#a79e8c; font-weight:400; margin-top:6px; }
   .rn-rate { display:flex; gap:7px; margin-bottom:12px; }
   .rn-chip { flex:1; background:#241f1a; color:#cbbfa8; border:1px solid var(--rc,#4a4030); border-radius:10px; padding:10px 4px; font-size:13px; font-weight:600; cursor:pointer; }
   .rn-chip.on { background:var(--rc); color:#fff; border-color:var(--rc); }
@@ -393,6 +420,7 @@
   <div class="drawer-top"><span class="jp">メニュー</span>Wanikanki</div>
   <button class="navitem" data-mode="library"><b>Library</b><small>Your readers</small></button>
   <button class="navitem" data-mode="breakdown"><b>Breakdown</b><small>Mine &amp; break down vocab</small></button>
+  <button class="navitem" data-mode="drills"><b>Drills</b><small>Conjugation flashcards</small></button>
   <button class="navitem" data-mode="enhance"><b>Enhance</b><small>Add WK mnemonics to a deck</small></button>
   <button class="navitem" data-mode="create"><b>Create</b><small>New deck from words</small></button>
   <div class="navgroup">
@@ -668,6 +696,25 @@
     </div>
   </section>
 </main>
+<div id="drills" hidden>
+  <div class="dr-top"><button id="dr_close" class="rd-x">✕</button><b>Drills</b><span id="dr_prog"></span></div>
+  <div id="dr_setup" class="dr-scroll">
+    <div class="dr-sec">Verbs to drill</div>
+    <label class="dr-ck"><input type="checkbox" id="drv_suru" checked> する</label>
+    <label class="dr-ck"><input type="checkbox" id="drv_kuru" checked> 来る</label>
+    <label class="dr-ck"><input type="checkbox" id="drv_reg"> Regular verbs</label>
+    <label class="dr-ck dr-sub"><input type="checkbox" id="drv_known"> …only ones I know</label>
+    <div class="dr-sec">Forms to test</div>
+    <div id="dr_forms"></div>
+    <button id="dr_start" class="dr-start">Start drilling</button>
+    <div id="dr_setupmsg" class="dr-msg"></div>
+  </div>
+  <div id="dr_run" hidden>
+    <div class="dr-card"><div class="dr-q" id="dr_q"></div><div class="dr-a" id="dr_a" hidden></div></div>
+    <div class="dr-controls" id="dr_controls"></div>
+  </div>
+  <div id="dr_done" hidden class="dr-scroll"></div>
+</div>
 <footer>Unofficial. Not affiliated with WaniKani or Tofugu.<br>Everything runs in your browser. Your token only goes to WaniKani.</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
@@ -918,7 +965,7 @@ function slimSubject(s) {
     id: s.id, type: s.object, chars: d.characters, level: d.level,
     meanings: (d.meanings || []).map(m => m.meaning),
     readings: (d.readings || []).map(r => ({ type: r.type, reading: r.reading, primary: r.primary })),
-    parts: d.component_subject_ids || [], img: svg ? svg.url : null,
+    parts: d.component_subject_ids || [], img: svg ? svg.url : null, pos: d.parts_of_speech || [],
     mm: d.meaning_mnemonic || "", rm: d.reading_mnemonic || "", url: d.document_url || "",
   };
 }
@@ -1367,6 +1414,7 @@ let cCards = [], cBuilt = null, cRes = [], cTimer = null, cSeq = 0;
 const cUpdate = () => { const ok = !!idx; $("c_body").hidden = !ok; $("c_wait").hidden = ok; };
 const PAGE_SUB = { enhance: "Add WaniKani mnemonics to a deck", create: "Build a new deck", breakdown: "Mine & break down vocab", library: "Your readers", known: "Everything you know", settings: "WaniKani · OCR · import" };
 function setMode(m) {
+  if (m === "drills") { document.body.classList.remove("menu-open"); if (typeof openDrills === "function") openDrills(); return; }
   document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
   document.body.classList.remove("menu-open");
   const known = m.indexOf("known") === 0; // known-add / known-vocab / known-kanji / known-radical
@@ -3142,6 +3190,123 @@ if ($("rd_copy")) $("rd_copy").onclick = async () => {
   } catch (e) { console.error(e); btn.textContent = "\u2717"; }
   setTimeout(() => { btn.textContent = orig; }, 1500);
 };
+
+// --- Drills: verb-conjugation flashcards ---
+const DFORMS = [
+  { k: "masu", label: "Polite (\u307e\u3059)" },
+  { k: "past", label: "Past \u2014 plain (\u305f)" },
+  { k: "te", label: "Te-form (\u3066)" },
+  { k: "neg", label: "Negative \u2014 plain (\u306a\u3044)" },
+  { k: "want", label: "Want (\u305f\u3044)" },
+  { k: "masupast", label: "Polite past (\u307e\u3057\u305f)" },
+  { k: "masuneg", label: "Polite negative (\u307e\u305b\u3093)" },
+  { k: "masho", label: "Let's (\u307e\u3057\u3087\u3046)" },
+  { k: "teiru", label: "Progressive (\u3066\u3044\u308b)" }
+];
+const DFORM_DEFAULT = { masu: 1, past: 1, te: 1, neg: 1 };
+const G_I = { "\u3046": "\u3044", "\u304f": "\u304d", "\u3050": "\u304e", "\u3059": "\u3057", "\u3064": "\u3061", "\u306c": "\u306b", "\u3076": "\u3073", "\u3080": "\u307f", "\u308b": "\u308a" };
+const G_A = { "\u3046": "\u308f", "\u304f": "\u304b", "\u3050": "\u304c", "\u3059": "\u3055", "\u3064": "\u305f", "\u306c": "\u306a", "\u3076": "\u3070", "\u3080": "\u307e", "\u308b": "\u3089" };
+const G_TE = { "\u3046": "\u3063\u3066", "\u3064": "\u3063\u3066", "\u308b": "\u3063\u3066", "\u3080": "\u3093\u3067", "\u3076": "\u3093\u3067", "\u306c": "\u3093\u3067", "\u304f": "\u3044\u3066", "\u3050": "\u3044\u3067", "\u3059": "\u3057\u3066" };
+const G_TA = { "\u3046": "\u3063\u305f", "\u3064": "\u3063\u305f", "\u308b": "\u3063\u305f", "\u3080": "\u3093\u3060", "\u3076": "\u3093\u3060", "\u306c": "\u3093\u3060", "\u304f": "\u3044\u305f", "\u3050": "\u3044\u3060", "\u3059": "\u3057\u305f" };
+const SURU = { masu: "\u3057\u307e\u3059", past: "\u3057\u305f", te: "\u3057\u3066", neg: "\u3057\u306a\u3044", want: "\u3057\u305f\u3044", masupast: "\u3057\u307e\u3057\u305f", masuneg: "\u3057\u307e\u305b\u3093", masho: "\u3057\u307e\u3057\u3087\u3046", teiru: "\u3057\u3066\u3044\u308b" };
+const KURU_D = { masu: "\u6765\u307e\u3059", past: "\u6765\u305f", te: "\u6765\u3066", neg: "\u6765\u306a\u3044", want: "\u6765\u305f\u3044", masupast: "\u6765\u307e\u3057\u305f", masuneg: "\u6765\u307e\u305b\u3093", masho: "\u6765\u307e\u3057\u3087\u3046", teiru: "\u6765\u3066\u3044\u308b" };
+const KURU_R = { masu: "\u304d\u307e\u3059", past: "\u304d\u305f", te: "\u304d\u3066", neg: "\u3053\u306a\u3044", want: "\u304d\u305f\u3044", masupast: "\u304d\u307e\u3057\u305f", masuneg: "\u304d\u307e\u305b\u3093", masho: "\u304d\u307e\u3057\u3087\u3046", teiru: "\u304d\u3066\u3044\u308b" };
+function conjReg(s, type, form) {
+  const last = s.slice(-1), stem = s.slice(0, -1), ich = type === "ichidan";
+  const ms = ich ? stem : stem + (G_I[last] || last);
+  const iku = (s === "\u884c\u304f" || s === "\u3044\u304f");
+  switch (form) {
+    case "masu": return ms + "\u307e\u3059";
+    case "masupast": return ms + "\u307e\u3057\u305f";
+    case "masuneg": return ms + "\u307e\u305b\u3093";
+    case "want": return ms + "\u305f\u3044";
+    case "masho": return ms + "\u307e\u3057\u3087\u3046";
+    case "past": return ich ? stem + "\u305f" : iku ? "\u884c\u3063\u305f".replace("\u884c", stem) : stem + (G_TA[last] || last);
+    case "te": return ich ? stem + "\u3066" : iku ? stem + "\u3063\u3066" : stem + (G_TE[last] || last);
+    case "neg": return ich ? stem + "\u306a\u3044" : stem + (G_A[last] || last) + "\u306a\u3044";
+    case "teiru": return (ich ? stem + "\u3066" : iku ? stem + "\u3063\u3066" : stem + (G_TE[last] || last)) + "\u3044\u308b";
+    default: return s;
+  }
+}
+function conjVerb(v, form) {
+  if (v.type === "suru") return { d: SURU[form], r: SURU[form] };
+  if (v.type === "kuru") return { d: KURU_D[form], r: KURU_R[form] };
+  return { d: conjReg(v.dict, v.type, form), r: conjReg(v.read, v.type, form) };
+}
+const DR_CURATED = [
+  ["\u98df\u3079\u308b", "\u305f\u3079\u308b", "ichidan"], ["\u898b\u308b", "\u307f\u308b", "ichidan"], ["\u8d77\u304d\u308b", "\u304a\u304d\u308b", "ichidan"], ["\u5bdd\u308b", "\u306d\u308b", "ichidan"], ["\u51fa\u308b", "\u3067\u308b", "ichidan"], ["\u6559\u3048\u308b", "\u304a\u3057\u3048\u308b", "ichidan"], ["\u899a\u3048\u308b", "\u304a\u307c\u3048\u308b", "ichidan"], ["\u7740\u308b", "\u304d\u308b", "ichidan"], ["\u958b\u3051\u308b", "\u3042\u3051\u308b", "ichidan"], ["\u8003\u3048\u308b", "\u304b\u3093\u304c\u3048\u308b", "ichidan"],
+  ["\u98f2\u3080", "\u306e\u3080", "godan"], ["\u884c\u304f", "\u3044\u304f", "godan"], ["\u8a71\u3059", "\u306f\u306a\u3059", "godan"], ["\u8aad\u3080", "\u3088\u3080", "godan"], ["\u66f8\u304f", "\u304b\u304f", "godan"], ["\u805e\u304f", "\u304d\u304f", "godan"], ["\u8cb7\u3046", "\u304b\u3046", "godan"], ["\u5f85\u3064", "\u307e\u3064", "godan"], ["\u5e30\u308b", "\u304b\u3048\u308b", "godan"], ["\u8d70\u308b", "\u306f\u3057\u308b", "godan"], ["\u5206\u304b\u308b", "\u308f\u304b\u308b", "godan"], ["\u4f5c\u308b", "\u3064\u304f\u308b", "godan"], ["\u4f7f\u3046", "\u3064\u304b\u3046", "godan"], ["\u5165\u308b", "\u306f\u3044\u308b", "godan"], ["\u6301\u3064", "\u3082\u3064", "godan"], ["\u7acb\u3064", "\u305f\u3064", "godan"], ["\u6b7b\u306c", "\u3057\u306c", "godan"], ["\u6cf3\u3050", "\u304a\u3088\u3050", "godan"], ["\u904a\u3076", "\u3042\u305d\u3076", "godan"], ["\u6b4c\u3046", "\u3046\u305f\u3046", "godan"], ["\u98db\u3076", "\u3068\u3076", "godan"]
+].map(a => ({ dict: a[0], read: a[1], type: a[2] }));
+function drKnownVerb(v) { return (typeof knownWords !== "undefined" && knownWords && (knownWords.has(v.dict) || knownWords.has(v.read))) || (typeof knownPairs !== "undefined" && knownPairs && knownPairs.has(v.read)); }
+function drVerbPool(onlyKnown) {
+  const seen = new Set(), pool = [];
+  const add = v => { if (v.dict && v.read && !seen.has(v.dict)) { seen.add(v.dict); pool.push(v); } };
+  for (const v of DR_CURATED) add(v);
+  if (typeof idx !== "undefined" && idx && idx.vocab) for (const s of idx.vocab.values()) {
+    const p = (s.pos || []).join(" ").toLowerCase();
+    const type = /ichidan/.test(p) ? "ichidan" : /godan/.test(p) ? "godan" : null;
+    if (!type || !s.chars) continue;
+    const read = s.readings && s.readings[0] && (s.readings[0].reading || s.readings[0]);
+    if (read) add({ dict: s.chars, read, type });
+  }
+  return onlyKnown ? pool.filter(drKnownVerb) : pool;
+}
+let drDeck = [], drIdx = 0, drMissed = [], drGot = 0;
+function renderDrForms() {
+  $("dr_forms").innerHTML = DFORMS.map(f => `<label class="dr-ck"><input type="checkbox" class="drf" value="${f.k}"${DFORM_DEFAULT[f.k] ? " checked" : ""}> ${f.label}</label>`).join("");
+}
+function openDrills() { document.body.classList.remove("menu-open"); const d = $("drills"); if (!d) return; d.hidden = false; $("dr_setup").hidden = false; $("dr_run").hidden = true; $("dr_done").hidden = true; $("dr_prog").textContent = ""; renderDrForms(); }
+function closeDrills() { $("drills").hidden = true; }
+function drStart() {
+  const verbs = [];
+  if ($("drv_suru").checked) verbs.push({ dict: "\u3059\u308b", read: "\u3059\u308b", type: "suru" });
+  if ($("drv_kuru").checked) verbs.push({ dict: "\u6765\u308b", read: "\u304f\u308b", type: "kuru" });
+  if ($("drv_reg").checked) for (const v of drVerbPool($("drv_known").checked)) verbs.push(v);
+  const forms = [...document.querySelectorAll(".drf:checked")].map(c => c.value);
+  if (!verbs.length) { $("dr_setupmsg").textContent = "Pick at least one verb set."; return; }
+  if (!forms.length) { $("dr_setupmsg").textContent = "Pick at least one form."; return; }
+  drDeck = [];
+  for (const v of verbs) for (const k of forms) drDeck.push({ v, k });
+  for (let i = drDeck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [drDeck[i], drDeck[j]] = [drDeck[j], drDeck[i]]; }
+  drIdx = 0; drMissed = []; drGot = 0;
+  $("dr_setup").hidden = true; $("dr_done").hidden = true; $("dr_run").hidden = false;
+  drShow();
+}
+function drShow() {
+  const card = drDeck[drIdx]; if (!card) return drFinish();
+  const label = (DFORMS.find(f => f.k === card.k) || {}).label || card.k;
+  $("dr_prog").textContent = (drIdx + 1) + " / " + drDeck.length;
+  const v = card.v;
+  $("dr_q").innerHTML = `<span class="dr-word">${esc(v.dict)}</span>${v.read !== v.dict ? `<span class="dr-read">${esc(v.read)}</span>` : ""}<span class="dr-form">\u2192 ${esc(label)}</span>`;
+  $("dr_a").hidden = true; $("dr_a").innerHTML = "";
+  $("dr_controls").innerHTML = '<button class="dr-show" id="dr_reveal">Show answer</button>';
+  $("dr_reveal").onclick = drReveal;
+}
+function drReveal() {
+  const card = drDeck[drIdx], ans = conjVerb(card.v, card.k);
+  $("dr_a").innerHTML = `${esc(ans.d)}${ans.r && ans.r !== ans.d ? `<span class="dr-aread">${esc(ans.r)}</span>` : ""}`;
+  $("dr_a").hidden = false;
+  $("dr_controls").innerHTML = '<button class="dr-miss" id="dr_miss">Missed</button><button class="dr-good" id="dr_good">Good</button>';
+  $("dr_miss").onclick = () => drNext(false);
+  $("dr_good").onclick = () => drNext(true);
+}
+function drNext(ok) {
+  const card = drDeck[drIdx];
+  if (ok) drGot++; else drMissed.push(card);
+  drIdx++;
+  if (drIdx >= drDeck.length) drFinish(); else drShow();
+}
+function drFinish() {
+  $("dr_run").hidden = true; $("dr_done").hidden = false; $("dr_prog").textContent = "";
+  const total = drGot + drMissed.length;
+  $("dr_done").innerHTML = `<div class="dr-bigstat">${drGot} / ${total} right<small>${drMissed.length ? drMissed.length + " to review" : "clean run \u2014 nice"}</small></div>`
+    + (drMissed.length ? '<button class="dr-start" id="dr_redo">Redo missed (' + drMissed.length + ')</button>' : "")
+    + '<button class="dr-start" id="dr_new" style="background:#3a332a">New drill</button>';
+  if (drMissed.length) $("dr_redo").onclick = () => { drDeck = drMissed; drIdx = 0; drMissed = []; drGot = 0; $("dr_done").hidden = true; $("dr_run").hidden = false; drShow(); };
+  $("dr_new").onclick = () => { $("dr_done").hidden = true; $("dr_setup").hidden = false; };
+}
+$("dr_close").onclick = closeDrills;
+$("dr_start").onclick = drStart;
 
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
