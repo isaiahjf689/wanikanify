@@ -3254,10 +3254,12 @@ function drVerbPool(onlyKnown) {
   for (const v of DR_CURATED) add(v);
   if (typeof idx !== "undefined" && idx && idx.vocab) for (const s of idx.vocab.values()) {
     const p = (s.pos || []).join(" ").toLowerCase();
+    if (/suru verb|kuru verb|irregular/.test(p)) continue;               // never pull する/来る/irregulars into "regular"
     const type = /ichidan/.test(p) ? "ichidan" : /godan/.test(p) ? "godan" : null;
-    if (!type || !s.chars) continue;
+    if (!type || !s.chars || s.chars === "\u6765\u308b" || s.chars === "\u3059\u308b") continue;
     const read = s.readings && s.readings[0] && (s.readings[0].reading || s.readings[0]);
-    if (read) add({ dict: s.chars, read, type });
+    if (!read || read === "\u304f\u308b" || read === "\u3059\u308b" || /\u3059\u308b$/.test(read)) continue;  // skip くる/する and noun+する
+    add({ dict: s.chars, read, type });
   }
   return onlyKnown ? pool.filter(drKnownVerb) : pool;
 }
