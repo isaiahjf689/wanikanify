@@ -3184,6 +3184,7 @@ if ($("rd_copy")) $("rd_copy").onclick = async () => {
     const out = [];
     for (let p = 1; p <= rdPages; p++) {
       const ann = [];
+      const rk = rateInfo(rateFor(p)); if (rk) ann.push("Difficulty: " + rk.t);
       const note = String(notes[p] || "").trim(); if (note) ann.push("Note: " + note);
       for (const b of breaks) if (b.p === p) { const bn = String(b.note || "").trim(); ann.push(bn ? "Flagged: " + bn : "Flagged"); }
       for (const m of mistakes) if (m.p === p) { const s = String(m.sentence || "").trim(), n = String(m.note || "").trim(); ann.push("Misread: " + [s, n].filter(Boolean).join(" \u2014 ")); }
