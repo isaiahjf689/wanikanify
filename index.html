@@ -222,6 +222,9 @@
   .dr-scroll { flex:1; overflow:auto; padding:16px; box-sizing:border-box; }
   .dr-sec { font-size:13px; font-weight:700; color:#cbb6e6; margin:16px 0 9px; }
   .dr-sec:first-child { margin-top:2px; }
+  .dr-dir { display:flex; border:1px solid #6e4f93; border-radius:10px; overflow:hidden; margin-bottom:4px; }
+  .dr-dir button { flex:1; background:#241f1a; color:#cbb6e6; border:none; padding:11px; font-size:14px; font-weight:600; cursor:pointer; }
+  .dr-dir button.on { background:#6e4f93; color:#fff; }
   .dr-ck { display:flex; align-items:center; gap:11px; padding:12px 13px; background:#241f1a; border:1px solid #332c24; border-radius:10px; margin-bottom:8px; font-size:15px; cursor:pointer; }
   .dr-ck input { width:20px; height:20px; accent-color:#6e4f93; flex:none; }
   .dr-ck.dr-sub { margin-left:24px; font-size:13px; color:#cbbfa8; }
@@ -699,6 +702,8 @@
 <div id="drills" hidden>
   <div class="dr-top"><button id="dr_close" class="rd-x">✕</button><b>Drills</b><span id="dr_prog"></span></div>
   <div id="dr_setup" class="dr-scroll">
+    <div class="dr-sec">Direction</div>
+    <div class="dr-dir" id="dr_dir"><button data-d="fwd" class="on">Make the form</button><button data-d="bwd">Name the form</button></div>
     <div class="dr-sec">Verbs to drill</div>
     <label class="dr-ck"><input type="checkbox" id="drv_suru" checked> する</label>
     <label class="dr-ck"><input type="checkbox" id="drv_kuru" checked> 来る</label>
@@ -3254,11 +3259,12 @@ function drVerbPool(onlyKnown) {
   }
   return onlyKnown ? pool.filter(drKnownVerb) : pool;
 }
-let drDeck = [], drIdx = 0, drMissed = [], drGot = 0;
+let drDeck = [], drIdx = 0, drMissed = [], drGot = 0, drDir = "fwd";
+const dLabel = k => ((DFORMS.find(f => f.k === k) || {}).label || k).replace(/\s*\([^)]*\)\s*$/, "");
 function renderDrForms() {
   $("dr_forms").innerHTML = DFORMS.map(f => `<label class="dr-ck"><input type="checkbox" class="drf" value="${f.k}"${DFORM_DEFAULT[f.k] ? " checked" : ""}> ${f.label}</label>`).join("");
 }
-function openDrills() { document.body.classList.remove("menu-open"); const d = $("drills"); if (!d) return; d.hidden = false; $("dr_setup").hidden = false; $("dr_run").hidden = true; $("dr_done").hidden = true; $("dr_prog").textContent = ""; renderDrForms(); }
+function openDrills() { document.body.classList.remove("menu-open"); const d = $("drills"); if (!d) return; d.hidden = false; $("dr_setup").hidden = false; $("dr_run").hidden = true; $("dr_done").hidden = true; $("dr_prog").textContent = ""; renderDrForms(); $("dr_dir").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.d === drDir)); }
 function closeDrills() { $("drills").hidden = true; }
 function drStart() {
   const verbs = [];
@@ -3277,17 +3283,26 @@ function drStart() {
 }
 function drShow() {
   const card = drDeck[drIdx]; if (!card) return drFinish();
-  const label = ((DFORMS.find(f => f.k === card.k) || {}).label || card.k).replace(/\s*\([^)]*\)\s*$/, "");
   $("dr_prog").textContent = (drIdx + 1) + " / " + drDeck.length;
   const v = card.v;
-  $("dr_q").innerHTML = `<span class="dr-word">${esc(v.dict)}</span>${v.read !== v.dict ? `<span class="dr-read">${esc(v.read)}</span>` : ""}<span class="dr-form">\u2192 ${esc(label)}</span>`;
+  if (drDir === "fwd") {
+    $("dr_q").innerHTML = `<span class="dr-word">${esc(v.dict)}</span>${v.read !== v.dict ? `<span class="dr-read">${esc(v.read)}</span>` : ""}<span class="dr-form">\u2192 ${esc(dLabel(card.k))}</span>`;
+  } else {
+    const ans = conjVerb(v, card.k);
+    $("dr_q").innerHTML = `<span class="dr-word">${esc(ans.d)}</span>${ans.r !== ans.d ? `<span class="dr-read">${esc(ans.r)}</span>` : ""}<span class="dr-form">\u2192 what is it?</span>`;
+  }
   $("dr_a").hidden = true; $("dr_a").innerHTML = "";
   $("dr_controls").innerHTML = '<button class="dr-show" id="dr_reveal">Show answer</button>';
   $("dr_reveal").onclick = drReveal;
 }
 function drReveal() {
-  const card = drDeck[drIdx], ans = conjVerb(card.v, card.k);
-  $("dr_a").innerHTML = `${esc(ans.d)}${ans.r && ans.r !== ans.d ? `<span class="dr-aread">${esc(ans.r)}</span>` : ""}`;
+  const card = drDeck[drIdx], v = card.v;
+  if (drDir === "fwd") {
+    const ans = conjVerb(v, card.k);
+    $("dr_a").innerHTML = `${esc(ans.d)}${ans.r && ans.r !== ans.d ? `<span class="dr-aread">${esc(ans.r)}</span>` : ""}`;
+  } else {
+    $("dr_a").innerHTML = `${esc(v.dict)}<span class="dr-aread">${v.read !== v.dict ? esc(v.read) + " \u00b7 " : ""}${esc(dLabel(card.k))}</span>`;
+  }
   $("dr_a").hidden = false;
   $("dr_controls").innerHTML = '<button class="dr-miss" id="dr_miss">Missed</button><button class="dr-good" id="dr_good">Good</button>';
   $("dr_miss").onclick = () => drNext(false);
@@ -3310,6 +3325,7 @@ function drFinish() {
 }
 $("dr_close").onclick = closeDrills;
 $("dr_start").onclick = drStart;
+$("dr_dir").querySelectorAll("button").forEach(b => b.onclick = () => { drDir = b.dataset.d; $("dr_dir").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); });
 
 </script>
 <div id="updateBar" hidden>New version available — tap to update</div>
