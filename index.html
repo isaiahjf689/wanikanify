@@ -302,6 +302,28 @@
   #rd_dict .dk-mean { font-size:16px; line-height:1.5; margin-top:4px; }
   #rd_dict .dk-none { opacity:.7; font-size:14px; }
   #rd_dict .dk-src { font-size:11px; opacity:.45; margin-top:12px; text-transform:uppercase; letter-spacing:.5px; }
+  #ck_modal { position:fixed; inset:0; z-index:130; background:rgba(10,8,14,.55); display:flex; align-items:flex-end; }
+  #ck_modal[hidden] { display:none; }
+  #ck_card { background:#201b15; color:#f0e9dc; width:100%; max-height:88vh; overflow:auto; border-radius:16px 16px 0 0; border-top:2px solid #6e4f93; box-shadow:0 -8px 30px rgba(0,0,0,.5); }
+  #ck_card .ck-top { display:flex; justify-content:space-between; align-items:center; padding:13px 16px; position:sticky; top:0; background:#201b15; z-index:2; }
+  #ck_card .ck-top .ck-h { display:flex; align-items:center; gap:9px; }
+  #ck_card .ck-top .ch { font-size:27px; font-weight:700; }
+  #ck_card .ck-top .ck-x { background:none; border:none; color:#cbb6e6; font-size:17px; cursor:pointer; padding:4px 8px; }
+  #ck_card .ck-body { padding:4px 16px 22px; }
+  #ck_card label.ck-l { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:#cbb6e6; margin:16px 0 6px; }
+  #ck_search, #ck_mnem { width:100%; box-sizing:border-box; background:#2b241c; border:1px solid #4a3f30; color:#f0e9dc; border-radius:10px; padding:10px 12px; font-size:15px; }
+  #ck_mnem { min-height:92px; resize:vertical; line-height:1.5; font-family:inherit; }
+  #ck_results { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; max-height:150px; overflow:auto; }
+  #ck_sel { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .ck-chip { display:inline-flex; align-items:center; gap:6px; background:#2b241c; border:1px solid #4a3f30; border-radius:999px; padding:5px 11px; font-size:14px; cursor:pointer; }
+  .ck-chip img { height:17px; width:17px; filter:invert(1); }
+  .ck-chip .cm { opacity:.65; font-size:12px; }
+  #ck_sel .ck-chip { background:#4a3a66; border-color:#6e4f93; }
+  #ck_sel .ck-chip::after { content:"\00d7"; opacity:.7; margin-left:1px; }
+  .ck-hint { font-size:12px; color:#9c8f7a; margin-top:7px; }
+  #ck_save { margin-top:18px; width:100%; background:#6e4f93; color:#fff; border:none; border-radius:11px; padding:13px; font-size:16px; font-weight:700; cursor:pointer; }
+  button.ck-edit { margin-top:3px; background:#4a3a66; color:#f0e9dc; border:1px solid #6e4f93; border-radius:9px; padding:7px 12px; font-size:13px; font-weight:600; cursor:pointer; }
+  .bdi .ck-prev img { height:18px; vertical-align:-3px; }
   .rd-nav { display:flex; gap:10px; padding:12px; background:#2a241f; }
   .rd-nav button { flex:1; background:#6e4f93; }
   .rd-nav button:disabled { opacity:.35; }
@@ -505,7 +527,7 @@
     <h2><span class="num">2</span>Build cards from a dictionary</h2>
     <div class="msg" id="c_wait">Connect WaniKani above first.</div>
     <div id="c_body" hidden>
-      <div class="row"><input id="c_search" type="search" placeholder="Search a word, or several: 猫, 魚, 図書館"></div>
+      <div class="row"><input id="c_search" type="search" placeholder="Search a word or kanji: 猫, 魚, 斧"></div>
       <div class="msg" id="c_msg">Search any Japanese or English word — or several at once, comma-separated, for a "Queue all" bulk add. If a word's in WaniKani you get the full vocab mnemonic; either way the kanji breakdown is pulled from WaniKani.</div>
       <details class="more" id="c_cfg">
         <summary>"→ Anki" one-tap settings</summary>
@@ -729,6 +751,25 @@
 </div>
 <footer>Unofficial. Not affiliated with WaniKani or Tofugu.<br>Everything runs in your browser. Your token only goes to WaniKani.</footer>
 
+<div id="ck_modal" hidden>
+  <div id="ck_card">
+    <div class="ck-top">
+      <div class="ck-h"><span class="ch" id="ck_ch"></span><b>Custom card</b></div>
+      <button class="ck-x" id="ck_close">Done</button>
+    </div>
+    <div class="ck-body">
+      <label class="ck-l">Radicals — search by meaning or kanji, tap to add</label>
+      <input id="ck_search" placeholder="e.g. tree, axe, 斤…" autocomplete="off">
+      <div id="ck_results"></div>
+      <label class="ck-l">Chosen radicals (tap to remove)</label>
+      <div id="ck_sel"></div>
+      <label class="ck-l">Mnemonic</label>
+      <textarea id="ck_mnem" placeholder="Your story linking the radicals to the kanji's meaning…"></textarea>
+      <div class="ck-hint">Tip: wrap a radical name in &lt;radical&gt;…&lt;/radical&gt; to colour it like WaniKani.</div>
+      <button id="ck_save">Save custom card</button>
+    </div>
+  </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js"></script>
@@ -1481,6 +1522,12 @@ async function jotoba(q) {
   if (!r.ok) throw new Error("dictionary " + r.status);
   return (await r.json()).words || [];
 }
+async function kanjiResult(ch) {
+  const k = idx && idx.kanji && idx.kanji.get(ch);
+  if (k) { const pr = (k.readings.find(r => r.primary) || k.readings[0] || {}); return { word: ch, reading: pr.reading || "", meaning: k.meanings.slice(0, 4).join(", "), common: true, form: ch, kanji: true }; }
+  try { const r = await fetch("https://kanjiapi.dev/v1/kanji/" + encodeURIComponent(ch)); if (r.ok) { const d = await r.json(); return { word: ch, reading: (d.on_readings || [])[0] || (d.kun_readings || [])[0] || "", meaning: (d.meanings || []).slice(0, 4).join(", "), common: true, form: ch, kanji: true }; } } catch (_) {}
+  return { word: ch, reading: "", meaning: "", form: ch, kanji: true };
+}
 const mapWord = w => {
   const kanji = (w.reading && w.reading.kanji) || "", kana = (w.reading && w.reading.kana) || "";
   const uk = !kanji || (w.senses || []).some(s => /kana/i.test(JSON.stringify(s.misc || s.tags || s.information || s.pos || "")));
@@ -1494,7 +1541,9 @@ const mapWord = w => {
 function cRowHTML(c, i) {
   if (c.nomatch) return `<div class="resrow"><div><b>${esc(c.word)}</b> <span class="wkt n">no dictionary match</span><div class="mn">add it manually below</div></div></div>`;
   const b = idx ? breakdown(idx, c.word, c.reading, c.meaning) : { vocab: null, kanji: [] };
-  const tag = b.vocab ? '<span class="wkt v">WK vocab + kanji</span>'
+  const tag = c.kanji
+    ? ((idx && idx.kanji && idx.kanji.get(c.word)) ? '<span class="wkt">WK kanji</span>' : '<span class="wkt n">kanji \u00b7 dictionary</span>')
+    : b.vocab ? '<span class="wkt v">WK vocab + kanji</span>'
     : (b.kanji.some(k => k.subj) ? '<span class="wkt">kanji only</span>' : '<span class="wkt n">no WK data</span>');
   return `<div class="resrow"><div><b>${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span> ${tag}<div class="mn">${esc(c.meaning)}</div></div><div class="racts"><button class="ak" data-i="${i}">\u2192 Anki</button><button class="aq" data-i="${i}">Queue</button></div></div>`;
 }
@@ -1515,11 +1564,14 @@ async function cSearch() {
       cRes = words.map(mapWord).filter(x => x.word);
       cRes.sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0));
       cRes = cRes.slice(0, 25);
+      if (/^[\u4e00-\u9fff々]$/.test(terms[0]) && !cRes.some(c => c.word === terms[0])) { const kr = await kanjiResult(terms[0]); if (seq !== cSeq) return; cRes.unshift(kr); }
     } else {
       cRes = await Promise.all(terms.map(async t => {
         try {
           const sorted = (await jotoba(t)).map(mapWord).filter(x => x.word).sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0));
-          return sorted[0] || { word: t, reading: "", meaning: "", nomatch: true };
+          if (sorted[0]) return sorted[0];
+          if (/^[\u4e00-\u9fff々]$/.test(t)) { const kr = await kanjiResult(t); if (kr.meaning) return kr; }
+          return { word: t, reading: "", meaning: "", nomatch: true };
         } catch { return { word: t, reading: "", meaning: "", nomatch: true }; }
       }));
       if (seq !== cSeq) return;
@@ -1729,7 +1781,16 @@ function wkRow(s, type, i) {
   const badge = kn ? `<span class="knownbadge">${p ? srsName(p.stage) : "known"}</span>` : "";
   return `<div class="bdi c-${col}"><label class="bdihdr"><input type="checkbox" data-t="${type}" data-i="${i}" ${kn ? "" : "checked"}><span class="ch">${ch}</span><b>${esc(s.meanings.slice(0, 2).join(", "))}</b>${badge}</label><details><summary>info</summary><div class="wkb">${subjectInfoHTML(s, type)}</div></details></div>`;
 }
-const unkRow = (ch, i) => `<div class="bdi c-k"><label class="bdihdr"><input type="checkbox" data-t="unknown" data-i="${i}" checked><span class="ch">${esc(ch)}</span><b>not taught by WaniKani</b><span class="knownbadge">basic card</span></label><div class="note" style="padding:4px 0 0">Meanings/readings come from a kanji dictionary; no radicals or mnemonic.</div></div>`;
+const unkRow = (ch, i) => {
+  const ck = ckMap && ckMap.get(ch);
+  const rads = ck ? ck.rads.map(id => idx.byId.get(id)).filter(Boolean) : [];
+  const prev = rads.map(r => r.chars ? esc(r.chars) : (r.img ? `<img src="${esc(r.img)}">` : "?")).join(" + ");
+  const badge = ck ? `<span class="knownbadge" style="background:#6e4f93">custom card</span>` : `<span class="knownbadge">basic card</span>`;
+  const note = ck
+    ? `<div class="note ck-prev" style="padding:4px 0 0">Radicals: ${prev || "\u2014"}${ck.mm ? " \u00b7 mnemonic set" : ""}</div>`
+    : `<div class="note" style="padding:4px 0 0">Meanings/readings come from a kanji dictionary; no radicals or mnemonic.</div>`;
+  return `<div class="bdi c-k"><label class="bdihdr"><input type="checkbox" data-t="unknown" data-i="${i}" checked><span class="ch">${esc(ch)}</span><b>${ck ? "custom radicals + mnemonic" : "not taught by WaniKani"}</b>${badge}</label>${note}<button class="ck-edit" data-ck="${esc(ch)}">${ck ? "Edit radicals & mnemonic" : "+ Add radicals & mnemonic"}</button></div>`;
+};
 function vocRow(v, i) {
   if (v.wk) return wkRow(v.wk, "vocab", i).replace('data-t="vocab"', 'data-t="vocab"');
   const ch = v.form || v.chars;
@@ -1742,12 +1803,13 @@ $("c5_break").onclick = async () => {
   addParsedToLibrary();
   $("c5_break").disabled = true; msg("c5_bmsg", "Breaking down & checking your WaniKani progress\u2026");
   try { await ensureProgress(); } catch (e) { console.error(e); msg("c5_bmsg", "Couldn't load your WaniKani progress (" + esc(e.message) + ") \u2014 nothing pre-unticked.", true); wkProg = new Map(); }
+  await ckLoad();
   bdOut = decompose(bdSet);
   $("c5_nr").textContent = bdOut.radical.length;
   $("c5_nk").textContent = bdOut.kanji.length + bdOut.unknown.length;
   $("c5_nv").textContent = bdOut.vocab.length;
   $("c5_rads").innerHTML = bdOut.radical.map((s, i) => wkRow(s, "radical", i)).join("");
-  $("c5_kanji").innerHTML = bdOut.kanji.map((s, i) => wkRow(s, "kanji", i)).join("") + bdOut.unknown.map((ch, i) => unkRow(ch, i)).join("");
+  renderKanjiList();
   $("c5_vocab").innerHTML = bdOut.vocab.map((v, i) => vocRow(v, i)).join("");
   $("c5_out").hidden = false; $("c5_dl").hidden = true; bdBuilt = null;
   const kn = [...bdOut.radical, ...bdOut.kanji, ...bdOut.vocab.map(v => v.wk).filter(Boolean)].filter(known).length;
@@ -1776,11 +1838,12 @@ $("c5_build").onclick = async () => {
     const urls = new Set();
     for (const s of selR) if (!s.chars && s.img) urls.add(s.img);
     for (const s of selK) for (const rid of (s.parts || [])) { const r = idx.byId.get(rid); if (r && !r.chars && r.img) urls.add(r.img); }
+    for (const ch of selU) { const ck = ckMap && ckMap.get(ch); if (ck) for (const id of ck.rads) { const r = idx.byId.get(id); if (r && !r.chars && r.img) urls.add(r.img); } }
     const { media, im } = await fetchSvgMedia(urls);
     const cards = [];
     for (const s of selR) cards.push({ chars: s.chars || `<img src="${im(s.img)}">`, reading: "", meaning: s.meanings.slice(0, 3).join(", "), type: "radical", info: subjectInfoHTML(s, "radical", im) + wkLink(s) });
     for (const s of selK) { const pr = (s.readings.find(r => r.primary) || s.readings[0] || {}).reading || ""; cards.push({ chars: s.chars, reading: pr, meaning: s.meanings.slice(0, 3).join(", "), type: "kanji", info: subjectInfoHTML(s, "kanji", im) + wkLink(s) }); }
-    for (const ch of selU) cards.push(await kanjiApiCard(ch));
+    for (const ch of selU) { const ck = ckMap && ckMap.get(ch); cards.push(ck ? await customKanjiCard(ch, ck, im) : await kanjiApiCard(ch)); }
     for (const v of selV) { if (v.wk) { const s = v.wk; cards.push({ chars: s.chars, reading: (s.readings[0] || {}).reading || "", meaning: s.meanings.slice(0, 3).join(", "), type: "vocabulary", form: v.form || s.chars, uk: v.uk, info: freqSpellMeta(v) + subjectInfoHTML(s, "vocabulary", im) + fullKanjiBreakdown(s.chars, im) + wkLink(s) }); } else cards.push({ chars: v.form || v.chars, reading: v.form ? (v.reading || v.chars) : v.reading, meaning: v.meaning, type: "vocabulary", form: v.form || v.chars, uk: v.uk, info: freqSpellMeta(v) + vocabInfoHTML(v, im) }); }
     const deckName = $("c5_deck").value.trim() || "WK breakdown";
     const out = await buildBreakdownApkg(cards, await sqlReady, deckName, media);
@@ -1794,6 +1857,56 @@ $("c5_build").onclick = async () => {
 };
 $("c5_save").onclick = () => { if (!bdBuilt) return; const a = document.createElement("a"); a.href = URL.createObjectURL(bdBuilt); a.download = bdBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); clearSet(); msg("c5_bmsg", "Deck downloaded \u2014 vocab set cleared."); };
 $("c5_share").onclick = () => navigator.share({ files: [bdBuilt] }).then(() => { clearSet(); msg("c5_bmsg", "Sent to Anki \u2014 vocab set cleared."); }).catch(() => {});
+
+// ---- Custom cards for kanji WaniKani doesn't teach: pick radicals + write a mnemonic ----
+let ckMap = null, ckEditChar = null, ckEditRads = [], _ckRadList = null;
+async function ckLoad() { if (ckMap) return ckMap; try { const o = await kvGet("customKanji"); ckMap = new Map(Object.entries((o && o.v) || {})); } catch (_) { ckMap = new Map(); } return ckMap; }
+async function ckSave() { try { await kvPut({ k: "customKanji", v: Object.fromEntries(ckMap) }); } catch (_) {} }
+function ckRadList() { if (_ckRadList) return _ckRadList; _ckRadList = (idx && idx.byId) ? [...idx.byId.values()].filter(s => s.type === "radical") : []; return _ckRadList; }
+function ckChip(r) { const g = r.chars ? esc(r.chars) : (r.img ? `<img src="${esc(r.img)}">` : "?"); return `${g}<span class="cm">${esc((r.meanings || [])[0] || "")}</span>`; }
+function renderKanjiList() { if (!bdOut) return; $("c5_kanji").innerHTML = bdOut.kanji.map((s, i) => wkRow(s, "kanji", i)).join("") + bdOut.unknown.map((ch, i) => unkRow(ch, i)).join(""); }
+function renderCKResults(q) {
+  q = (q || "").trim().toLowerCase();
+  let list = ckRadList();
+  if (q) list = list.filter(r => (r.chars && r.chars === q) || (r.meanings || []).some(m => m.toLowerCase().includes(q)));
+  else list = list.slice().sort((a, b) => (a.level || 0) - (b.level || 0));
+  list = list.slice(0, 40);
+  $("ck_results").innerHTML = list.map(r => `<span class="ck-chip" data-add="${r.id}">${ckChip(r)}</span>`).join("") || `<span class="ck-hint">No radicals match.</span>`;
+}
+function renderCKSel() { $("ck_sel").innerHTML = ckEditRads.map(id => { const r = idx.byId.get(id); return r ? `<span class="ck-chip" data-rm="${id}">${ckChip(r)}</span>` : ""; }).join("") || `<span class="ck-hint">None yet.</span>`; }
+function openCK(ch) {
+  if (!idx || !idx.byId) return msg("c5_m", "Load your WaniKani data first to pick radicals.", true);
+  ckEditChar = ch;
+  const ck = ckMap && ckMap.get(ch);
+  ckEditRads = ck ? ck.rads.slice() : [];
+  $("ck_ch").textContent = ch;
+  $("ck_search").value = ""; $("ck_mnem").value = ck ? (ck.mm || "") : "";
+  renderCKResults(""); renderCKSel();
+  $("ck_modal").hidden = false;
+}
+function closeCK() { $("ck_modal").hidden = true; ckEditChar = null; }
+$("ck_close").onclick = closeCK;
+$("ck_modal").addEventListener("click", e => { if (e.target.id === "ck_modal") closeCK(); });
+$("ck_search").addEventListener("input", e => renderCKResults(e.target.value));
+$("ck_results").addEventListener("click", e => { const c = e.target.closest("[data-add]"); if (!c) return; const id = +c.dataset.add; if (!ckEditRads.includes(id)) { ckEditRads.push(id); renderCKSel(); } });
+$("ck_sel").addEventListener("click", e => { const c = e.target.closest("[data-rm]"); if (!c) return; ckEditRads = ckEditRads.filter(x => x !== +c.dataset.rm); renderCKSel(); });
+$("ck_save").onclick = async () => {
+  if (!ckEditChar) return;
+  await ckLoad();
+  const mm = $("ck_mnem").value.trim();
+  if (!ckEditRads.length && !mm) ckMap.delete(ckEditChar); else ckMap.set(ckEditChar, { rads: ckEditRads.slice(), mm });
+  await ckSave();
+  closeCK(); renderKanjiList();
+};
+$("c5_kanji").addEventListener("click", e => { const b = e.target.closest(".ck-edit"); if (b) openCK(b.dataset.ck); });
+async function customKanjiCard(ch, ck, im) {
+  let meanings = [], on = [], kun = [];
+  try { const r = await fetch("https://kanjiapi.dev/v1/kanji/" + encodeURIComponent(ch)); if (r.ok) { const d = await r.json(); meanings = d.meanings || []; on = d.on_readings || []; kun = d.kun_readings || []; } } catch (_) {}
+  const rads = ck.rads.map(id => idx.byId.get(id)).filter(Boolean);
+  const radsHTML = rads.map(r => `<span class="wk-c rad">${r.chars ? esc(r.chars) : (r.img ? `<img src="${esc(im(r.img))}">` : "?")}</span>${esc((r.meanings || [])[0] || "")}`).join(" + ");
+  const info = `<div class="wk-b">${radsHTML ? `<div class="wk-s">${radsHTML}</div>` : ""}<div class="wk-s">${on.length ? "On: " + on.map(esc).join("\u3001") : ""}${on.length && kun.length ? " \u00b7 " : ""}${kun.length ? "Kun: " + kun.map(esc).join("\u3001") : ""}</div>${ck.mm ? `<p><span class="lbl">Meaning</span>${fmtMnemonic(ck.mm)}</p>` : ""}${jishoLink(ch, true)}</div>`;
+  return { chars: ch, reading: (on[0] || kun[0] || ""), meaning: meanings.slice(0, 3).join(", ") || "(custom card)", type: "kanji", info };
+}
 
 // One-time: export every kanji you've learned (Guru+) in WaniKani as an Anki deck,
 // so your Anki collection — and therefore the app's known words — becomes the source of truth.
@@ -3037,6 +3150,7 @@ $("wk_refresh").onclick = async () => {
 };
 bootWK();
 loadKnown();
+ckLoad();
 loadBlacklist();
 
 // ---- Claude vision OCR (default PDF reader) + per-PDF cache ----
