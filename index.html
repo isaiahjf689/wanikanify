@@ -348,15 +348,19 @@
 <body>
 <style>
   #hdr{position:relative;z-index:20;overflow:visible;display:flex;align-items:center;gap:12px;padding:18px 16px 20px;text-align:left;
-    background:
-      radial-gradient(38px 15px at 42% 84%, #fff 0 60%, rgba(255,255,255,0) 100%),
-      radial-gradient(54px 21px at 50% 94%, #fff 0 62%, rgba(255,255,255,0) 100%),
-      radial-gradient(34px 14px at 58% 86%, #fff 0 60%, rgba(255,255,255,0) 100%),
-      radial-gradient(40px 16px at 73% 90%, #fff 0 60%, rgba(255,255,255,0) 100%),
-      radial-gradient(58px 22px at 83% 98%, #fff 0 62%, rgba(255,255,255,0) 100%),
-      radial-gradient(28px 12px at 15% 95%, rgba(255,255,255,.92) 0 60%, rgba(255,255,255,0) 100%),
-      linear-gradient(180deg,#4f9fe3 0%,#71b8ee 52%,#a9d9f6 100%);
-    background-repeat:no-repeat}
+    background:linear-gradient(180deg,#4f9fe3 0%,#71b8ee 52%,#a9d9f6 100%)}
+  #sky{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+  .cloud{position:absolute;background:#fff;width:64px;height:22px;border-radius:40px;box-shadow:0 4px 8px rgba(55,105,160,.18);opacity:.96}
+  .cloud::before,.cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+  .cloud::before{width:30px;height:30px;top:-13px;left:10px}
+  .cloud::after{width:22px;height:22px;top:-9px;left:34px}
+  .c1{top:20px;left:60%;animation:drift 30s linear infinite}
+  .c2{top:44px;left:18%;transform:scale(.72);animation:drift 40s linear infinite;animation-delay:-16s}
+  .c3{top:6px;left:82%;transform:scale(1.18);animation:drift 54s linear infinite;animation-delay:-36s}
+  .c4{top:50px;left:40%;transform:scale(.9);animation:drift 46s linear infinite;animation-delay:-8s}
+  @keyframes drift{from{left:112%}to{left:-48%}}
+  #hdr .torii{height:52px;filter:drop-shadow(0 2px 0 #a7311e) drop-shadow(0 5px 5px rgba(0,0,0,.22))}
+  .torii,#hdr .hdr-txt,#burger{position:relative;z-index:1}
   #charm svg line{stroke:#6b5a3a}
   #hdr .hdr-txt{flex:1;min-width:0}
   #hdr h1{margin:0;font-size:23px;letter-spacing:1px}
@@ -399,10 +403,11 @@
   #scrim{position:fixed;inset:0;z-index:50;background:rgba(18,14,28,.46);opacity:0;pointer-events:none;transition:opacity .3s}
   body.menu-open #scrim{opacity:1;pointer-events:auto}
   body.menu-open{overflow:hidden}
-  @media (prefers-reduced-motion:reduce){#charm{animation:none}.navitem{animation:none!important;opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){#charm{animation:none}.cloud{animation:none}.navitem{animation:none!important;opacity:1;transform:none}}
 </style>
 <header id="hdr">
-  <svg class="torii" viewBox="0 0 220 172" height="48" role="img" aria-label="Wanikanki"><g fill="#fff"><path d="M6 34 q104 -26 208 0 l0 20 q-104 -22 -208 0 z"/><path d="M90 54 h40 v16 h-40 z"/><rect x="28" y="74" width="164" height="16" rx="2"/><rect x="46" y="34" width="22" height="134" rx="2"/><rect x="152" y="34" width="22" height="134" rx="2"/></g></svg>
+  <div id="sky" aria-hidden="true"><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div></div>
+  <svg class="torii" viewBox="0 0 220 172" height="48" role="img" aria-label="Wanikanki"><g fill="#e5493b"><path d="M6 34 q104 -26 208 0 l0 20 q-104 -22 -208 0 z"/><path d="M90 54 h40 v16 h-40 z"/><rect x="28" y="74" width="164" height="16" rx="2"/><rect x="46" y="34" width="22" height="134" rx="2"/><rect x="152" y="34" width="22" height="134" rx="2"/></g></svg>
   <button id="burger" aria-label="Open menu"><span></span><span></span><span></span></button>
   <div id="charm" aria-hidden="true">
     <svg viewBox="0 0 48 118" width="30" height="74">
@@ -554,7 +559,7 @@
       <div class="row"><input id="c5_search" type="search" placeholder="Find any word — 日本, 食べる, English… (commas for bulk)"></div>
       <div class="msg" id="c5_msg">Pick any words. WaniKani supplies the kanji & radicals it teaches; a kanji it doesn't teach still gets a basic card.</div>
       <div id="c5_results"></div>
-      <h3 class="cards">Your vocab set (<span id="c5_count">0</span>)</h3>
+      <h3 class="cards">Your vocab set (<span id="c5_count">0</span>) <a id="c5_clear" class="rvall" hidden>clear</a></h3>
       <div id="c5_set"></div>
       <button class="big" id="c5_break" disabled>Break it down</button>
       <div class="msg" id="c5_bmsg"></div>
@@ -1631,8 +1636,11 @@ function renderSet() {
   $("c5_set").innerHTML = bdSet.map((c, i) => `<div class="card c-v"><div class="w">${esc(c.word)} <span class="rd">${esc(c.reading)}</span><button class="rm" data-i="${i}">\u2715</button></div><div class="m">${esc(c.meaning)}</div></div>`).join("");
   $("c5_set").querySelectorAll(".rm").forEach(b => b.onclick = () => { bdSet.splice(+b.dataset.i, 1); renderSet(); });
   $("c5_break").disabled = !bdSet.length;
+  const cl = $("c5_clear"); if (cl) cl.hidden = !bdSet.length;
   $("c5_out").hidden = true; bdBuilt = null; $("c5_dl").hidden = true;
 }
+function clearSet() { bdSet = []; bdOut = null; bdBuilt = null; renderSet(); }
+if ($("c5_clear")) $("c5_clear").onclick = () => { clearSet(); msg("c5_bmsg", "Vocab set cleared."); };
 
 function decompose(list) {
   const rads = new Map(), wk = new Map(), unk = new Map(), vocab = [];
@@ -1784,8 +1792,8 @@ $("c5_build").onclick = async () => {
   } catch (err) { console.error(err); msg("c5_m", "Build failed: " + esc(err.message), true); }
   $("c5_build").disabled = false;
 };
-$("c5_save").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(bdBuilt); a.download = bdBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
-$("c5_share").onclick = () => navigator.share({ files: [bdBuilt] }).catch(() => {});
+$("c5_save").onclick = () => { if (!bdBuilt) return; const a = document.createElement("a"); a.href = URL.createObjectURL(bdBuilt); a.download = bdBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); clearSet(); msg("c5_bmsg", "Deck downloaded \u2014 vocab set cleared."); };
+$("c5_share").onclick = () => navigator.share({ files: [bdBuilt] }).then(() => { clearSet(); msg("c5_bmsg", "Sent to Anki \u2014 vocab set cleared."); }).catch(() => {});
 
 // One-time: export every kanji you've learned (Guru+) in WaniKani as an Anki deck,
 // so your Anki collection — and therefore the app's known words — becomes the source of truth.
