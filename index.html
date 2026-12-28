@@ -1670,12 +1670,13 @@ async function bdSearch() {
   try {
     if (terms.length > 1) {
       let n = 0;
-      for (const t of terms) { try { const w = (await jotoba(t)).map(mapWord).filter(x => x.word).sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0))[0]; if (w) { const b = bdSet.length; addToSet(w); if (bdSet.length > b) n++; } } catch (_) {} }
+      for (const t of terms) { try { let w = (await jotoba(t)).map(mapWord).filter(x => x.word).sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0))[0]; if (!w && /^[\u4e00-\u9fff々]$/.test(t)) { const kr = await kanjiResult(t); if (kr.meaning) w = kr; } if (w) { const b = bdSet.length; addToSet(w); if (bdSet.length > b) n++; } } catch (_) {} }
       box.innerHTML = `<div class="none">Added ${n} of ${terms.length} to your set.</div>`; return;
     }
     const words = (await jotoba(terms[0])).map(mapWord).filter(x => x.word);
     words.sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0));
     bdRes = words.slice(0, 20);
+    if (/^[\u4e00-\u9fff々]$/.test(terms[0]) && !bdRes.some(c => c.word === terms[0])) { const kr = await kanjiResult(terms[0]); bdRes.unshift(kr); }
   } catch (e) { box.innerHTML = '<div class="none">Couldn\'t reach the dictionary. Try again or add from WaniKani.</div>'; return; }
   box.innerHTML = bdRes.length ? bdRes.map((c, i) => `<div class="resrow"><div><b>${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span><div class="mn">${esc(c.meaning)}</div></div><button data-i="${i}">Add</button></div>`).join("") : '<div class="none">No matches.</div>';
   box.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => addToSet(bdRes[+b.dataset.i]));
