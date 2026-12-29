@@ -585,6 +585,12 @@
         <div id="c5_parsed"></div>
         <div class="row" id="c5_addrow" hidden><button class="big" id="c5_addsel">Add ticked words to your set</button></div>
       </details>
+      <details class="more" id="c5_refbox">
+        <summary>♻️ Refresh an existing deck</summary>
+        <label class="pick" id="rf_pick"><span id="rf_pickTxt">Tap to choose your .apkg / .colpkg</span><input id="rf_file" type="file" accept=".apkg,.colpkg"></label>
+        <div class="msg" id="rf_msg">Regenerates the radical/kanji/vocab breakdown on every Wanikanki card in the file — latest fixes plus your custom kanji — and hands it back. Re-import it into Anki (back up first); it matches cards by ID and updates in place, keeping your scheduling.</div>
+        <div class="row" id="rf_dlrow" hidden><button class="big" id="rf_save">Download refreshed deck</button></div>
+      </details>
       <div class="row"><input id="c5_search" type="search" placeholder="Find any word — 日本, 食べる, English… (commas for bulk)"></div>
       <div class="msg" id="c5_msg">Pick any words. WaniKani supplies the kanji & radicals it teaches; a kanji it doesn't teach still gets a basic card.</div>
       <div id="c5_results"></div>
@@ -1958,6 +1964,90 @@ $("ck_save").onclick = async () => {
 };
 $("c5_kanji").addEventListener("click", e => { const b = e.target.closest(".ck-edit"); if (b) openCK(b.dataset.ck); });
 $("c5_vocab").addEventListener("click", e => { const b = e.target.closest(".cv-edit"); if (b) openCV(b.dataset.cv); });
+
+// ---- Refresh an existing deck: regenerate every card's breakdown field in place, keep IDs/scheduling ----
+function rfFieldIdx(names) { const g = n => names.indexOf(n); return { Characters: g("Characters"), Reading: g("Reading"), Meaning: g("Meaning"), Type: g("Type"), Info: g("Info"), D: g("D") }; }
+function rfRegenInfo(type, get, im) {
+  try {
+    const chars = get("Characters"), reading = get("Reading"), meaning = get("Meaning"), form = get("D");
+    if (type === "radical") { const s = radByChar().get(chars); return s ? subjectInfoHTML(s, "radical", im) + wkLink(s) : null; }
+    if (type === "kanji") {
+      const s = idx.kanji.get(chars);
+      if (s) return subjectInfoHTML(s, "kanji", im) + wkLink(s);
+      const ck = ckMap && ckMap.get(chars);
+      if (ck) return customKanjiInfoHTML(chars, ck, im) + jishoLink(chars, true);
+      return null;
+    }
+    if (type === "vocabulary") {
+      const s = idx.vocab.get(form) || idx.vocab.get(chars);
+      if (s) return freqSpellMeta({ form, chars: s.chars }) + subjectInfoHTML(s, "vocabulary", im) + fullKanjiBreakdown(s.chars, im) + wkLink(s);
+      const v = { chars, reading, meaning, form: (form && form !== chars) ? form : "" };
+      return freqSpellMeta(v) + vocabInfoHTML(v, im);
+    }
+  } catch (_) {}
+  return null;
+}
+async function refreshDeck(bytes, SQL) {
+  const files = fflate.unzipSync(bytes);
+  let { name, z, db } = openCollection(files, SQL);
+  const modern = isNewSchema(db);
+  const now = Math.floor(Date.now() / 1000);
+  const im = u => "wkrad_" + fnv64(u).toString(36) + ".svg";  // matches fetchSvgMedia, so refs hit media already in the file
+  const collate = (a, b, reopen) => { db.run("PRAGMA writable_schema=ON"); db.run("UPDATE sqlite_master SET sql=replace(sql, ?, ?)", [a, b]); db.run("PRAGMA writable_schema=OFF"); if (reopen) { const x = db.export(); db.close(); db = new SQL.Database(x); } };
+  if (modern) collate("COLLATE unicase", "COLLATE NOCASE", true);
+  const targets = [];
+  if (modern) {
+    for (const [id, nm] of rows(db, "SELECT id, name FROM notetypes")) {
+      if (!/WK Breakdown/i.test(nm)) continue;
+      const names = rows(db, "SELECT name FROM fields WHERE ntid=? ORDER BY ord", [id]).map(r => r[0]);
+      targets.push({ mid: Number(id), idx: rfFieldIdx(names) });
+    }
+  } else {
+    const models = JSON.parse(rows(db, "SELECT models FROM col")[0][0]);
+    for (const k in models) { if (!/WK Breakdown/i.test(models[k].name)) continue; const names = models[k].flds.slice().sort((a, b) => a.ord - b.ord).map(f => f.name); targets.push({ mid: Number(k), idx: rfFieldIdx(names) }); }
+  }
+  let patched = 0, total = 0;
+  const st = db.prepare("UPDATE notes SET flds=?, mod=?, usn=-1 WHERE id=?");
+  for (const t of targets) {
+    if (t.idx.Info < 0 || t.idx.Type < 0) continue;
+    for (const [id, flds] of rows(db, "SELECT id, flds FROM notes WHERE mid=?", [t.mid])) {
+      total++;
+      const f = String(flds).split("\x1f");
+      const get = n => t.idx[n] >= 0 ? (f[t.idx[n]] || "") : "";
+      const info = rfRegenInfo(get("Type"), get, im);
+      if (info == null) continue;
+      while (f.length <= t.idx.Info) f.push("");
+      f[t.idx.Info] = info;
+      st.run([f.join("\x1f"), now, id]); patched++;
+    }
+  }
+  st.free();
+  db.run("UPDATE col SET mod=?", [Date.now()]);
+  if (modern) collate("COLLATE NOCASE", "COLLATE unicase", false);
+  const out = db.export(); db.close();
+  files[name] = z ? zstdRaw(out) : out;
+  return { out: fflate.zipSync(files, { level: 0 }), patched, total };
+}
+let rfBuilt = null;
+$("rf_file").onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  e.target.value = "";
+  if (!idx || !idx.kanji) { msg("rf_msg", "Connect WaniKani first so the breakdowns can be regenerated.", true); return; }
+  $("rf_dlrow").hidden = true; rfBuilt = null;
+  msg("rf_msg", "Refreshing\u2026 this can take a moment on a large collection.");
+  try {
+    await ckLoad(); await cvLoad();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const { out, patched, total } = await refreshDeck(bytes, await sqlReady);
+    const colpkg = /\.colpkg$/i.test(file.name);
+    const base = file.name.replace(/\.(apkg|colpkg)$/i, "");
+    if (total === 0) { msg("rf_msg", "No Wanikanki breakdown cards found in that file \u2014 is it a deck built by this app?", true); return; }
+    rfBuilt = new File([out], base + " (refreshed)" + (colpkg ? ".colpkg" : ".apkg"), { type: "application/octet-stream" });
+    $("rf_dlrow").hidden = false;
+    msg("rf_msg", `Refreshed ${patched} of ${total} Wanikanki cards. Download and import it back into Anki (back up first)${colpkg ? " \u2014 a .colpkg import replaces your whole collection, which is fine here since scheduling is preserved" : "; it matches by card ID, so scheduling is kept"}.`);
+  } catch (err) { console.error(err); msg("rf_msg", "Couldn't refresh that file: " + esc(err.message), true); }
+};
+$("rf_save").onclick = () => { if (!rfBuilt) return; const a = document.createElement("a"); a.href = URL.createObjectURL(rfBuilt); a.download = rfBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 async function customKanjiCard(ch, ck, im) {
   let meanings = [], on = [], kun = [];
   try { const r = await fetch("https://kanjiapi.dev/v1/kanji/" + encodeURIComponent(ch)); if (r.ok) { const d = await r.json(); meanings = d.meanings || []; on = d.on_readings || []; kun = d.kun_readings || []; } } catch (_) {}
