@@ -323,6 +323,11 @@
   #ck_sel .ck-chip { background:#4a3a66; border-color:#6e4f93; }
   #ck_sel .ck-chip::after { content:"\00d7"; opacity:.7; margin-left:1px; }
   .ck-hint { font-size:12px; color:#9c8f7a; margin-top:7px; }
+  #ck_kref { margin-top:4px; }
+  #ck_kref .kref-lbl { font-size:12px; color:#9c8f7a; margin-bottom:6px; }
+  #ck_kref .kref-k { display:inline-flex; align-items:center; gap:5px; background:#2b241c; border:1px solid #4a3f30; border-radius:8px; padding:4px 9px; margin:0 6px 6px 0; font-size:14px; }
+  #ck_kref .kref-k b { color:#ff8fd0; }
+  #ck_kref .kref-k .cm { opacity:.65; font-size:12px; }
   #ck_save { margin-top:18px; width:100%; background:#6e4f93; color:#fff; border:none; border-radius:11px; padding:13px; font-size:16px; font-weight:700; cursor:pointer; }
   button.ck-edit { margin-top:3px; background:#4a3a66; color:#f0e9dc; border:1px solid #6e4f93; border-radius:9px; padding:7px 12px; font-size:13px; font-weight:600; cursor:pointer; }
   .bdi .ck-prev img { height:18px; vertical-align:-3px; }
@@ -756,18 +761,21 @@
 <div id="ck_modal" hidden>
   <div id="ck_card">
     <div class="ck-top">
-      <div class="ck-h"><span class="ch" id="ck_ch"></span><b>Custom card</b></div>
+      <div class="ck-h"><span class="ch" id="ck_ch"></span><b id="ck_sub">Custom card</b></div>
       <button class="ck-x" id="ck_close">Done</button>
     </div>
     <div class="ck-body">
-      <label class="ck-l">Radicals — search by meaning or kanji, tap to add</label>
-      <input id="ck_search" placeholder="e.g. tree, axe, 斤…" autocomplete="off">
-      <div id="ck_results"></div>
-      <label class="ck-l">Chosen radicals (tap to remove)</label>
-      <div id="ck_sel"></div>
+      <div id="ck_radwrap">
+        <label class="ck-l">Radicals — search by meaning or kanji, tap to add</label>
+        <input id="ck_search" placeholder="e.g. tree, axe, 斤…" autocomplete="off">
+        <div id="ck_results"></div>
+        <label class="ck-l">Chosen radicals (tap to remove)</label>
+        <div id="ck_sel"></div>
+      </div>
+      <div id="ck_kref" hidden></div>
       <label class="ck-l">Mnemonic</label>
-      <textarea id="ck_mnem" placeholder="Your story linking the radicals to the kanji's meaning…"></textarea>
-      <div class="ck-hint">Tip: wrap a radical name in &lt;radical&gt;…&lt;/radical&gt; to colour it like WaniKani.</div>
+      <textarea id="ck_mnem" placeholder="Your story linking the pieces to the meaning…"></textarea>
+      <div class="ck-hint" id="ck_hint">Tip: wrap a radical name in &lt;radical&gt;…&lt;/radical&gt; to colour it like WaniKani.</div>
       <button id="ck_save">Save custom card</button>
     </div>
   </div>
@@ -1754,7 +1762,9 @@ const vocabInfoHTML = (v, im) => {
   const alts = (!hasKanji && idx.byReading)
     ? (idx.byReading.get(v.reading) || idx.byReading.get(v.chars) || []).filter(s => /[一-鿿々]/.test(s.chars))
     : [];
-  const head = `<div class="wk-b v"><div class="wk-s">Reading: ${esc(v.reading || v.chars)}</div><div class="wk-s">${esc(v.meaning)}</div>`;
+  const cm = (typeof cvMap !== "undefined" && cvMap) ? cvMap.get(v.chars) : null;
+  const mnem = cm ? `<p><span class="lbl">Mnemonic</span>${fmtMnemonic(cm)}</p>` : "";
+  const head = `<div class="wk-b v"><div class="wk-s">Reading: ${esc(v.reading || v.chars)}</div><div class="wk-s">${esc(v.meaning)}</div>${mnem}`;
   if (v.form) {
     return `${head}<p class="note">Kanji form: <b>${esc(v.form)}</b>.</p>${fullKanjiBreakdown(v.form, im)}${jishoLink(v.chars)}</div>`;
   }
@@ -1765,10 +1775,12 @@ const vocabInfoHTML = (v, im) => {
     return `${head}<p class="note">Written in kana here \u2014 WaniKani teaches it as <b>${forms}</b>.</p>${kb}${jishoLink(v.chars)}</div>`;
   }
   const kb = hasKanji ? fullKanjiBreakdown(v.chars, im) : "";
-  const note = kb
+  const note = cm
+    ? (kb ? "Kanji breakdown:" : "")
+    : kb
     ? "Not a WaniKani vocab item \u2014 no vocab-level mnemonic, but here's the full kanji breakdown:"
     : "Not a WaniKani vocab item, written in kana \u2014 no kanji to break down.";
-  return `${head}<p class="note">${note}</p>${kb}${jishoLink(v.chars)}</div>`;
+  return `${head}${note ? `<p class="note">${note}</p>` : ""}${kb}${jishoLink(v.chars)}</div>`;
 };
 function freqSpellMeta(v) {
   const src = v.form || v.chars || "";
@@ -1802,7 +1814,9 @@ function vocRow(v, i) {
   if (v.wk) return wkRow(v.wk, "vocab", i).replace('data-t="vocab"', 'data-t="vocab"');
   const ch = v.form || v.chars;
   const rd = v.form ? `<span class="rd">${esc(v.reading || v.chars)}</span>` : "";
-  return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-t="vocab" data-i="${i}" checked><span class="ch">${esc(ch)}</span>${rd}<b>${esc((v.meaning || "").split(", ").slice(0, 2).join(", "))}</b><span class="knownbadge">not in WK</span></label><details><summary>info</summary><div class="wkb">${freqSpellMeta(v)}${vocabInfoHTML(v)}</div></details></div>`;
+  const cv = cvMap && cvMap.get(v.chars);
+  const badge = cv ? `<span class="knownbadge" style="background:#6e4f93">custom mnemonic</span>` : `<span class="knownbadge">not in WK</span>`;
+  return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-t="vocab" data-i="${i}" checked><span class="ch">${esc(ch)}</span>${rd}<b>${esc((v.meaning || "").split(", ").slice(0, 2).join(", "))}</b>${badge}</label><details><summary>info</summary><div class="wkb">${freqSpellMeta(v)}${vocabInfoHTML(v)}</div></details><button class="ck-edit cv-edit" data-cv="${esc(v.chars)}">${cv ? "Edit mnemonic" : "+ Add mnemonic"}</button></div>`;
 }
 
 $("c5_break").onclick = async () => {
@@ -1810,14 +1824,14 @@ $("c5_break").onclick = async () => {
   addParsedToLibrary();
   $("c5_break").disabled = true; msg("c5_bmsg", "Breaking down & checking your WaniKani progress\u2026");
   try { await ensureProgress(); } catch (e) { console.error(e); msg("c5_bmsg", "Couldn't load your WaniKani progress (" + esc(e.message) + ") \u2014 nothing pre-unticked.", true); wkProg = new Map(); }
-  await ckLoad();
+  await ckLoad(); await cvLoad();
   bdOut = decompose(bdSet);
   $("c5_nr").textContent = bdOut.radical.length;
   $("c5_nk").textContent = bdOut.kanji.length + bdOut.unknown.length;
   $("c5_nv").textContent = bdOut.vocab.length;
   $("c5_rads").innerHTML = bdOut.radical.map((s, i) => wkRow(s, "radical", i)).join("");
   renderKanjiList();
-  $("c5_vocab").innerHTML = bdOut.vocab.map((v, i) => vocRow(v, i)).join("");
+  renderVocabList();
   $("c5_out").hidden = false; $("c5_dl").hidden = true; bdBuilt = null;
   const kn = [...bdOut.radical, ...bdOut.kanji, ...bdOut.vocab.map(v => v.wk).filter(Boolean)].filter(known).length;
   msg("c5_bmsg", `${bdOut.radical.length} radicals \u00b7 ${bdOut.kanji.length + bdOut.unknown.length} kanji (${bdOut.unknown.length} not in WK) \u00b7 ${bdOut.vocab.length} vocab \u2014 ${kn} already learned.`);
@@ -1866,12 +1880,15 @@ $("c5_save").onclick = () => { if (!bdBuilt) return; const a = document.createEl
 $("c5_share").onclick = () => navigator.share({ files: [bdBuilt] }).then(() => { clearSet(); msg("c5_bmsg", "Sent to Anki \u2014 vocab set cleared."); }).catch(() => {});
 
 // ---- Custom cards for kanji WaniKani doesn't teach: pick radicals + write a mnemonic ----
-let ckMap = null, ckEditChar = null, ckEditRads = [], _ckRadList = null;
+let ckMap = null, cvMap = null, ckMode = "kanji", ckEditChar = null, ckEditRads = [], _ckRadList = null;
 async function ckLoad() { if (ckMap) return ckMap; try { const o = await kvGet("customKanji"); ckMap = new Map(Object.entries((o && o.v) || {})); } catch (_) { ckMap = new Map(); } return ckMap; }
 async function ckSave() { try { await kvPut({ k: "customKanji", v: Object.fromEntries(ckMap) }); } catch (_) {} }
+async function cvLoad() { if (cvMap) return cvMap; try { const o = await kvGet("customVocab"); cvMap = new Map(Object.entries((o && o.v) || {})); } catch (_) { cvMap = new Map(); } return cvMap; }
+async function cvSave() { try { await kvPut({ k: "customVocab", v: Object.fromEntries(cvMap) }); } catch (_) {} }
 function ckRadList() { if (_ckRadList) return _ckRadList; _ckRadList = (idx && idx.byId) ? [...idx.byId.values()].filter(s => s.type === "radical") : []; return _ckRadList; }
 function ckChip(r) { const g = r.chars ? esc(r.chars) : (r.img ? `<img src="${esc(r.img)}">` : "?"); return `${g}<span class="cm">${esc((r.meanings || [])[0] || "")}</span>`; }
 function renderKanjiList() { if (!bdOut) return; $("c5_kanji").innerHTML = bdOut.kanji.map((s, i) => wkRow(s, "kanji", i)).join("") + bdOut.unknown.map((ch, i) => unkRow(ch, i)).join(""); }
+function renderVocabList() { if (!bdOut) return; $("c5_vocab").innerHTML = bdOut.vocab.map((v, i) => vocRow(v, i)).join(""); }
 function renderCKResults(q) {
   q = (q || "").trim().toLowerCase();
   let list = ckRadList();
@@ -1881,14 +1898,34 @@ function renderCKResults(q) {
   $("ck_results").innerHTML = list.map(r => `<span class="ck-chip" data-add="${r.id}">${ckChip(r)}</span>`).join("") || `<span class="ck-hint">No radicals match.</span>`;
 }
 function renderCKSel() { $("ck_sel").innerHTML = ckEditRads.map(id => { const r = idx.byId.get(id); return r ? `<span class="ck-chip" data-rm="${id}">${ckChip(r)}</span>` : ""; }).join("") || `<span class="ck-hint">None yet.</span>`; }
+function krefHTML(word) {
+  const ks = [...new Set(String(word).match(KANJI_RE) || [])];
+  if (!ks.length) return `<div class="kref-lbl">No kanji in this word \u2014 just write your mnemonic.</div>`;
+  const chips = ks.map(c => { const k = idx && idx.kanji && idx.kanji.get(c); const m = k ? (k.meanings[0] || "") : ""; return `<span class="kref-k"><b>${esc(c)}</b>${m ? `<span class="cm">${esc(m)}</span>` : ""}</span>`; }).join("");
+  return `<div class="kref-lbl">Kanji in this word (reference):</div>${chips}`;
+}
 function openCK(ch) {
   if (!idx || !idx.byId) return msg("c5_m", "Load your WaniKani data first to pick radicals.", true);
-  ckEditChar = ch;
+  ckMode = "kanji"; ckEditChar = ch;
   const ck = ckMap && ckMap.get(ch);
   ckEditRads = ck ? ck.rads.slice() : [];
+  $("ck_sub").textContent = "Custom card";
+  $("ck_radwrap").hidden = false; $("ck_kref").hidden = true;
+  $("ck_hint").innerHTML = "Tip: wrap a radical name in &lt;radical&gt;\u2026&lt;/radical&gt; to colour it like WaniKani.";
   $("ck_ch").textContent = ch;
   $("ck_search").value = ""; $("ck_mnem").value = ck ? (ck.mm || "") : "";
   renderCKResults(""); renderCKSel();
+  $("ck_modal").hidden = false;
+}
+function openCV(word) {
+  ckMode = "vocab"; ckEditChar = word;
+  const cv = cvMap && cvMap.get(word);
+  $("ck_sub").textContent = "Custom mnemonic";
+  $("ck_radwrap").hidden = true; $("ck_kref").hidden = false;
+  $("ck_kref").innerHTML = krefHTML(word);
+  $("ck_hint").innerHTML = "Tip: wrap a kanji in &lt;kanji&gt;\u2026&lt;/kanji&gt; to colour it like WaniKani.";
+  $("ck_ch").textContent = word;
+  $("ck_mnem").value = cv || "";
   $("ck_modal").hidden = false;
 }
 function closeCK() { $("ck_modal").hidden = true; ckEditChar = null; }
@@ -1899,13 +1936,19 @@ $("ck_results").addEventListener("click", e => { const c = e.target.closest("[da
 $("ck_sel").addEventListener("click", e => { const c = e.target.closest("[data-rm]"); if (!c) return; ckEditRads = ckEditRads.filter(x => x !== +c.dataset.rm); renderCKSel(); });
 $("ck_save").onclick = async () => {
   if (!ckEditChar) return;
-  await ckLoad();
   const mm = $("ck_mnem").value.trim();
-  if (!ckEditRads.length && !mm) ckMap.delete(ckEditChar); else ckMap.set(ckEditChar, { rads: ckEditRads.slice(), mm });
-  await ckSave();
-  closeCK(); renderKanjiList();
+  if (ckMode === "vocab") {
+    await cvLoad();
+    if (!mm) cvMap.delete(ckEditChar); else cvMap.set(ckEditChar, mm);
+    await cvSave(); closeCK(); renderVocabList();
+  } else {
+    await ckLoad();
+    if (!ckEditRads.length && !mm) ckMap.delete(ckEditChar); else ckMap.set(ckEditChar, { rads: ckEditRads.slice(), mm });
+    await ckSave(); closeCK(); renderKanjiList();
+  }
 };
 $("c5_kanji").addEventListener("click", e => { const b = e.target.closest(".ck-edit"); if (b) openCK(b.dataset.ck); });
+$("c5_vocab").addEventListener("click", e => { const b = e.target.closest(".cv-edit"); if (b) openCV(b.dataset.cv); });
 async function customKanjiCard(ch, ck, im) {
   let meanings = [], on = [], kun = [];
   try { const r = await fetch("https://kanjiapi.dev/v1/kanji/" + encodeURIComponent(ch)); if (r.ok) { const d = await r.json(); meanings = d.meanings || []; on = d.on_readings || []; kun = d.kun_readings || []; } } catch (_) {}
@@ -3158,6 +3201,7 @@ $("wk_refresh").onclick = async () => {
 bootWK();
 loadKnown();
 ckLoad();
+cvLoad();
 loadBlacklist();
 
 // ---- Claude vision OCR (default PDF reader) + per-PDF cache ----
