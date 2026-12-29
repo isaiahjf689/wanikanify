@@ -81,6 +81,8 @@
   .wkt { font-size:11px; padding:1px 7px; border-radius:6px; background:#e2e2e2; color:#666; white-space:nowrap; }
   .wkt.v { background:var(--voc); color:#fff; }
   .wkt.n { background:#eee; color:#aaa; }
+  .wkt.k { background:var(--kan); color:#fff; }
+  .resrow b.isk { color:var(--kan); }
   .racts { display:flex; flex-direction:column; gap:5px; flex:none; }
   .racts button { padding:7px 10px; font-size:13px; min-width:80px; }
   .ak, .ak2 { background:var(--voc); }
@@ -1542,10 +1544,10 @@ function cRowHTML(c, i) {
   if (c.nomatch) return `<div class="resrow"><div><b>${esc(c.word)}</b> <span class="wkt n">no dictionary match</span><div class="mn">add it manually below</div></div></div>`;
   const b = idx ? breakdown(idx, c.word, c.reading, c.meaning) : { vocab: null, kanji: [] };
   const tag = c.kanji
-    ? ((idx && idx.kanji && idx.kanji.get(c.word)) ? '<span class="wkt">WK kanji</span>' : '<span class="wkt n">kanji \u00b7 dictionary</span>')
+    ? ((idx && idx.kanji && idx.kanji.get(c.word)) ? '<span class="wkt k">WK kanji</span>' : '<span class="wkt k">kanji \u00b7 dictionary</span>')
     : b.vocab ? '<span class="wkt v">WK vocab + kanji</span>'
     : (b.kanji.some(k => k.subj) ? '<span class="wkt">kanji only</span>' : '<span class="wkt n">no WK data</span>');
-  return `<div class="resrow"><div><b>${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span> ${tag}<div class="mn">${esc(c.meaning)}</div></div><div class="racts"><button class="ak" data-i="${i}">\u2192 Anki</button><button class="aq" data-i="${i}">Queue</button></div></div>`;
+  return `<div class="resrow"><div><b class="${c.kanji ? "isk" : ""}">${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span> ${tag}<div class="mn">${esc(c.meaning)}</div></div><div class="racts"><button class="ak" data-i="${i}">\u2192 Anki</button><button class="aq" data-i="${i}">Queue</button></div></div>`;
 }
 
 // One word = all its dictionary options. Several comma-separated words = the best match of each.
@@ -1678,7 +1680,11 @@ async function bdSearch() {
     bdRes = words.slice(0, 20);
     if (/^[\u4e00-\u9fff々]$/.test(terms[0]) && !bdRes.some(c => c.word === terms[0])) { const kr = await kanjiResult(terms[0]); bdRes.unshift(kr); }
   } catch (e) { box.innerHTML = '<div class="none">Couldn\'t reach the dictionary. Try again or add from WaniKani.</div>'; return; }
-  box.innerHTML = bdRes.length ? bdRes.map((c, i) => `<div class="resrow"><div><b>${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span><div class="mn">${esc(c.meaning)}</div></div><button data-i="${i}">Add</button></div>`).join("") : '<div class="none">No matches.</div>';
+  box.innerHTML = bdRes.length ? bdRes.map((c, i) => {
+    const isK = c.kanji || /^[\u4e00-\u9fff々]$/.test(c.word);
+    const tag = isK ? '<span class="wkt k">kanji</span>' : '<span class="wkt v">vocab</span>';
+    return `<div class="resrow"><div><b class="${isK ? "isk" : ""}">${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span> ${tag}<div class="mn">${esc(c.meaning)}</div></div><button data-i="${i}">Add</button></div>`;
+  }).join("") : '<div class="none">No matches.</div>';
   box.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => addToSet(bdRes[+b.dataset.i]));
 }
 $("c5_search").oninput = () => { clearTimeout(window._bdt); window._bdt = setTimeout(bdSearch, 300); };
