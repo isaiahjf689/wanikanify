@@ -1729,7 +1729,7 @@ function subjectInfoHTML(s, type, img = u => u) {
     const rads = (s.parts || []).map(id => idx.byId.get(id)).filter(Boolean).map(r => chip(r, "rad")).join(" + ");
     const rd = t => s.readings.filter(r => r.type === t).map(r => r.primary ? `<b>${esc(r.reading)}</b>` : esc(r.reading)).join("\u3001");
     const on = rd("onyomi"), kun = rd("kunyomi");
-    return `<div class="wk-b">${rads ? `<div class="wk-s">${rads}</div>` : ""}<div class="wk-s">${on ? "On: " + on : ""}${on && kun ? " \u00b7 " : ""}${kun ? "Kun: " + kun : ""}</div><p><span class="lbl">Meaning</span>${fmtMnemonic(s.mm)}</p><p><span class="lbl">Reading</span>${fmtMnemonic(s.rm)}</p></div>`;
+    return `<div class="wk-b"><div class="wk-h"><span class="wk-c kan">${esc(s.chars)}</span>${esc((s.meanings || []).slice(0, 2).join(", "))}</div>${rads ? `<div class="wk-s">${rads}</div>` : ""}<div class="wk-s">${on ? "On: " + on : ""}${on && kun ? " \u00b7 " : ""}${kun ? "Kun: " + kun : ""}</div><p><span class="lbl">Meaning</span>${fmtMnemonic(s.mm)}</p><p><span class="lbl">Reading</span>${fmtMnemonic(s.rm)}</p></div>`;
   }
   const ks = (s.parts || []).map(id => idx.byId.get(id)).filter(Boolean).map(k => chip(k, "kan")).join(" + ");
   const rd = s.readings.map(r => esc(r.reading)).join("\u3001");
@@ -1963,7 +1963,7 @@ async function customKanjiCard(ch, ck, im) {
   try { const r = await fetch("https://kanjiapi.dev/v1/kanji/" + encodeURIComponent(ch)); if (r.ok) { const d = await r.json(); meanings = d.meanings || []; on = d.on_readings || []; kun = d.kun_readings || []; } } catch (_) {}
   const rads = ck.rads.map(id => idx.byId.get(id)).filter(Boolean);
   const radsHTML = rads.map(r => `<span class="wk-c rad">${r.chars ? esc(r.chars) : (r.img ? `<img src="${esc(im(r.img))}">` : "?")}</span>${esc((r.meanings || [])[0] || "")}`).join(" + ");
-  const info = `<div class="wk-b">${radsHTML ? `<div class="wk-s">${radsHTML}</div>` : ""}<div class="wk-s">${on.length ? "On: " + on.map(esc).join("\u3001") : ""}${on.length && kun.length ? " \u00b7 " : ""}${kun.length ? "Kun: " + kun.map(esc).join("\u3001") : ""}</div>${ck.mm ? `<p><span class="lbl">Meaning</span>${fmtMnemonic(ck.mm)}</p>` : ""}${jishoLink(ch, true)}</div>`;
+  const info = `<div class="wk-b"><div class="wk-h"><span class="wk-c kan">${esc(ch)}</span>${esc(meanings.slice(0, 2).join(", "))}</div>${radsHTML ? `<div class="wk-s">${radsHTML}</div>` : ""}<div class="wk-s">${on.length ? "On: " + on.map(esc).join("\u3001") : ""}${on.length && kun.length ? " \u00b7 " : ""}${kun.length ? "Kun: " + kun.map(esc).join("\u3001") : ""}</div>${ck.mm ? `<p><span class="lbl">Meaning</span>${fmtMnemonic(ck.mm)}</p>` : ""}${jishoLink(ch, true)}</div>`;
   return { chars: ch, reading: (on[0] || kun[0] || ""), meaning: meanings.slice(0, 3).join(", ") || "(custom card)", type: "kanji", info };
 }
 
