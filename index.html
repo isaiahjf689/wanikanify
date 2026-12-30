@@ -459,6 +459,7 @@
   <button class="navitem" data-mode="library"><b>Library</b><small>Your readers</small></button>
   <button class="navitem" data-mode="breakdown"><b>Breakdown</b><small>Mine &amp; break down vocab</small></button>
   <button class="navitem" data-mode="drills"><b>Drills</b><small>Conjugation flashcards</small></button>
+  <button class="navitem" data-mode="trains"><b>Trains</b><small>Dolly-parse a sentence</small></button>
   <button class="navitem" data-mode="enhance"><b>Enhance</b><small>Add WK mnemonics to a deck</small></button>
   <button class="navitem" data-mode="create"><b>Create</b><small>New deck from words</small></button>
   <div class="navgroup">
@@ -738,6 +739,45 @@
       <div class="row" style="margin:4px 0 10px"><input id="kw_search" placeholder="Search words or readings…" style="flex:1"></div>
       <div id="kw_list" class="kwfull"></div>
     </div>
+  </section>
+
+  <section class="step" id="s9" hidden>
+    <style>
+      #s9 .tr-in{width:100%;box-sizing:border-box;min-height:70px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:20px;background:#fafafa;color:var(--fg);resize:vertical;font-family:inherit}
+      #s9 .tr-ex{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+      #s9 .tr-ex button{background:#f3eaff;color:var(--voc);box-shadow:none;border:1px solid #e3d3ff;font-size:14px;font-weight:600;padding:6px 10px;border-radius:999px}
+      #s9 .tr-train{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;margin-top:6px}
+      #s9 .tr-topic{display:inline-block;background:#333;color:#fff;border-radius:8px;padding:5px 12px;font-size:14px;margin-bottom:10px}
+      #s9 .tr-topic b{font-size:17px}
+      #s9 .tr-car,#s9 .tr-engine{position:relative;border-radius:12px;padding:12px 14px 10px;min-width:72px;text-align:center;color:#fff;margin:0 16px 10px 0}
+      #s9 .tr-car .jp,#s9 .tr-engine .jp{font-size:22px;font-weight:700;line-height:1.15}
+      #s9 .tr-car .rd,#s9 .tr-engine .rd{font-size:12px;opacity:.9;margin-top:1px;min-height:0}
+      #s9 .tr-plate{display:inline-block;margin-top:6px;background:rgba(255,255,255,.25);border-radius:6px;padding:1px 8px;font-size:15px;font-weight:700}
+      #s9 .tr-role{font-size:11px;opacity:.95;margin-top:4px;letter-spacing:.2px}
+      #s9 .tr-car.sub{background:var(--rad)} #s9 .tr-car.obj{background:var(--kan)} #s9 .tr-car.dat{background:var(--voc)}
+      #s9 .tr-car.topic{background:#555} #s9 .tr-car.zero{background:#9aa;opacity:.85}
+      #s9 .tr-engine{background:#222;border:2px solid #000}
+      #s9 .tr-engine .ekind{font-size:11px;opacity:.9;margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
+      #s9 .tr-engine .eaux{font-size:12px;opacity:.95;margin-top:4px;line-height:1.3}
+      #s9 .tr-car::after,#s9 .tr-engine::before{content:"";position:absolute;top:50%;width:16px;height:3px;background:var(--line)}
+      #s9 .tr-car::after{right:-16px;transform:translateY(-50%)}
+      #s9 .tr-adv{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+      #s9 .tr-adv .wtag{background:#eef4ff;color:#2b6;border:1px dashed #9cf;color:#1577c7;font-size:13px;border-radius:8px;padding:4px 10px}
+      #s9 .tr-legend{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+      #s9 .tr-legend .lrow{display:flex;gap:10px;align-items:baseline;padding:4px 0;font-size:14px;border-bottom:1px solid #f0f0f0}
+      #s9 .tr-legend .lj{font-weight:700;min-width:3.2em}
+      #s9 .tr-legend .lp{color:#fff;border-radius:5px;padding:0 6px;font-size:13px;font-weight:700}
+      #s9 .tr-legend .lp.sub{background:var(--rad)} #s9 .tr-legend .lp.obj{background:var(--kan)} #s9 .tr-legend .lp.dat{background:var(--voc)} #s9 .tr-legend .lp.eng{background:#222} #s9 .tr-legend .lp.top{background:#555} #s9 .tr-legend .lp.adv{background:#1577c7}
+      #s9 .tr-legend .lm{color:var(--mut)}
+      #s9 .tr-note{font-size:13px;color:var(--mut);background:#f6f0ff;border-radius:10px;padding:8px 12px;margin-top:10px}
+    </style>
+    <h2>Trains</h2>
+    <div class="note">Paste a Japanese sentence and see it as a Cure-Dolly train — each particle-marked phrase is a <b>car</b>, the verb/adjective/copula is the <b>engine</b> at the end, and adverbs ride as <b>white engines</b>.</div>
+    <textarea id="tr_in" class="tr-in" placeholder="コーヒーが好きだ"></textarea>
+    <div class="tr-ex" id="tr_ex"></div>
+    <button id="tr_go" class="big">Build train</button>
+    <div class="msg" id="tr_msg"></div>
+    <div id="tr_out"></div>
   </section>
 </main>
 <div id="drills" hidden>
@@ -1487,9 +1527,10 @@ function setMode(m) {
   document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
   document.body.classList.remove("menu-open");
   const known = m.indexOf("known") === 0; // known-add / known-vocab / known-kanji / known-radical
-  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings";
+  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings", trains = m === "trains";
   $("s1").hidden = !enhance; $("s3").hidden = !enhance;
-  $("s4").hidden = !create; $("s5").hidden = !breakdown; $("s6").hidden = !library; $("s7").hidden = !settings; $("s8").hidden = !known;
+  $("s4").hidden = !create; $("s5").hidden = !breakdown; $("s6").hidden = !library; $("s7").hidden = !settings; $("s8").hidden = !known; $("s9").hidden = !trains;
+  if (trains && typeof trInit === "function") trInit();
   if (create) $("s4").querySelector(".num").textContent = "2";
   if (breakdown) $("s5").querySelector(".num").textContent = "2";
   // keep the Known group expanded + the right child highlighted when on a Known page
@@ -2134,6 +2175,132 @@ function kuroTokenize(text) {
   });
 }
 const kataToHira = s => (s || "").replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+/* ---------- Trains: Cure-Dolly sentence parser ---------- */
+const TR_ROLE = {
+  "が": { role: "Subject (A-car)", cls: "sub" },
+  "を": { role: "Object / target", cls: "obj" },
+  "に": { role: "Target / to / at", cls: "dat" },
+  "へ": { role: "Direction", cls: "dat" },
+  "で": { role: "Place / means", cls: "dat" },
+  "から": { role: "Source / from", cls: "dat" },
+  "まで": { role: "Up to / until", cls: "dat" },
+  "より": { role: "Than / from", cls: "dat" },
+  "と": { role: "With / and / quote", cls: "dat" },
+  "や": { role: "And (among others)", cls: "dat" },
+};
+const TR_TOPIC = { "は": "Topic", "も": "Also / too" };
+const TR_AUX = { "た": "past", "だ": "is (copula)", "です": "is (polite)", "ます": "polite", "ない": "negative", "ぬ": "negative", "ん": "neg / のだ", "なかっ": "negative", "れる": "receptive / potential", "られる": "receptive / potential", "せる": "causative", "させる": "causative", "たい": "want to", "たがる": "shows wanting", "て": "te — connects", "で": "te — connects", "たら": "if / when", "ば": "if", "う": "volitional", "よう": "volitional", "まい": "won't", "そう": "seems / hearsay", "らしい": "seems", "ようだ": "seems", "べき": "should" };
+const trHasKanji = s => /[\u4e00-\u9faf\u3400-\u4dbf々]/.test(s || "");
+const trKana = toks => kataToHira(toks.map(t => (t.read && t.read !== "*") ? t.read : "").join(""));
+
+function trParse(tokens) {
+  const n = tokens.length;
+  let e = n - 1; while (e >= 0 && tokens[e].pos === "記号") e--;
+  if (e < 0) return null;
+  // walk back to find the start of the final predicate cluster (= the engine)
+  let s = e;
+  while (s >= 0) {
+    const p = tokens[s].pos, sf = tokens[s].surf;
+    if (p === "動詞" || p === "形容詞" || p === "助動詞") { s--; continue; }
+    if (p === "助詞" && (sf === "て" || sf === "で")) { s--; continue; }
+    if (p === "名詞" && s + 1 <= e && tokens[s + 1] && tokens[s + 1].pos === "助動詞") { s--; continue; }
+    if (p === "接頭詞") { s--; continue; }
+    break;
+  }
+  let engStart = s + 1; if (engStart > e) engStart = e;
+  const engToks = tokens.slice(engStart, e + 1).filter(t => t.pos !== "記号");
+  let kind = "Engine";
+  const head = engToks[0] || {};
+  if (head.pos === "名詞" && /形容動詞/.test(head.pd1 || "")) kind = "Adjective engine (な)";
+  else if (engToks.some(t => t.pos === "動詞")) kind = "Verb engine";
+  else if (engToks.some(t => t.pos === "形容詞")) kind = "Adjective engine (い)";
+  else if (head.pos === "名詞") kind = "Noun engine (+ copula)";
+  const aux = [];
+  engToks.forEach((t, idx) => {
+    if (idx === 0) return;
+    if (t.pos === "助動詞" || (t.pos === "助詞" && (t.surf === "て" || t.surf === "で"))) {
+      const lab = TR_AUX[t.surf] || TR_AUX[t.base]; if (lab && aux.indexOf(lab) < 0) aux.push(lab);
+    }
+  });
+  const engine = { text: engToks.map(t => t.surf).join(""), reading: trKana(engToks), kind, aux };
+
+  const pre = tokens.slice(0, engStart);
+  const cars = [], advs = []; let topic = null, buf = [];
+  const flush = () => { const text = buf.map(t => t.surf).join(""), reading = trKana(buf); buf = []; return { text, reading }; };
+  for (let k = 0; k < pre.length; k++) {
+    const tk = pre[k], p = tk.pos, sf = tk.surf;
+    if (p === "記号") continue;
+    if (p === "副詞") { advs.push({ text: sf, kind: "adverb" }); continue; }
+    if (p === "接続詞") { advs.push({ text: sf, kind: "connector" }); continue; }
+    if (p === "感動詞") { advs.push({ text: sf, kind: "interjection" }); continue; }
+    if (p === "助詞") {
+      if (sf === "の") { buf.push(tk); continue; }
+      if (TR_ROLE[sf]) { const ph = flush(); if (ph.text) { const r = TR_ROLE[sf]; cars.push({ text: ph.text, reading: ph.reading, particle: sf, role: r.role, cls: r.cls }); } continue; }
+      if (TR_TOPIC[sf]) {
+        const ph = flush();
+        if (sf === "は") { if (ph.text) topic = { text: ph.text, reading: ph.reading }; }
+        else if (ph.text) cars.push({ text: ph.text, reading: ph.reading, particle: "も", role: "Also / too", cls: "topic" });
+        continue;
+      }
+      continue; // sentence-enders etc.
+    }
+    buf.push(tk);
+  }
+  if (buf.length) { const ph = flush(); if (ph.text) cars.push({ text: ph.text, reading: ph.reading, particle: "", role: "(no particle)", cls: "dat" }); }
+
+  let zero = null;
+  if (!cars.some(c => c.particle === "が")) {
+    zero = topic ? { text: "\u2205", reading: "", particle: "が", role: "zero が (= the topic)", cls: "zero" }
+                 : { text: "\u2205", reading: "", particle: "が", role: "zero が (implied \u2014 often \u2018I\u2019)", cls: "zero" };
+  }
+  return { topic, zero, cars, advs, engine };
+}
+
+function trRender(o) {
+  if (!o) return "<div class='msg'>Couldn\u2019t parse that \u2014 try a shorter sentence.</div>";
+  const E = s => (s || "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const carHtml = c => {
+    const rd = (c.reading && trHasKanji(c.text) && c.reading !== c.text) ? `<div class="rd">${E(c.reading)}</div>` : `<div class="rd"></div>`;
+    return `<div class="tr-car ${c.cls}"><div class="jp">${E(c.text)}</div>${rd}<div class="tr-plate">${E(c.particle || "\u2205")}</div><div class="tr-role">${E(c.role)}</div></div>`;
+  };
+  let h = "";
+  if (o.topic) h += `<div class="tr-topic">Topic は \u2014 <b>${E(o.topic.text)}</b> · the frame</div>`;
+  h += `<div class="tr-train">`;
+  if (o.zero) h += carHtml(o.zero);
+  o.cars.forEach(c => h += carHtml(c));
+  const erd = (o.engine.reading && trHasKanji(o.engine.text) && o.engine.reading !== o.engine.text) ? `<div class="rd">${E(o.engine.reading)}</div>` : `<div class="rd"></div>`;
+  const eaux = o.engine.aux.length ? `<div class="eaux">${E(o.engine.aux.join(" · "))}</div>` : "";
+  h += `<div class="tr-engine"><div class="jp">${E(o.engine.text)}</div>${erd}<div class="ekind">${E(o.engine.kind)}</div>${eaux}</div>`;
+  h += `</div>`;
+  if (o.advs.length) h += `<div class="tr-adv">` + o.advs.map(a => `<div class="wtag">${E(a.text)} \u2014 white engine (${a.kind})</div>`).join("") + `</div>`;
+  h += `<div class="tr-legend">`;
+  if (o.topic) h += `<div class="lrow"><span class="lj">${E(o.topic.text)}</span><span class="lp top">は</span><span class="lm">topic \u2014 sets the frame, not a logical slot</span></div>`;
+  if (o.zero) h += `<div class="lrow"><span class="lj">\u2205</span><span class="lp sub">が</span><span class="lm">${E(o.zero.role)} \u2014 the が is always with us, even unspoken</span></div>`;
+  o.cars.forEach(c => h += `<div class="lrow"><span class="lj">${E(c.text)}</span><span class="lp ${c.cls === "topic" ? "top" : c.cls}">${E(c.particle || "\u2205")}</span><span class="lm">${E(c.role)}</span></div>`);
+  o.advs.forEach(a => h += `<div class="lrow"><span class="lj">${E(a.text)}</span><span class="lp adv">${E(a.kind)}</span><span class="lm">white engine \u2014 dresses the main engine</span></div>`);
+  h += `<div class="lrow"><span class="lj">${E(o.engine.text)}</span><span class="lp eng">engine</span><span class="lm">${E(o.engine.kind)}${o.engine.aux.length ? " · " + E(o.engine.aux.join(", ")) : ""}</span></div>`;
+  h += `</div>`;
+  return h;
+}
+
+let _trInit = false;
+function trInit() {
+  if (_trInit) return; _trInit = true;
+  const ex = ["コーヒーが好きだ", "その子は体が少し弱い。", "友人から手紙をもらいました。", "さくらに私の日本語が分かる。", "彼はそもそもこの仕事に向いていない。"];
+  const box = $("tr_ex"); if (box) { box.innerHTML = ""; ex.forEach(s => { const b = document.createElement("button"); b.textContent = s; b.onclick = () => { $("tr_in").value = s; trBuild(); }; box.appendChild(b); }); }
+  const g = $("tr_go"); if (g) g.onclick = trBuild;
+}
+async function trBuild() {
+  const txt = ($("tr_in").value || "").trim(), out = $("tr_out"), msg = t => { const m = $("tr_msg"); if (m) m.innerHTML = t; };
+  if (!txt) { msg("Type or paste a sentence first."); out.innerHTML = ""; return; }
+  msg("Tokenizing\u2026 <span style='opacity:.7'>(first run downloads a ~15MB dictionary)</span>");
+  try {
+    const toks = await kuroTokenize(txt);
+    out.innerHTML = trRender(trParse(toks));
+    msg("");
+  } catch (e) { msg("Couldn\u2019t tokenize: " + (e && e.message || e)); }
+}
 
 async function pdfPages(file, skip) {
   skip = skip || new Set();
