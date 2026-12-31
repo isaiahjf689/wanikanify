@@ -737,16 +737,11 @@
   <section class="step" id="s7" hidden>
     <h2>⚙️ Settings</h2>
     <h3>WaniKani</h3>
-    <div class="msg">Connect once here. Your WaniKani data is then cached on this device, so you stay connected without re-entering your token — it only updates when you tap refresh.</div>
-    <div class="row"><input id="token" type="password" placeholder="Paste your API token" autocomplete="off"><button id="connect">Connect</button></div>
-    <label class="chk"><input id="remember" type="checkbox" checked> Remember on this device</label>
-    <div class="msg" id="m2">Get a token at <a href="https://www.wanikani.com/settings/personal_access_tokens" target="_blank" rel="noopener">WaniKani → Settings → API Tokens</a>. Read-only is fine.</div>
-    <div class="msg" id="wk_status">Checking cache…</div>
-    <button id="wk_refresh">Refresh from WaniKani</button>
-    <div class="msg" id="wk_rmsg"></div>
+    <div class="msg">Your WaniKani data lives entirely on this device — the app never calls the WaniKani API. Restore from a backup file to load it, or back it up to carry it to another device.</div>
+    <div class="msg" id="wk_status">Checking…</div>
     <div class="row" style="margin-top:10px"><button id="wk_export" style="flex:1">⬇ Back up WK data</button><button id="wk_import" style="flex:1">⬆ Restore backup</button></div>
     <input id="wk_impfile" type="file" accept=".json,.wkbak" hidden>
-    <div class="msg" id="wk_bakmsg">Save a one-file backup of your WaniKani data, then restore it on any device — no token, no WaniKani API calls. Once cached (or restored), the app never calls WaniKani again until you tap Refresh, so you can clear your token below.</div>
+    <div class="msg" id="wk_bakmsg">Save a one-file backup of your WaniKani data, then restore it on any device — no token, no WaniKani API calls. (Tip: drop the file next to the app as <code>wanikani-data.wkbak</code> and it loads automatically on first open.)</div>
     <button id="wk_kanjidl" style="margin-top:10px">Export my learned kanji &rarr; Anki deck</button>
     <div class="row" id="wk_kdl" hidden><button class="big" id="wk_ksave">Save .apkg</button><button class="big grey" id="wk_kshare" hidden>Open in Anki&hellip;</button></div>
     <div class="msg" id="wk_kmsg">One-time deck of every kanji you've learned (Guru+) in WaniKani, so Anki holds them too. Import it once; after that your colpkg export carries them and the app's known words stay the single source of truth.</div>
@@ -1218,21 +1213,6 @@ async function readApkg(bytes, SQL) {
 }
 
 // ---- WaniKani ----
-async function fetchWK(token, onProgress) {
-  let url = "https://api.wanikani.com/v2/subjects?types=radical,kanji,vocabulary,kana_vocabulary";
-  const out = [];
-  while (url) {
-    const r = await fetch(url, { headers: { Authorization: "Bearer " + token } });
-    if (r.status === 401) throw new Error("WaniKani didn't accept that token.");
-    if (!r.ok) throw new Error("WaniKani error " + r.status);
-    const page = await r.json();
-    for (const s of page.data) out.push(slimSubject(s));
-    onProgress && onProgress(out.length, page.total_count);
-    url = page.pages.next_url;
-  }
-  return out;
-}
-
 function slimSubject(s) {
   const d = s.data;
   const svg = (d.character_images || []).find(i => i.content_type === "image/svg+xml");
@@ -1584,7 +1564,6 @@ document.head.append(Object.assign(document.createElement("style"), { textConten
 const sqlReady = initSqlJs();
 const PER = 20;
 let file = null, deck = null, idx = null, ntid = null, built = null, shown = [], page = 0;
-try { const t = localStorage.getItem("wkToken"); if (t) { $("token").value = t; $("remember").checked = true; } } catch {}
 
 const msg = (id, html, err) => { $(id).innerHTML = html; $(id).className = "msg" + (err ? " err" : ""); };
 const mainNotes = () => deck.notes.filter(n => n.mid == ntid);
@@ -1607,7 +1586,7 @@ $("file").onchange = async e => {
     const isCopy = deck.notetypes[ntid].name.endsWith(SUFFIX);
     $("modes").hidden = isCopy; $("copyNote").hidden = !isCopy;
     $("sepName").textContent = $("sepName2").textContent = deck.deckName.split(/\x1f|::/)[0].replace(SUFFIX, "") + SUFFIX;
-    if (!idx && $("token").value.trim()) connect(); else update();
+    update();
   } catch (err) { console.error(err); deck = null; msg("m1", "Couldn't read that file: " + esc(err.message), true); }
 };
 
@@ -1623,22 +1602,6 @@ function fillPickers() {
   }
 }
 
-$("connect").onclick = () => connect();
-$("token").onkeydown = e => { if (e.key === "Enter") connect(); };
-async function connect() {
-  const token = $("token").value.trim();
-  if (!token) return msg("m2", "Paste your token first.", true);
-  try { $("remember").checked ? localStorage.setItem("wkToken", token) : localStorage.removeItem("wkToken"); } catch {}
-  $("connect").disabled = true;
-  try {
-    const subs = await fetchWK(token, (n, t) => msg("m2", `Downloading WaniKani data… ${Math.round(n / t * 100)}%`));
-    idx = indexWK(subs); cacheWK(subs);
-    msg("m2", `Connected · <b>${subs.length}</b> WaniKani items`); void 0;
-    update(); cUpdate(); if (typeof c5Update === "function") c5Update();
-  } catch (err) { console.error(err); msg("m2", esc(err.message), true); }
-  $("connect").disabled = false;
-}
-$("remember").onchange = () => { try { if (!$("remember").checked) localStorage.removeItem("wkToken"); } catch {} };
 
 function update() {
   const ok = deck && idx;
@@ -1889,23 +1852,7 @@ const c5Update = () => { const ok = !!idx; $("c5_body").hidden = !ok; $("c5_wait
 const srsName = st => st >= 9 ? "Burned" : st >= 8 ? "Enlightened" : st >= 7 ? "Master" : st >= 5 ? "Guru" : st >= 1 ? "Apprentice" : "Lesson";
 const known = s => { const p = s && s.id && wkProg && wkProg.get(s.id); return !!(p && (p.passed || p.stage >= 5)); };
 
-async function fetchAssignments(token) {
-  let url = "https://api.wanikani.com/v2/assignments", m = new Map();
-  while (url) {
-    const r = await fetch(url, { headers: { Authorization: "Bearer " + token } });
-    if (!r.ok) throw new Error("WaniKani assignments " + r.status);
-    const page = await r.json();
-    for (const a of page.data) { const d = a.data; m.set(d.subject_id, { stage: d.srs_stage, passed: !!d.passed_at }); }
-    url = page.pages.next_url;
-  }
-  return m;
-}
-async function ensureProgress() {
-  if (wkProg) return wkProg;
-  const token = $("token").value.trim() || (localStorage.getItem("wkToken") || "");
-  wkProg = await fetchAssignments(token); cacheProg(wkProg);
-  return wkProg;
-}
+async function ensureProgress() { if (!wkProg) wkProg = new Map(); return wkProg; }
 
 // Search ANY word via the dictionary (not limited to WaniKani vocab).
 async function bdSearch() {
@@ -3955,37 +3902,27 @@ async function cacheWK(subs) { try { await kvPut({ k: "wk_subs", subs, ts: Date.
 async function cacheProg(map) { try { await kvPut({ k: "wk_prog", rows: [...map], ts: Date.now() }); } catch (e) {} }
 async function wkStatus() {
   const el = $("wk_status"); if (!el) return;
-  try { const a = await kvGet("wk_subs"); el.textContent = (a && a.ts) ? `Cached: ${a.subs.length} items, updated ${new Date(a.ts).toLocaleString()}` : "Not cached yet — connect once on the Enhance tab."; }
-  catch (e) { el.textContent = "Not cached yet — connect once on the Enhance tab."; }
+  try { const a = await kvGet("wk_subs"); el.textContent = (a && a.ts) ? `On-device: ${a.subs.length} WaniKani items, saved ${new Date(a.ts).toLocaleString()}` : "No WaniKani data yet — restore a backup file below."; }
+  catch (e) { el.textContent = "No WaniKani data yet — restore a backup file below."; }
 }
 async function bootWK() {
   try {
-    const a = await kvGet("wk_subs");
+    let a = await kvGet("wk_subs");
+    if (!(a && a.subs && a.subs.length)) {
+      // No cache yet — try a backup file placed next to the app (your own copy). Never the WaniKani API.
+      try {
+        const r = await fetch("wanikani-data.wkbak", { cache: "no-store" });
+        if (r.ok) { const d = await r.json(); if (d && d.subs && d.subs.length) { await kvPut({ k: "wk_subs", subs: d.subs, ts: d.ts || Date.now() }); if (d.prog && d.prog.length) { await kvPut({ k: "wk_prog", rows: d.prog, ts: Date.now() }); wkProg = new Map(d.prog); } a = { subs: d.subs }; } }
+      } catch (_) {}
+    }
     if (a && a.subs && a.subs.length) {
       idx = indexWK(a.subs);
-      const p = await kvGet("wk_prog");
-      if (p && p.rows) wkProg = new Map(p.rows);
-      void 0;
-      msg("m2", `Connected · <b>${a.subs.length}</b> WaniKani items (cached)`);
+      if (!wkProg) { const p = await kvGet("wk_prog"); if (p && p.rows) wkProg = new Map(p.rows); }
       update(); cUpdate(); if (typeof c5Update === "function") c5Update();
     }
   } catch (e) { console.warn("WK cache load failed", e); }
   wkStatus();
 }
-$("wk_refresh").onclick = async () => {
-  const token = ($("token").value.trim()) || (localStorage.getItem("wkToken") || "");
-  if (!token) return msg("wk_rmsg", "No saved token — connect once on the Enhance tab first (tick Remember).", true);
-  $("wk_refresh").disabled = true;
-  try {
-    msg("wk_rmsg", "Refreshing from WaniKani…");
-    const subs = await fetchWK(token, (n, t) => msg("wk_rmsg", `Downloading… ${Math.round(n / t * 100)}%`));
-    idx = indexWK(subs); await cacheWK(subs);
-    wkProg = await fetchAssignments(token); await cacheProg(wkProg);
-    update(); cUpdate(); if (typeof c5Update === "function") c5Update();
-    msg("wk_rmsg", `Updated · ${subs.length} items and your progress.`);
-  } catch (err) { console.error(err); msg("wk_rmsg", "Refresh failed: " + esc(err.message), true); }
-  $("wk_refresh").disabled = false;
-};
 $("wk_export").onclick = async () => {
   try {
     const a = await kvGet("wk_subs"); if (!a || !a.subs || !a.subs.length) return msg("wk_bakmsg", "Nothing cached yet — connect once (or restore a backup) first.", true);
