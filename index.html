@@ -901,6 +901,9 @@
       #s11 .ba-row.done .ba-load{background:#eee;color:var(--mut)}
       #s11 .ba-badge{color:#4a9e5c;font-size:12px;font-weight:700;white-space:nowrap}
       #s11 .ba-empty{color:var(--mut);font-size:14px;padding:10px 2px}
+      #s11 .ba-sec{font-weight:700;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px;margin:16px 0 6px}
+      #s11 .ba-secn{font-weight:400;text-transform:none;letter-spacing:0;opacity:.75;margin-left:6px}
+      #s11 .ba-row.kaishi .ba-load{background:#0a9150}
       #s11 #ba_dopts{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:2px 0 10px;background:#fafafa}
       #s11 #ba_dopts .row{margin:6px 0;align-items:center;gap:8px}
       #s11 #ba_dopts select{flex:1;padding:7px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--fg);font-size:14px}
@@ -2089,10 +2092,17 @@ $("c5_build").onclick = async () => {
   } catch (err) { console.error(err); msg("c5_m", "Build failed: " + esc(err.message), true); }
   $("c5_build").disabled = false;
 };
-$("c5_save").onclick = () => { if (!bdBuilt) return; const a = document.createElement("a"); a.href = URL.createObjectURL(bdBuilt); a.download = bdBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); let done = ""; if (activeBatchId && typeof batchMarkDone === "function") { batchMarkDone(activeBatchId); done = " Batch marked done."; activeBatchId = null; } clearSet(); msg("c5_bmsg", "Deck downloaded \u2014 vocab set cleared." + done); };
+$("c5_save").onclick = async () => { if (!bdBuilt) return; const a = document.createElement("a"); a.href = URL.createObjectURL(bdBuilt); a.download = bdBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); let done = ""; if (activeKaishiWords && activeKaishiWords.length) { await kdLoad(); activeKaishiWords.forEach(w => kaishiDone.add(w)); kdSave(); done = " Kaishi batch marked done."; activeKaishiWords = null; if (typeof baRender === "function") baRender(); } else if (activeBatchId && typeof batchMarkDone === "function") { batchMarkDone(activeBatchId); done = " Batch marked done."; activeBatchId = null; } clearSet(); msg("c5_bmsg", "Deck downloaded \u2014 vocab set cleared." + done); };
 
 /* ---------- Batches ---------- */
 let batches = null, activeBatchId = null, baFilter = "new", baReadingMap = null;
+let kaishiDone = null, activeKaishiWords = null, _kaishiChunks = [];
+const KAISHI_ORDER = (typeof KAISHI_WORDS !== "undefined") ? [...KAISHI_WORDS] : [];
+async function kdLoad(){ if(kaishiDone) return kaishiDone; try{ const o=await kvGet("kaishi_done"); kaishiDone=new Set((o&&o.v)||[]); }catch(_){ kaishiDone=new Set(); } return kaishiDone; }
+async function kdSave(){ try{ await kvPut({k:"kaishi_done", v:[...kaishiDone]}); }catch(_){} }
+function kaishiPool(){ const kn=(typeof knownWords!=="undefined"&&knownWords)||new Set(); const kd=kaishiDone||new Set(); return KAISHI_ORDER.filter(w=>!kn.has(w)&&!kd.has(w)); }
+function kaishiChunks(size){ const p=kaishiPool(); const o=[]; for(let i=0;i<p.length;i+=size) o.push(p.slice(i,i+size)); return o; }
+async function kaishiLoadChunk(words){ if(!words||!words.length) return; activeBatchId=null; activeKaishiWords=words.slice(); setMode("breakdown"); msg("c5_bmsg","Loading Kaishi common words\u2026 resolving "+words.length+"."); const r=await resolveBatchWords(words); bdSet=r; renderSet(); msg("c5_bmsg","Loaded "+bdSet.length+" Kaishi common words. Breaking down\u2026"); if($("c5_break")) $("c5_break").click(); }
 async function baLoad() { if (batches) return batches; try { const o = await kvGet("batches"); batches = (o && o.v) || []; } catch (_) { batches = []; } return batches; }
 async function baSave() { try { await kvPut({ k: "batches", v: batches }); } catch (_) {} }
 function baNewId(i) { return "b" + Date.now() + "_" + (i || 0) + Math.random().toString(36).slice(2, 4); }
@@ -2130,20 +2140,32 @@ async function batchLoadInto(id) {
   if ($("c5_break")) $("c5_break").click();
 }
 async function baRender() {
-  await baLoad();
-  const total = batches.length, ndone = batches.filter(b => b.status === "done").length, pct = total ? Math.round(ndone / total * 100) : 0;
-  const prog = $("ba_prog"); if (prog) prog.innerHTML = total ? `<div class="lab"><span>${ndone} of ${total} done</span><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>` : `<div class="lab"><span>No batches yet \u2014 create some below</span></div>`;
+  await baLoad(); await kdLoad();
+  const size = Math.max(1, Math.min(100, +($("ba_size") && $("ba_size").value) || 10));
+  const kn = (typeof knownWords !== "undefined" && knownWords) || new Set();
+  const totalUnknown = KAISHI_ORDER.filter(w => !kn.has(w)).length;
+  const kDone = KAISHI_ORDER.filter(w => !kn.has(w) && kaishiDone.has(w)).length;
+  const pct = totalUnknown ? Math.round(kDone / totalUnknown * 100) : 0;
+  const prog = $("ba_prog"); if (prog) prog.innerHTML = KAISHI_ORDER.length ? `<div class="lab"><span>Kaishi common words: ${kDone} of ${totalUnknown} done</span><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>` : `<div class="lab"><span>No batches yet</span></div>`;
+  const total = batches.length, ndone = batches.filter(b => b.status === "done").length;
   const counts = { new: total - ndone, done: ndone, all: total };
   const fb = $("ba_filters"); if (fb) { fb.innerHTML = [["new", "To do"], ["done", "Done"], ["all", "All"]].map(([k, t]) => `<button class="baf${baFilter === k ? " on" : ""}" data-f="${k}">${t} ${counts[k] || 0}</button>`).join(""); fb.querySelectorAll(".baf").forEach(b => b.onclick = () => { baFilter = b.dataset.f; baRender(); }); }
-  const nx = $("ba_next"); if (nx) nx.disabled = !counts.new;
+  const nx = $("ba_next"); if (nx) nx.disabled = !(kaishiChunks(size).length || counts.new);
   const box = $("ba_list"); if (!box) return;
+  let html = "";
+  _kaishiChunks = kaishiChunks(size);
+  html += `<div class="ba-sec">Kaishi common words <span class="ba-secn">${kaishiPool().length} to go${kDone ? " \u00b7 " + kDone + " done" : ""}</span></div>`;
+  if (_kaishiChunks.length) {
+    const SHOW = 40;
+    html += _kaishiChunks.slice(0, SHOW).map((w, i) => `<div class="ba-row kaishi"><div class="ba-main"><div class="ba-nm">Kaishi #${i + 1}</div><div class="ba-sub">${w.length} words \u00b7 ${esc(w.slice(0, 4).join("\u3001"))}${w.length > 4 ? "\u2026" : ""}</div></div><button class="ba-load" data-kaishi="${i}">Load</button></div>`).join("");
+    if (_kaishiChunks.length > SHOW) html += `<div class="ba-empty">+${_kaishiChunks.length - SHOW} more \u2014 use \u201cLoad next\u201d to roll through them in order.</div>`;
+  } else html += `<div class="ba-empty">All Kaishi common words are known or done \u2014 nice. \ud83c\udf89</div>`;
   const list = batches.filter(b => baFilter === "all" || (baFilter === "done" ? b.status === "done" : b.status !== "done"));
-  if (!list.length) { box.innerHTML = `<div class="ba-empty">${total ? "Nothing in this filter." : "Create batches above, or hit \u201cSave set as a batch\u201d in Search."}</div>`; return; }
-  box.innerHTML = list.map(b => {
-    const first = b.words.slice(0, 4).map(w => (typeof w === "object" ? w.word : w)).join("\u3001");
-    const done = b.status === "done";
-    return `<div class="ba-row${done ? " done" : ""}"><div class="ba-main"><div class="ba-nm">${esc(b.name)}</div><div class="ba-sub">${b.words.length} words \u00b7 ${esc(first)}${b.words.length > 4 ? "\u2026" : ""}</div></div>${done ? `<span class="ba-badge">\u2713 done</span>` : ""}<button class="ba-load" data-load="${b.id}">${done ? "Redo" : "Load"}</button></div>`;
-  }).join("");
+  html += `<div class="ba-sec">Your batches${total ? ` <span class="ba-secn">${total}</span>` : ""}</div>`;
+  if (!list.length) html += `<div class="ba-empty">${total ? "Nothing in this filter." : "Create batches below, or hit \u201cSave set as a batch\u201d in Search."}</div>`;
+  else html += list.map(b => { const first = b.words.slice(0, 4).map(w => (typeof w === "object" ? w.word : w)).join("\u3001"); const done = b.status === "done"; return `<div class="ba-row${done ? " done" : ""}"><div class="ba-main"><div class="ba-nm">${esc(b.name)}</div><div class="ba-sub">${b.words.length} words \u00b7 ${esc(first)}${b.words.length > 4 ? "\u2026" : ""}</div></div>${done ? `<span class="ba-badge">\u2713 done</span>` : ""}<button class="ba-load" data-load="${b.id}">${done ? "Redo" : "Load"}</button></div>`; }).join("");
+  box.innerHTML = html;
+  box.querySelectorAll("[data-kaishi]").forEach(b => b.onclick = () => kaishiLoadChunk(_kaishiChunks[+b.dataset.kaishi]));
   box.querySelectorAll("[data-load]").forEach(b => b.onclick = () => batchLoadInto(b.dataset.load));
 }
 let _baGroups = null;
@@ -2232,7 +2254,7 @@ function baDMatch() {
     baReadingMap = null; $("ba_in").value = ""; msg("ba_cmsg", "Created " + made + " batch" + (made === 1 ? "" : "es") + " from " + words.length + " words.");
     baRender();
   };
-  const n = $("ba_next"); if (n) n.onclick = async () => { await baLoad(); const b = batches.find(x => x.status !== "done"); if (b) batchLoadInto(b.id); };
+  const n = $("ba_next"); if (n) n.onclick = async () => { const size = Math.max(1, Math.min(100, +($("ba_size") && $("ba_size").value) || 10)); await kdLoad(); const ch = kaishiChunks(size); if (ch.length) { kaishiLoadChunk(ch[0]); return; } await baLoad(); const b = batches.find(x => x.status !== "done"); if (b) batchLoadInto(b.id); };
   const sb = $("c5_batch"); if (sb) sb.onclick = async () => {
     if (!bdSet.length) return;
     await baLoad();
