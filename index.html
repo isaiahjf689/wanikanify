@@ -297,6 +297,7 @@
   #rd_notepanel { background:#17130f; padding:14px; border-top:2px solid #b9893f; max-height:80vh; overflow:auto; }
   #rd_notepanel textarea { width:100%; min-height:300px; background:#241f1a; color:#f3ece0; border:1px solid #332c24; border-radius:12px; padding:13px; font-size:16px; line-height:1.55; resize:vertical; box-sizing:border-box; }
   #rd_notepanel .rn-hint { color:#a79e8c; font-size:11px; margin:7px 2px 0; min-height:13px; }
+  #rd_notepanel .rl-pat { width:100%; box-sizing:border-box; margin-top:8px; background:#241f1a; color:#f3ece0; border:1px solid #332c24; border-radius:10px; padding:10px 12px; font-size:15px; }
   #rd_notepanel .rl-add { width:100%; margin-top:10px; background:#b9893f; color:#17130f; box-shadow:none; }
   #rd_notepanel #rl_recent { margin-top:12px; display:flex; flex-direction:column; gap:7px; }
   #rd_notepanel .rl-item { background:#241f1a; border:1px solid #332c24; border-radius:10px; padding:9px 11px; font-size:13.5px; color:#efe7d9; display:flex; gap:8px; align-items:flex-start; }
@@ -734,7 +735,7 @@
     </div></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div id="rd_trans" hidden></div>
-    <div id="rd_notepanel" hidden><div class="rn-head"><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button><button data-t="learned">Log</button></div><button id="rn_full" class="rn-fullbtn">Expand</button></div><div id="rn_page"><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div><div id="rn_learned" hidden><textarea id="rl_input" placeholder="Log a note for your whole library…"></textarea><div class="rl-states" id="rl_states"></div><div class="rn-hint" id="rl_hint"></div><button id="rl_add" class="rl-add">Add to notes</button><div id="rl_recent"></div></div></div>
+    <div id="rd_notepanel" hidden><div class="rn-head"><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button><button data-t="learned">Log</button></div><button id="rn_full" class="rn-fullbtn">Expand</button></div><div id="rn_page"><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div><div id="rn_learned" hidden><textarea id="rl_input" placeholder="Note about this page…"></textarea><div class="rl-states" id="rl_states"></div><input id="rl_pattern" class="rl-pat" list="rl_patlist" autocomplete="off" placeholder="Pattern (optional) — こと, い-stem join…"><datalist id="rl_patlist"></datalist><div class="rn-hint" id="rl_hint"></div><button id="rl_add" class="rl-add">Add to notes</button><div id="rl_recent"></div></div></div>
     <div id="rd_overscrim" hidden></div>
     <div id="rd_overpanel"></div>
     <div id="rd_pagetext" hidden></div>
@@ -935,9 +936,30 @@
       #s10 .ll-cmt textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:14px;background:#fafafa;color:var(--fg);min-height:52px;resize:vertical}
       #s10 .ll-cmt-show{font-size:13.5px;color:var(--fg);background:#f6f6f6;border-radius:8px;padding:8px 10px;margin-top:7px;white-space:pre-wrap}
       #s10 .ll-empty{color:var(--mut);font-size:14px;padding:12px 2px}
+      #s10 .ll-new{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;margin:4px 0 14px}
+      #s10 .ll-new textarea{width:100%;box-sizing:border-box;min-height:64px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px;background:#fafafa;color:var(--fg);resize:vertical}
+      #s10 .ll-new .rl-states{display:flex;gap:6px;margin:9px 0;flex-wrap:wrap}
+      #s10 .ll-new .rl-sb{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:4px 13px;font-size:12.5px;font-weight:700;box-shadow:none;cursor:pointer}
+      #s10 .nn-pat{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px;background:#fafafa;color:var(--fg)}
+      #s10 .ll-newrow{display:flex;align-items:center;gap:10px;margin-top:10px}
+      #s10 .ll-newbtn{background:var(--voc);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:700;box-shadow:none;cursor:pointer}
+      #s10 .ll-newhint{font-size:12.5px;color:var(--mut)}
+      #s10 .llf-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px}
+      #s10 .llf-pat{padding-top:8px;border-top:1px dashed var(--line)}
+      #s10 .ll-patrow{margin:7px 0 2px}
+      #s10 .ll-pat{display:inline-block;background:var(--voc);color:#fff;border:0;border-radius:999px;padding:2px 11px;font-size:12.5px;font-weight:700;cursor:pointer;box-shadow:none}
+      #s10 .ll-patedit{margin-top:8px;display:flex;gap:7px}
+      #s10 .ll-patedit input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:14px;background:#fafafa;color:var(--fg)}
     </style>
     <h2>📝 Reading notes</h2>
-    <div class="note">Everything you log while reading. Tag each as <b>Stuck</b> (prioritize), <b>Gist</b> (wait for Dolly to reach it), or <b>Learned</b> (done). Tap a state to change it, add a comment, or jump back to the page.</div>
+    <div class="note">Everything you log while reading, plus notes you add here. Tag each as <b>Stuck</b> (prioritize), <b>Gist</b> (wait for Dolly to reach it), or <b>Learned</b> (done), and tie it to a <b>pattern</b> you're studying. Tap a state to change it, set a pattern, comment, or jump back to the page.</div>
+    <div class="ll-new">
+      <textarea id="nn_input" placeholder="New note… (tip: log from inside a book to link it to that page)"></textarea>
+      <div class="rl-states" id="nn_states"></div>
+      <input id="nn_pattern" class="nn-pat" list="ll_patlist_main" autocomplete="off" placeholder="Pattern (optional) — こと, い-stem join…">
+      <div class="ll-newrow"><button id="nn_add" class="ll-newbtn">Add note</button><span class="ll-newhint" id="nn_hint"></span></div>
+    </div>
+    <datalist id="ll_patlist_main"></datalist>
     <div class="ll-filters" id="ll_filters"></div>
     <div id="ll_list"></div>
   </section>
@@ -3389,15 +3411,18 @@ $("rd_booknote").oninput = () => {
 /* ---------- Reading notes (library-wide, 3 states) ---------- */
 const LL_STATES = [{ k: "stuck", t: "Stuck", c: "#d9534f" }, { k: "gist", t: "Gist", c: "#d9a441" }, { k: "learned", t: "Learned", c: "#4a9e5c" }];
 function llStateInfo(k) { return LL_STATES.find(s => s.k === k) || LL_STATES[2]; }
-let learnLog = null, llFilter = "all", rlState = "learned", skState = "stuck";
+let learnLog = null, llFilter = "all", llPat = "all", rlState = "learned", skState = "stuck", nnState = "learned";
 async function learnLoad() { if (learnLog) return learnLog; try { const o = await kvGet("learnings"); learnLog = (o && o.v) || []; } catch (_) { learnLog = []; } return learnLog; }
 async function learnSave() { try { await kvPut({ k: "learnings", v: learnLog }); } catch (_) {} }
-async function learnAdd(text, state, comment) {
+async function learnAdd(text, state, comment, pattern, meta) {
   await learnLoad(); const t = (text || "").trim(); if (!t) return null;
   const id = "l" + Date.now() + Math.random().toString(36).slice(2, 5);
-  learnLog.unshift({ id, text: t, state: state || "learned", comment: comment || "", book: (rdBook && rdBook.name) || "", bookId: (rdBook && rdBook.id) || "", page: rdPage || null, ts: Date.now() });
+  const bk = meta || { name: (rdBook && rdBook.name) || "", id: (rdBook && rdBook.id) || "", page: rdPage || null };
+  learnLog.unshift({ id, text: t, state: state || "learned", comment: comment || "", pattern: (pattern || "").trim(), book: bk.name || "", bookId: bk.id || "", page: bk.page || null, ts: Date.now() });
   await learnSave(); sessEntry(state || "learned"); return id;
 }
+function llPatterns() { const s = new Set(); (learnLog || []).forEach(e => { if (e.pattern) s.add(e.pattern); }); return [...s].sort((a, b) => a.localeCompare(b, "ja")); }
+function llFillPatlists() { const html = llPatterns().map(p => `<option value="${esc(p)}">`).join(""); ["rl_patlist", "ll_patlist_main"].forEach(id => { const dl = $(id); if (dl) dl.innerHTML = html; }); }
 async function learnPatch(id, patch) { await learnLoad(); const e = learnLog.find(x => x.id === id); if (e) { Object.assign(e, patch); await learnSave(); } }
 async function learnDel(id) { await learnLoad(); learnLog = learnLog.filter(e => e.id !== id); await learnSave(); }
 function llMeta(e) { return e.book ? esc(e.book) + (e.page ? " \u00b7 p" + e.page : "") : "General note"; }
@@ -3411,34 +3436,48 @@ function rlRenderStates() { const box = $("rl_states"); if (box) { box.innerHTML
 async function llRenderRecent() {
   rlRenderStates();
   await learnLoad();
+  llFillPatlists();
   const box = $("rl_recent"); if (!box) return;
   const recent = learnLog.slice(0, 6);
   if (!recent.length) { box.innerHTML = '<div class="rl-none">Nothing yet \u2014 add your first above.</div>'; return; }
   box.innerHTML = recent.map(e => `<div class="rl-item"><div class="rl-t">${llBadge(e)}${esc(e.text)}<div class="rl-m">${llMeta(e)}</div></div><button class="rl-x" data-del="${e.id}">\u2715</button></div>`).join("");
   box.querySelectorAll(".rl-x").forEach(b => b.onclick = async () => { await learnDel(b.dataset.del); llRenderRecent(); if (typeof llRender === "function") llRender(); });
 }
-(function () { const a = $("rl_add"); if (a) a.onclick = async () => { const v = $("rl_input").value; if (!v.trim()) { $("rl_hint").textContent = "Type something first."; return; } await learnAdd(v, rlState); $("rl_input").value = ""; $("rl_hint").textContent = "Added \u2713 \u2014 see it in Notes"; llRenderRecent(); if (typeof llRender === "function") llRender(); }; })();
+(function () { const a = $("rl_add"); if (a) a.onclick = async () => { const v = $("rl_input").value; if (!v.trim()) { $("rl_hint").textContent = "Type something first."; return; } const pat = $("rl_pattern") ? $("rl_pattern").value : ""; await learnAdd(v, rlState, "", pat); $("rl_input").value = ""; if ($("rl_pattern")) $("rl_pattern").value = ""; $("rl_hint").textContent = "Added \u2713" + (rdPage ? " \u00b7 p" + rdPage : "") + (pat.trim() ? " \u00b7 \uD83C\uDFF7 " + pat.trim() : "") + " \u2014 see it in Notes"; llRenderRecent(); if (typeof llRender === "function") llRender(); }; })();
 
 // ---- Notes page (s10) ----
 function llRenderFilters() {
   const box = $("ll_filters"); if (!box) return;
   const counts = { all: learnLog.length }; LL_STATES.forEach(s => counts[s.k] = learnLog.filter(e => (e.state || "learned") === s.k).length);
   const chips = [{ k: "all", t: "All" }].concat(LL_STATES);
-  box.innerHTML = chips.map(s => `<button class="llf${llFilter === s.k ? " on" : ""}" data-f="${s.k}">${s.t} ${counts[s.k] || 0}</button>`).join("");
-  box.querySelectorAll(".llf").forEach(b => b.onclick = () => { llFilter = b.dataset.f; llRender(); });
+  const stateRow = chips.map(s => `<button class="llf${llFilter === s.k ? " on" : ""}" data-f="${s.k}">${s.t} ${counts[s.k] || 0}</button>`).join("");
+  const pats = llPatterns();
+  let patRow = "";
+  if (pats.length) {
+    const untag = learnLog.filter(e => !e.pattern).length;
+    const pchips = [`<button class="llf lp${llPat === "all" ? " on" : ""}" data-pf="all">All patterns</button>`]
+      .concat(pats.map(p => `<button class="llf lp${llPat === p ? " on" : ""}" data-pf="${esc(p)}">\uD83C\uDFF7 ${esc(p)} ${learnLog.filter(e => e.pattern === p).length}</button>`))
+      .concat(untag ? [`<button class="llf lp${llPat === "__none" ? " on" : ""}" data-pf="__none">Untagged ${untag}</button>`] : []);
+    patRow = `<div class="llf-row llf-pat">${pchips.join("")}</div>`;
+  }
+  box.innerHTML = `<div class="llf-row">${stateRow}</div>` + patRow;
+  box.querySelectorAll(".llf:not(.lp)").forEach(b => b.onclick = () => { llFilter = b.dataset.f; llRender(); });
+  box.querySelectorAll(".llf.lp").forEach(b => b.onclick = () => { llPat = b.dataset.pf; llRender(); });
 }
 async function llRender() {
   await learnLoad();
   const c = $("ll_count"); if (c) c.textContent = learnLog.length;
+  llFillPatlists(); nnRenderStates();
   llRenderFilters();
   const box = $("ll_list"); if (!box) return;
-  const list = learnLog.filter(e => llFilter === "all" || (e.state || "learned") === llFilter);
+  const list = learnLog.filter(e => (llFilter === "all" || (e.state || "learned") === llFilter) && (llPat === "all" || (llPat === "__none" ? !e.pattern : e.pattern === llPat)));
   if (!list.length) { box.innerHTML = `<div class="ll-empty">${learnLog.length ? "Nothing in this filter." : "Nothing yet \u2014 log a note while reading (the Log tab or the Stuck box) and it shows up here."}</div>`; return; }
   box.innerHTML = list.map(e => {
     const s = llStateInfo(e.state);
     const states = LL_STATES.map(st => `<button class="ll-sb" data-set="${e.id}:${st.k}" style="${st.k === (e.state || "learned") ? `background:${st.c};color:#fff;border-color:${st.c}` : ""}">${st.t}</button>`).join("");
     const cmt = e.comment ? `<div class="ll-cmt-show">${esc(e.comment)}</div>` : "";
-    return `<div class="ll-row" style="border-left-color:${s.c}"><div class="ll-txt">${esc(e.text)}</div><div class="ll-states">${states}</div>${cmt}<div class="ll-meta">${e.bookId ? `<button class="ll-jump" data-go="${e.id}">${llMeta(e)}</button>` : `<span style="font-size:12.5px;color:var(--mut)">${llMeta(e)}</span>`}<span class="ll-date">${new Date(e.ts).toLocaleDateString()}</span><span class="ll-spacer"></span><button class="ll-mini" data-copy="${e.id}">\uD83D\uDCCB Copy</button><button class="ll-mini" data-edit="${e.id}">\u270F\uFE0F Edit</button><button class="ll-mini" data-cmt="${e.id}">\uD83D\uDCAC ${e.comment ? "Comment \u2713" : "Comment"}</button><button class="ll-mini ll-del" data-del="${e.id}">\uD83D\uDDD1</button></div><div class="ll-edit" id="lle_${e.id}" hidden><textarea>${esc(e.text)}</textarea><button class="ll-savebtn" data-savetext="${e.id}">Save note</button></div><div class="ll-cmt" id="llc_${e.id}" hidden><textarea placeholder="Your comment\u2026">${esc(e.comment || "")}</textarea><button class="ll-savebtn" data-savecmt="${e.id}">Save comment</button></div></div>`;
+    const ptag = e.pattern ? `<div class="ll-patrow"><button class="ll-pat" data-pf="${esc(e.pattern)}">\uD83C\uDFF7 ${esc(e.pattern)}</button></div>` : "";
+    return `<div class="ll-row" style="border-left-color:${s.c}"><div class="ll-txt">${esc(e.text)}</div>${ptag}<div class="ll-states">${states}</div>${cmt}<div class="ll-meta">${e.bookId ? `<button class="ll-jump" data-go="${e.id}">${llMeta(e)}</button>` : `<span style="font-size:12.5px;color:var(--mut)">${llMeta(e)}</span>`}<span class="ll-date">${new Date(e.ts).toLocaleDateString()}</span><span class="ll-spacer"></span><button class="ll-mini" data-copy="${e.id}">\uD83D\uDCCB Copy</button><button class="ll-mini" data-edit="${e.id}">\u270F\uFE0F Edit</button><button class="ll-mini" data-cmt="${e.id}">\uD83D\uDCAC ${e.comment ? "Comment \u2713" : "Comment"}</button><button class="ll-mini" data-pat="${e.id}">\uD83C\uDFF7 ${e.pattern ? "Pattern \u2713" : "Pattern"}</button><button class="ll-mini ll-del" data-del="${e.id}">\uD83D\uDDD1</button></div><div class="ll-edit" id="lle_${e.id}" hidden><textarea>${esc(e.text)}</textarea><button class="ll-savebtn" data-savetext="${e.id}">Save note</button></div><div class="ll-cmt" id="llc_${e.id}" hidden><textarea placeholder="Your comment\u2026">${esc(e.comment || "")}</textarea><button class="ll-savebtn" data-savecmt="${e.id}">Save comment</button></div><div class="ll-patedit" id="llp_${e.id}" hidden><input list="ll_patlist_main" autocomplete="off" value="${esc(e.pattern || "")}" placeholder="Pattern name\u2026"><button class="ll-savebtn" data-savepat="${e.id}">Save pattern</button></div></div>`;
   }).join("");
   box.querySelectorAll(".ll-sb").forEach(b => b.onclick = async () => { const [id, st] = b.dataset.set.split(":"); await learnPatch(id, { state: st }); llRender(); });
   box.querySelectorAll(".ll-del").forEach(b => b.onclick = async () => { await learnDel(b.dataset.del); llRender(); });
@@ -3448,7 +3487,20 @@ async function llRender() {
   box.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => { const e = learnLog.find(x => x.id === b.dataset.copy); if (e) llCopyText(e.text + (e.comment ? "\n\n" + e.comment : ""), b); });
   box.querySelectorAll("[data-savetext]").forEach(b => b.onclick = async () => { const ta = b.parentElement.querySelector("textarea"); const v = ta.value.trim(); if (v) { await learnPatch(b.dataset.savetext, { text: v }); llRender(); } });
   box.querySelectorAll("[data-savecmt]").forEach(b => b.onclick = async () => { const ta = b.parentElement.querySelector("textarea"); await learnPatch(b.dataset.savecmt, { comment: ta.value.trim() }); llRender(); });
+  box.querySelectorAll("[data-pat]").forEach(b => b.onclick = () => { const p = $("llp_" + b.dataset.pat); if (p) p.hidden = !p.hidden; });
+  box.querySelectorAll("[data-savepat]").forEach(b => b.onclick = async () => { const inp = b.parentElement.querySelector("input"); await learnPatch(b.dataset.savepat, { pattern: inp.value.trim() }); llRender(); });
+  box.querySelectorAll(".ll-pat[data-pf]").forEach(b => b.onclick = () => { llPat = b.dataset.pf; llRender(); });
 }
+function nnRenderStates() {
+  const b = $("nn_states"); if (!b) return;
+  b.innerHTML = LL_STATES.map(s => `<button class="rl-sb" data-s="${s.k}" style="${s.k === nnState ? `background:${s.c};color:#fff;border-color:${s.c}` : ""}">${s.t}</button>`).join("");
+  b.querySelectorAll(".rl-sb").forEach(x => x.onclick = () => { nnState = x.dataset.s; nnRenderStates(); });
+}
+(function () { const a = $("nn_add"); if (!a) return; a.onclick = async () => {
+  const v = $("nn_input").value; if (!v.trim()) { $("nn_hint").textContent = "Type something first."; return; }
+  await learnAdd(v, nnState, "", $("nn_pattern").value, { name: "", id: "", page: null });
+  $("nn_input").value = ""; $("nn_pattern").value = ""; $("nn_hint").textContent = "Added \u2713"; llRender();
+}; })();
 
 /* ---------- Study timer + Stuck box + recap ---------- */
 let tmLen = 25, skLen = 5, readTotal = 0, tmRemain = 0, tmRunning = false, tmInt = null, tmFlush = 0, sess = null, skRemain = 0, skInt = null, skPausedMain = false;
