@@ -134,6 +134,21 @@
   .bk-ex { font-size:11px; color:#a35270; margin-top:3px; }
   .mine-btn { font-size:12px; padding:2px 9px; }
   .planner { margin:10px 0; border:1px solid #efe8d9; border-radius:10px; padding:9px 11px; background:var(--card); }
+  .sess-card { display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid #efe8d9; border-radius:14px; padding:13px 15px; margin-bottom:13px; box-shadow:0 2px 10px rgba(74,52,38,.06); }
+  .sess-card .sess-main { flex:1; min-width:0; }
+  .sess-card .sess-ttl { font-weight:700; font-size:15px; }
+  .sess-card .sess-sub { font-size:12.5px; color:var(--mut); margin-top:2px; }
+  .sess-card .sess-clock { font-size:30px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; }
+  .sess-card.run { border-color:#b9893f; }
+  .sess-card.run .sess-clock { color:#b9893f; }
+  .sess-card .sess-go { background:var(--voc); color:#fff; font-size:15px; padding:11px 18px; border-radius:10px; box-shadow:none; white-space:nowrap; }
+  .sess-card .sess-go.end { background:#b4544a; }
+  .pick.pick-sm { padding:9px; font-size:13px; border-width:1px; margin-top:8px; }
+  .lib-opts { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--card); margin:12px 0; }
+  .lib-opts > summary { cursor:pointer; font-weight:600; font-size:14px; }
+  .lib-opts[open] > summary { margin-bottom:8px; }
+  .lib-opts .planner { border:none; padding:0; margin:12px 0 0; }
+  .lib-sortrow { align-items:center; margin-top:12px; }
   .planner > summary { cursor:pointer; font-weight:600; }
   .planner .msg2 { font-size:12px; color:#8a7f6a; margin:6px 0; }
   #lib_planout { margin-top:8px; font-size:13px; }
@@ -662,14 +677,17 @@
 
   <section class="step" id="s6" hidden>
     <h2>📚 Your reader library</h2>
-    <label class="pick" id="lib_pick"><span id="lib_pickTxt">Add PDF books (pick several at once)</span><input id="lib_file" type="file" accept="application/pdf,.pdf" multiple></label>
-    <label class="pick" id="lib_fpick"><span>…or add a whole folder of PDFs</span><input id="lib_folder" type="file" accept="application/pdf,.pdf" multiple webkitdirectory></label>
-    <div class="msg" id="lib_msg">Books are stored on this device. With your Anthropic key set (Settings), each upload is OCR'd and mined so every book shows a coverage % and what you're missing. Set each book's level, tap a cover to read.</div>
-    <div class="row"><button id="lib_export" class="grey" style="flex:1">⬇ Export library</button><button id="lib_import" class="grey" style="flex:1">⬆ Import library</button><input id="lib_impfile" type="file" accept="application/json,.json" hidden></div>
+    <div class="sess-card idle" id="sess_card"></div>
+    <label class="pick" id="lib_pick"><span id="lib_pickTxt">➕ Add PDF books</span><input id="lib_file" type="file" accept="application/pdf,.pdf" multiple></label>
+    <label class="pick pick-sm" id="lib_fpick"><span>or add a whole folder of PDFs</span><input id="lib_folder" type="file" accept="application/pdf,.pdf" multiple webkitdirectory></label>
+    <div class="row lib-sortrow">Sort <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option><option value="tofinish">Fewest words to 100%</option></select></div>
+    <details class="lib-opts"><summary>⚙ Filters, planner &amp; backup</summary>
+      <div class="libfilt" id="lib_filt"><div class="ff">Levels: <span id="lib_lvlf"></span></div><div class="ff">Coverage ≥ <input id="lib_covfmin" type="number" min="0" max="100" value="0">%</div><div class="ff">≤ <input id="lib_covf" type="number" min="0" max="100" value="100">%</div><div class="ff">Missing ≤ <input id="lib_missf" type="number" min="0" placeholder="∞" style="width:64px"> words</div><div class="ff"><label><input type="checkbox" id="lib_favf"> ★ Favorites only</label></div></div>
+      <details class="planner" id="lib_planner"><summary>🎯 Coverage planner — fewest words to learn</summary><div class="msg2">Plans across the books matching the filters above. Slide your target, then Plan.</div><div class="row">Target <input id="lib_target" type="range" min="70" max="100" value="95" style="flex:1"><b id="lib_targetv">95%</b></div><button id="lib_plan">Plan</button><div id="lib_planout"></div></details>
+      <div class="row" style="margin-top:10px"><button id="lib_export" class="grey" style="flex:1">⬇ Export</button><button id="lib_import" class="grey" style="flex:1">⬆ Import</button><input id="lib_impfile" type="file" accept="application/json,.json" hidden></div>
+      <div class="msg" id="lib_msg">Books are stored on this device. With your Anthropic key set (Settings), each upload is OCR'd and mined so every book shows a coverage % and what you're missing. Set each book's level, tap a cover to read.</div>
+    </details>
     <div id="lib_bulk" class="lib-bulk" hidden><span id="lib_bulkn"></span><select id="lib_bulklvl"></select><button id="lib_bulkapply">Set level</button><button id="lib_bulkclear" class="grey">Clear</button></div>
-    <div class="row">Sort by <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option><option value="tofinish">Fewest words to 100%</option></select></div>
-    <div class="libfilt" id="lib_filt"><div class="ff">Levels: <span id="lib_lvlf"></span></div><div class="ff">Coverage ≥ <input id="lib_covfmin" type="number" min="0" max="100" value="0">%</div><div class="ff">≤ <input id="lib_covf" type="number" min="0" max="100" value="100">%</div><div class="ff">Missing ≤ <input id="lib_missf" type="number" min="0" placeholder="∞" style="width:64px"> words</div><div class="ff"><label><input type="checkbox" id="lib_favf"> ★ Favorites only</label></div></div>
-    <details class="planner" id="lib_planner"><summary>🎯 Coverage planner — fewest words to learn</summary><div class="msg2">Plans across the books matching the filters above. Slide your target, then Plan.</div><div class="row">Target <input id="lib_target" type="range" min="70" max="100" value="95" style="flex:1"><b id="lib_targetv">95%</b></div><button id="lib_plan">Plan</button><div id="lib_planout"></div></details>
     <div id="lib_list"></div>
   </section>
   <div id="reader" hidden>
@@ -1617,6 +1635,7 @@ function setMode(m) {
   if (gp) gp.classList.toggle("open", known); if (gs) gs.classList.toggle("open", known);
   cUpdate(); if (typeof c5Update === "function") c5Update();
   if (library && typeof libRender === "function") libRender();
+  if (library && typeof sessCardRender === "function") sessCardRender();
   if (notes && typeof llRender === "function") llRender();
   if (settings && typeof timerSettingsRender === "function") timerSettingsRender();
   if (known) { kwView = m; if (typeof kwRender === "function") kwRender(); }
@@ -3147,16 +3166,39 @@ async function timerLoad() {
 }
 function fmtClock(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 function fmtDur(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? h + "h " + m + "m" : m + "m"; }
-function tmPaint() { const el = $("rd_timer"); if (!el) return; el.hidden = false; el.textContent = fmtClock(tmRemain); el.classList.toggle("paused", !tmRunning); el.classList.toggle("low", tmRemain <= 60); }
+function tmPaint() {
+  const active = !!(sess && tmRemain > 0);
+  const el = $("rd_timer");
+  if (el) { if (active) { el.hidden = false; el.textContent = fmtClock(tmRemain); el.classList.toggle("paused", !tmRunning); el.classList.toggle("low", tmRemain <= 60); } else el.hidden = true; }
+  if (active) { const ck = $("sess_clock"); if (ck) ck.textContent = fmtClock(tmRemain); const ss = $("sess_state"); if (ss) ss.textContent = tmRunning ? "Reading" : "Paused \u2014 open a book"; const cd = $("sess_card"); if (cd) cd.classList.toggle("run", tmRunning); }
+}
 function sessEntry(state) { if (sess && sess[state] != null) sess[state]++; }
-function tmStartSession() { tmRemain = tmLen * 60; tmRunning = true; sess = { pages: new Set(), books: new Set(), stuck: 0, gist: 0, learned: 0 }; if (rdBook && rdBook.id) { sess.books.add(rdBook.id); sess.pages.add(rdBook.id + ":" + rdPage); } tmPaint(); tmTickOn(); }
-function tmEnterReader() { if (tmRemain > 0 && sess) tmResume(); else tmStartSession(); }   // resume the global session, or start a fresh one
+function sessCardRender() {
+  const box = $("sess_card"); if (!box) return;
+  if (sess && tmRemain > 0) {
+    box.className = "sess-card active" + (tmRunning ? " run" : "");
+    box.innerHTML = `<div class="sess-main"><div class="sess-clock" id="sess_clock">${fmtClock(tmRemain)}</div><div class="sess-sub" id="sess_state">${tmRunning ? "Reading" : "Paused \u2014 open a book"}</div></div><button class="sess-go end" id="sess_end">End</button>`;
+    const e = $("sess_end"); if (e) e.onclick = () => tmFinish();
+  } else {
+    box.className = "sess-card idle";
+    box.innerHTML = `<div class="sess-main"><div class="sess-ttl">Study session</div><div class="sess-sub">${tmLen} min \u00b7 only counts while a book is open</div></div><button class="sess-go" id="sess_start">\u25B6 Start</button>`;
+    const s = $("sess_start"); if (s) s.onclick = () => tmStartSession();
+  }
+}
+function tmStartSession() {
+  tmRemain = tmLen * 60;
+  sess = { pages: new Set(), books: new Set(), stuck: 0, gist: 0, learned: 0 };
+  const open = rdBook && $("reader") && !$("reader").hidden;
+  if (open) { if (rdBook.id) { sess.books.add(rdBook.id); sess.pages.add(rdBook.id + ":" + rdPage); } tmRunning = true; tmTickOn(); } else tmRunning = false;
+  tmPaint(); sessCardRender();
+}
+function tmEnterReader() { if (tmRemain > 0 && sess) tmResume(); }   // resume the global session; never auto-starts
 function tmTickOn() { clearInterval(tmInt); tmInt = setInterval(tmTick, 1000); }
-function tmTick() { if (!tmRunning) return; tmRemain--; readTotal++; if (++tmFlush >= 15) { tmFlush = 0; kvPut({ k: "read_total", s: readTotal }).catch(() => {}); } tmPaint(); if (tmRemain <= 0) tmEnd(); }
-function tmPause() { tmRunning = false; clearInterval(tmInt); kvPut({ k: "read_total", s: readTotal }).catch(() => {}); tmPaint(); }
-function tmResume() { if (!rdBook || tmRemain <= 0) return; tmRunning = true; tmPaint(); tmTickOn(); }
-function tmToggle() { if (tmRunning) tmPause(); else if (tmRemain > 0) tmResume(); else tmStartSession(); }
-function tmEnd() { tmRunning = false; clearInterval(tmInt); kvPut({ k: "read_total", s: readTotal }).catch(() => {}); tmPaint(); showRecap(); }
+function tmTick() { if (!tmRunning) return; tmRemain--; readTotal++; if (++tmFlush >= 15) { tmFlush = 0; kvPut({ k: "read_total", s: readTotal }).catch(() => {}); } tmPaint(); if (tmRemain <= 0) tmFinish(); }
+function tmPause() { tmRunning = false; clearInterval(tmInt); kvPut({ k: "read_total", s: readTotal }).catch(() => {}); tmPaint(); sessCardRender(); }
+function tmResume() { if (!rdBook || tmRemain <= 0) return; tmRunning = true; tmPaint(); tmTickOn(); sessCardRender(); }
+function tmToggle() { if (tmRunning) tmPause(); else if (tmRemain > 0 && sess && rdBook) tmResume(); }
+function tmFinish() { tmRunning = false; clearInterval(tmInt); kvPut({ k: "read_total", s: readTotal }).catch(() => {}); tmRemain = 0; tmPaint(); showRecap(); sessCardRender(); }
 function showRecap() {
   const s = sess || { pages: new Set(), books: new Set(), stuck: 0, gist: 0, learned: 0 };
   let box = $("rd_recap"); if (!box) { box = document.createElement("div"); box.id = "rd_recap"; document.body.appendChild(box); }
@@ -3670,6 +3712,7 @@ loadKnown();
 ckLoad();
 cvLoad();
 loadBlacklist();
+timerLoad().then(() => { if (typeof sessCardRender === "function") sessCardRender(); });
 
 // ---- Claude vision OCR (default PDF reader) + per-PDF cache ----
 const OCR_PROMPT = "You are an OCR + tokenizer for ONE page of a Japanese graded reader. Read the page in natural Japanese reading order (vertical text runs top-to-bottom, columns right-to-left). Return ONLY a JSON object \u2014 no markdown, no code fences, no commentary \u2014 with exactly these keys:\n"
