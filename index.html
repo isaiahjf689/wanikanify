@@ -744,6 +744,9 @@
     <div class="msg" id="wk_status">Checking cache…</div>
     <button id="wk_refresh">Refresh from WaniKani</button>
     <div class="msg" id="wk_rmsg"></div>
+    <div class="row" style="margin-top:10px"><button id="wk_export" style="flex:1">⬇ Back up WK data</button><button id="wk_import" style="flex:1">⬆ Restore backup</button></div>
+    <input id="wk_impfile" type="file" accept=".json,.wkbak" hidden>
+    <div class="msg" id="wk_bakmsg">Save a one-file backup of your WaniKani data, then restore it on any device — no token, no WaniKani API calls. Once cached (or restored), the app never calls WaniKani again until you tap Refresh, so you can clear your token below.</div>
     <button id="wk_kanjidl" style="margin-top:10px">Export my learned kanji &rarr; Anki deck</button>
     <div class="row" id="wk_kdl" hidden><button class="big" id="wk_ksave">Save .apkg</button><button class="big grey" id="wk_kshare" hidden>Open in Anki&hellip;</button></div>
     <div class="msg" id="wk_kmsg">One-time deck of every kanji you've learned (Guru+) in WaniKani, so Anki holds them too. Import it once; after that your colpkg export carries them and the app's known words stay the single source of truth.</div>
@@ -3982,6 +3985,30 @@ $("wk_refresh").onclick = async () => {
     msg("wk_rmsg", `Updated · ${subs.length} items and your progress.`);
   } catch (err) { console.error(err); msg("wk_rmsg", "Refresh failed: " + esc(err.message), true); }
   $("wk_refresh").disabled = false;
+};
+$("wk_export").onclick = async () => {
+  try {
+    const a = await kvGet("wk_subs"); if (!a || !a.subs || !a.subs.length) return msg("wk_bakmsg", "Nothing cached yet — connect once (or restore a backup) first.", true);
+    const p = await kvGet("wk_prog");
+    const blob = new Blob([JSON.stringify({ v: 1, ts: a.ts || Date.now(), subs: a.subs, prog: (p && p.rows) || [] })], { type: "application/json" });
+    const a2 = document.createElement("a"); a2.href = URL.createObjectURL(blob); a2.download = "wanikani-data.wkbak"; document.body.append(a2); a2.click(); a2.remove(); setTimeout(() => URL.revokeObjectURL(a2.href), 60000);
+    msg("wk_bakmsg", `Backed up ${a.subs.length} items${(p && p.rows) ? " + your progress" : ""}. Keep this file — restore it on any device with no token.`);
+  } catch (e) { msg("wk_bakmsg", "Backup failed: " + esc(e.message), true); }
+};
+$("wk_import").onclick = () => $("wk_impfile").click();
+$("wk_impfile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    msg("wk_bakmsg", "Restoring…");
+    const d = JSON.parse(await f.text());
+    if (!d.subs || !d.subs.length) throw new Error("not a WaniKani backup file");
+    await kvPut({ k: "wk_subs", subs: d.subs, ts: d.ts || Date.now() });
+    if (d.prog && d.prog.length) await kvPut({ k: "wk_prog", rows: d.prog, ts: Date.now() });
+    idx = indexWK(d.subs); if (d.prog && d.prog.length) wkProg = new Map(d.prog);
+    update(); cUpdate(); if (typeof c5Update === "function") c5Update();
+    msg("wk_bakmsg", `Restored ${d.subs.length} WaniKani items — no token or API needed.`); wkStatus();
+  } catch (err) { msg("wk_bakmsg", "Couldn't read that backup: " + esc(err.message), true); }
+  e.target.value = "";
 };
 bootWK();
 loadKnown();
