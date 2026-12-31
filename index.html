@@ -3851,33 +3851,38 @@ $("ak_autofile").onchange = async e => {
       if (w < 0) w = 0; if (r < 0) r = fl.length > 1 ? 1 : 0;
       plan[mid] = { w, r, t };
     }
-    // "Seen" = a card you've actually studied: it left the New queue (type>0) or was answered (reps>0).
-    const all = rows(db, "SELECT n.mid, n.flds, MAX(c.reps), MAX(c.type) FROM notes n LEFT JOIN cards c ON c.nid = n.id GROUP BY n.id");
+    // map each deck id -> its TOP-LEVEL deck name (so subdecks collapse into the deck you see in Anki)
+    const deckTop = {};
+    try {
+      if (isNewSchema(db)) { for (const [id, nm] of rows(db, "SELECT id, name FROM decks")) deckTop[id] = String(nm).split(/\x1f|::/)[0]; }
+      else { const dj = JSON.parse(rows(db, "SELECT decks FROM col")[0][0]); for (const d of Object.values(dj)) deckTop[d.id] = String(d.name).split(/\x1f|::/)[0]; }
+    } catch (_) {}
+    // "Studied" = a card that left the New queue (type>0) or was answered (reps>0).
+    const cards = rows(db, "SELECT c.did, n.mid, n.flds FROM cards c JOIN notes n ON n.id = c.nid WHERE c.type > 0 OR c.reps > 0");
     db.close();
-    const notes = all.filter(n => (n[2] > 0 || n[3] > 0));
-    const counts = {}; for (const n of notes) counts[n[0]] = (counts[n[0]] || 0) + 1;
-    _akData = { notes, plan, notetypes };
-    const mids = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-    $("ak_ntlist").innerHTML = mids.map(mid => {
-      const nm = (notetypes[mid] || {}).name || "(unknown)", script = AK_SCRIPT_RE.test(nm);
-      return `<label class="ak-ck"><input type="checkbox" data-mid="${mid}"${script ? "" : " checked"}> <span class="ak-nm">${esc(nm)}</span><span class="ak-cnt">${counts[mid]} studied</span></label>`;
+    const counts = {}; for (const [did] of cards) { const dn = deckTop[did] || "(unknown deck)"; counts[dn] = (counts[dn] || 0) + 1; }
+    _akData = { cards, plan, notetypes, deckTop };
+    const names = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+    $("ak_ntlist").innerHTML = names.map(dn => {
+      const script = AK_SCRIPT_RE.test(dn);
+      return `<label class="ak-ck"><input type="checkbox" data-deck="${esc(dn)}"${script ? "" : " checked"}> <span class="ak-nm">${esc(dn)}</span><span class="ak-cnt">${counts[dn]} studied</span></label>`;
     }).join("");
     $("ak_pick").hidden = false;
-    msg("ak_automsg", `${notes.length} studied cards across ${mids.length} decks. Pick which count as known, then Import selected.`);
+    msg("ak_automsg", `${cards.length} studied cards across ${names.length} deck${names.length === 1 ? "" : "s"}. Pick which count as known, then Import selected.`);
   } catch (err) { console.error(err); msg("ak_automsg", "Couldn't read that file: " + esc(err.message), true); }
   e.target.value = "";
 };
 $("ak_doimport").onclick = async () => {
   if (!_akData) return;
-  const sel = new Set([...$("ak_ntlist").querySelectorAll("input:checked")].map(c => c.dataset.mid));
+  const sel = new Set([...$("ak_ntlist").querySelectorAll("input:checked")].map(c => c.dataset.deck));
   if (!sel.size) return msg("ak_automsg", "Tick at least one deck to count.", true);
-  const { notes, plan, notetypes } = _akData;
+  const { cards, plan, notetypes, deckTop } = _akData;
   knownWords = new Set(); knownPairs = new Map(); knownKind = new Map();   // every import fully replaces — Anki is the source of truth
   const typeOf = s => String(s || "").replace(/<[^>]*>/g, " ").replace(/&[a-z]+;/gi, " ").trim().toLowerCase();
   let nV = 0, nK = 0, nR = 0, nRD = 0;
   const kanjiSeen = new Set();
-  for (const [mid, flds] of notes) {
-    if (!sel.has(String(mid))) continue;
+  for (const [did, mid, flds] of cards) {
+    if (!sel.has(deckTop[did] || "(unknown deck)")) continue;
     const p = plan[mid]; if (!p) continue;
     const F = String(flds).split("\x1f");
     let kind = "vocab";
