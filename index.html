@@ -460,7 +460,16 @@
   @keyframes charmSwing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
   #drawer{position:fixed;top:0;left:0;bottom:0;width:82%;max-width:320px;z-index:60;background:var(--card);box-shadow:3px 0 26px rgba(0,0,0,.22);transform:translateX(-102%);transition:transform .36s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;padding:16px 12px;overflow-y:auto;gap:2px}
   body.menu-open #drawer{transform:translateX(0)}
-  .drawer-top{display:flex;flex-direction:column;gap:2px;padding:8px 12px 14px;font-size:21px;font-weight:800;color:var(--voc);letter-spacing:.5px}
+  .drawer-head{margin:-16px -12px 12px;border-radius:0 0 18px 18px;overflow:hidden;background:var(--card)}
+  .dh-sky{position:relative;height:100px;overflow:hidden;background:linear-gradient(180deg,#4f9fe3 0%,#71b8ee 52%,#a9d9f6 100%);display:flex;align-items:center;justify-content:center}
+  .dh-sky .cloud{position:absolute}
+  .dh-sky .dc1{top:16px;left:55%;animation:drift 34s linear infinite}
+  .dh-sky .dc2{top:48px;left:10%;transform:scale(.68);animation:drift 46s linear infinite;animation-delay:-20s}
+  .dh-sky .dc3{top:8px;left:86%;transform:scale(1.02);animation:drift 56s linear infinite;animation-delay:-34s}
+  .dh-torii{height:56px;position:relative;z-index:1;filter:drop-shadow(0 2px 0 #a7311e) drop-shadow(0 5px 5px rgba(0,0,0,.22))}
+  .dh-charm{position:absolute;top:0;right:24px;z-index:1;transform-origin:top center;animation:charmSwing 3.6s ease-in-out infinite;filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))}
+  .dh-charm svg line{stroke:#6b5a3a}
+  .drawer-top{display:flex;flex-direction:column;gap:2px;padding:2px 12px 12px;font-size:21px;font-weight:800;color:var(--voc);letter-spacing:.5px}
   .drawer-top .jp{font-size:11px;font-weight:600;letter-spacing:3px;color:var(--mut)}
   .navitem{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;background:transparent;border:none;border-radius:13px;padding:12px 14px;cursor:pointer;box-shadow:none;color:var(--fg);opacity:0;transform:translateX(-14px)}
   .navitem b{font-size:16px;font-weight:700}
@@ -488,7 +497,11 @@
   #scrim{position:fixed;inset:0;z-index:50;background:rgba(18,14,28,.46);opacity:0;pointer-events:none;transition:opacity .3s}
   body.menu-open #scrim{opacity:1;pointer-events:auto}
   body.menu-open{overflow:hidden}
-  @media (prefers-reduced-motion:reduce){#charm{animation:none}.cloud{animation:none}.navitem{animation:none!important;opacity:1;transform:none}}
+  .setcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px 16px;margin:13px 0;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .setcard>h3{margin:0 0 10px;font-size:15px;font-weight:800;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .setcard>h3 .sc-ico{font-size:18px;line-height:1}
+  .setcard.setdanger{border-color:#f0c9c0;background:color-mix(in srgb,#e5493b 5%,var(--card))}
+  @media (prefers-reduced-motion:reduce){#charm,.dh-charm{animation:none}.cloud{animation:none}.navitem{animation:none!important;opacity:1;transform:none}}
 </style>
 <header id="hdr">
   <div id="sky" aria-hidden="true"><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div></div>
@@ -511,7 +524,28 @@
   </div>
 </header>
 <nav id="drawer" aria-label="Navigation">
-  <div class="drawer-top"><span class="jp">メニュー</span>Wanikanki</div>
+  <div class="drawer-head">
+    <div class="dh-sky" aria-hidden="true">
+      <div class="cloud dc1"></div><div class="cloud dc2"></div><div class="cloud dc3"></div>
+      <svg class="dh-torii" viewBox="0 0 220 172" height="56" role="img" aria-label="Wanikanki"><g fill="#e5493b"><path d="M6 34 q104 -26 208 0 l0 20 q-104 -22 -208 0 z"/><path d="M90 54 h40 v16 h-40 z"/><rect x="28" y="74" width="164" height="16" rx="2"/><rect x="46" y="34" width="22" height="134" rx="2"/><rect x="152" y="34" width="22" height="134" rx="2"/></g></svg>
+      <div class="dh-charm" aria-hidden="true">
+        <svg viewBox="0 0 48 118" width="26" height="64">
+          <line x1="24" y1="0" x2="24" y2="44" stroke="#ffe08a" stroke-width="2.5"/>
+          <circle cx="24" cy="46" r="3.5" fill="#ffd23c" stroke="#e0a500" stroke-width="1"/>
+          <g>
+            <path d="M24 52 C15 52 9 96 9 102 C9 111 39 111 39 102 C39 96 33 52 24 52 Z" fill="#fffdf8" stroke="#d9cfc0" stroke-width="1.5"/>
+            <rect x="13" y="94" width="22" height="15" rx="2.5" fill="#3a3a3a"/>
+            <circle cx="18.5" cy="80" r="2.3" fill="#3a3a3a"/>
+            <circle cx="29.5" cy="80" r="2.3" fill="#3a3a3a"/>
+            <ellipse cx="14" cy="85" rx="2.6" ry="1.7" fill="#ffb3c1"/>
+            <ellipse cx="34" cy="85" rx="2.6" ry="1.7" fill="#ffb3c1"/>
+            <path d="M20.5 85 Q24 88.5 27.5 85" fill="none" stroke="#3a3a3a" stroke-width="1.5" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <div class="drawer-top"><span class="jp">メニュー</span>Wanikanki</div>
+  </div>
   <button class="navitem" data-mode="library"><b>Library</b><small>Your readers</small></button>
   <button class="navitem" data-mode="breakdown"><b>Search</b><small>Look up &amp; mine vocab</small></button>
   <button class="navitem" data-mode="batches"><b>Batches</b><small>Queue vocab for breakdown</small></button>
@@ -736,39 +770,47 @@
 
   <section class="step" id="s7" hidden>
     <h2>⚙️ Settings</h2>
-    <h3>WaniKani</h3>
-    <div class="msg">Your WaniKani data lives entirely on this device — the app never calls the WaniKani API. Restore from a backup file to load it, or back it up to carry it to another device.</div>
-    <div class="msg" id="wk_status">Checking…</div>
-    <div class="row" style="margin-top:10px"><button id="wk_export" style="flex:1">⬇ Back up WK data</button><button id="wk_import" style="flex:1">⬆ Restore backup</button></div>
-    <input id="wk_impfile" type="file" accept=".json,.wkbak" hidden>
-    <div class="msg" id="wk_bakmsg">Save a one-file backup of your WaniKani data, then restore it on any device — no token, no WaniKani API calls. (Tip: drop the file next to the app as <code>wanikani-data.wkbak</code> and it loads automatically on first open.)</div>
-    <button id="wk_kanjidl" style="margin-top:10px">Export my learned kanji &rarr; Anki deck</button>
-    <div class="row" id="wk_kdl" hidden><button class="big" id="wk_ksave">Save .apkg</button><button class="big grey" id="wk_kshare" hidden>Open in Anki&hellip;</button></div>
-    <div class="msg" id="wk_kmsg">One-time deck of every kanji you've learned (Guru+) in WaniKani, so Anki holds them too. Import it once; after that your colpkg export carries them and the app's known words stay the single source of truth.</div>
-    <h3 style="margin-top:22px">Claude OCR (reading PDFs)</h3>
-    <div class="msg">PDFs are read with Claude vision OCR by default — it handles image-only readers and strips furigana. Your key is stored only on this device and is sent only to Anthropic's API. Results are cached per PDF, so you pay once per reader. No key? It falls back to the PDF text layer.</div>
-    <input id="ocr_key" type="password" placeholder="Anthropic API key (sk-ant-…)" style="width:100%;box-sizing:border-box">
-    <div class="row">Model <input id="ocr_model_in" placeholder="claude-haiku-5-5" style="flex:1"></div>
-    <button id="ocr_save">Save key &amp; model</button>
-    <div class="msg" id="ocr_msg"></div>
 
-    <h3 style="margin-top:22px">Study timer</h3>
-    <div class="msg">A fixed reading session that starts when you open a book and counts down; when it ends you get a recap. The <b>Stuck</b> button in the reader opens a short box to work out a confusing structure — it still counts toward the session, and logs a note when the box ends.</div>
-    <div class="row">Session length <input id="set_session" type="number" min="1" max="180" value="25" style="width:72px"> min</div>
-    <div class="row">"Stuck" box length <input id="set_stuck" type="number" min="1" max="60" value="5" style="width:72px"> min</div>
-    <button id="set_timersave">Save timer settings</button>
-    <div class="msg" id="set_timermsg"></div>
-    <div class="msg" style="margin-top:6px">Total time read: <b id="set_total">0m</b></div>
+    <div class="setcard">
+      <h3><span class="sc-ico">🐊</span>WaniKani</h3>
+      <div class="msg" style="margin-top:0">Your WaniKani data lives entirely on this device — the app never calls the WaniKani API. Restore from a backup file to load it, or back it up to carry it to another device.</div>
+      <div class="msg" id="wk_status">Checking…</div>
+      <div class="row" style="margin-top:10px"><button id="wk_export" style="flex:1">⬇ Back up WK data</button><button id="wk_import" style="flex:1">⬆ Restore backup</button></div>
+      <input id="wk_impfile" type="file" accept=".json,.wkbak" hidden>
+      <div class="msg" id="wk_bakmsg">Save a one-file backup of your WaniKani data, then restore it on any device — no token, no WaniKani API calls. (Tip: drop the file next to the app as <code>wanikani-data.wkbak</code> and it loads automatically on first open.)</div>
+      <button id="wk_kanjidl" style="margin-top:10px">Export my learned kanji &rarr; Anki deck</button>
+      <div class="row" id="wk_kdl" hidden><button class="big" id="wk_ksave">Save .apkg</button><button class="big grey" id="wk_kshare" hidden>Open in Anki&hellip;</button></div>
+      <div class="msg" id="wk_kmsg">One-time deck of every kanji you've learned (Guru+) in WaniKani, so Anki holds them too. Import it once; after that your colpkg export carries them and the app's known words stay the single source of truth.</div>
+    </div>
 
-    <h3 style="margin-top:22px">Blacklist</h3>
-    <div class="msg">Words here are removed from PDF parse results and never shown again — good for names, OCR junk, or words you never want to mine. Tap 🚫 on any parsed word to add it here.</div>
-    <div class="row"><b id="bl_count">0 blacklisted</b></div>
-    <textarea id="bl_input" rows="2" placeholder="Add words to blacklist — one per line or comma-separated"></textarea>
-    <button id="bl_add">Add to blacklist</button>
-    <div class="row"><input id="bl_search" placeholder="Search blacklist…" style="flex:1"><button id="bl_clear">Clear all</button></div>
-    <div id="bl_list" class="kwlist"></div>
+    <div class="setcard">
+      <h3><span class="sc-ico">📖</span>Claude OCR&nbsp;<span style="font-weight:600;color:var(--mut);font-size:12px">· reading PDFs</span></h3>
+      <div class="msg" style="margin-top:0">PDFs are read with Claude vision OCR by default — it handles image-only readers and strips furigana. Your key is stored only on this device and is sent only to Anthropic's API. Results are cached per PDF, so you pay once per reader. No key? It falls back to the PDF text layer.</div>
+      <input id="ocr_key" type="password" placeholder="Anthropic API key (sk-ant-…)" style="width:100%;box-sizing:border-box">
+      <div class="row">Model <input id="ocr_model_in" placeholder="claude-haiku-5-5" style="flex:1"></div>
+      <button id="ocr_save">Save key &amp; model</button>
+      <div class="msg" id="ocr_msg"></div>
+    </div>
 
+    <div class="setcard">
+      <h3><span class="sc-ico">⏱️</span>Study timer</h3>
+      <div class="msg" style="margin-top:0">A fixed reading session that starts when you open a book and counts down; when it ends you get a recap. The <b>Stuck</b> button in the reader opens a short box to work out a confusing structure — it still counts toward the session, and logs a note when the box ends.</div>
+      <div class="row">Session length <input id="set_session" type="number" min="1" max="180" value="25" style="width:72px"> min</div>
+      <div class="row">"Stuck" box length <input id="set_stuck" type="number" min="1" max="60" value="5" style="width:72px"> min</div>
+      <button id="set_timersave">Save timer settings</button>
+      <div class="msg" id="set_timermsg"></div>
+      <div class="msg" style="margin-top:6px">Total time read: <b id="set_total">0m</b></div>
+    </div>
 
+    <div class="setcard">
+      <h3><span class="sc-ico">🚫</span>Blacklist</h3>
+      <div class="msg" style="margin-top:0">Words here are removed from PDF parse results and never shown again — good for names, OCR junk, or words you never want to mine. Tap 🚫 on any parsed word to add it here.</div>
+      <div class="row"><b id="bl_count">0 blacklisted</b></div>
+      <textarea id="bl_input" rows="2" placeholder="Add words to blacklist — one per line or comma-separated"></textarea>
+      <button id="bl_add">Add to blacklist</button>
+      <div class="row"><input id="bl_search" placeholder="Search blacklist…" style="flex:1"><button id="bl_clear">Clear all</button></div>
+      <div id="bl_list" class="kwlist"></div>
+    </div>
   </section>
 
   <section class="step" id="s8" hidden>
@@ -789,32 +831,43 @@
     </style>
     <h2 id="kw_title">Vocabulary</h2>
     <div id="kwp_add" hidden>
-      <div class="msg" style="margin-top:0">Upload your Anki deck (.apkg / .colpkg). Each upload fully replaces your known list with the vocab and kanji you've actually studied, plus the radicals inside those kanji — Anki stays the source of truth.</div>
-      <label class="pick" id="ak_apick"><span id="ak_apickTxt">Choose a .colpkg / .apkg</span><input id="ak_autofile" type="file" accept=".apkg,.colpkg"></label>
-      <div class="msg" id="ak_automsg"></div>
-      <div id="ak_pick" hidden>
-        <div class="msg2">Tick the decks whose studied cards should count as known. Kana/script decks (katakana, hiragana) are unticked by default — they're not vocab.</div>
-        <div id="ak_ntlist"></div>
-        <button id="ak_doimport" style="margin-top:8px">Import selected</button>
+      <div class="setcard">
+        <h3><span class="sc-ico">📥</span>Import from Anki</h3>
+        <div class="msg" style="margin-top:0">Upload your Anki deck (.apkg / .colpkg). Each upload fully replaces your known list with the vocab, kanji, and radicals you've actually studied — Anki stays the source of truth. (A radical counts only if your deck has a card for it.)</div>
+        <label class="pick" id="ak_apick"><span id="ak_apickTxt">Choose a .colpkg / .apkg</span><input id="ak_autofile" type="file" accept=".apkg,.colpkg"></label>
+        <div class="msg" id="ak_automsg"></div>
+        <div id="ak_pick" hidden>
+          <div class="msg2">Tick the decks whose studied cards should count as known. Kana/script decks (katakana, hiragana) are unticked by default — they're not vocab.</div>
+          <div id="ak_ntlist"></div>
+          <button id="ak_doimport" style="margin-top:8px">Import selected</button>
+        </div>
+        <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mut)">Advanced — pick the fields myself instead</summary>
+        <div class="msg" style="margin-top:8px">Upload a deck, then pick its <b>reading</b> field and <b>written-form</b> field.</div>
+        <label class="pick" id="ak_pick2"><span id="ak_pick2Txt">Choose an Anki deck (.apkg / .colpkg)</span><input id="ak_file2" type="file" accept=".apkg,.colpkg"></label>
+        <div class="msg" id="ak_msg2"></div>
+        <div id="ak_opts" hidden>
+          <div class="row">Note type <select id="ak_nt" style="flex:1"></select></div>
+          <div class="row">Only cards tagged <select id="ak_tag" style="flex:1"></select></div>
+          <div id="ak_fields"></div>
+          <label class="seenrow"><input type="checkbox" id="ak_seen" checked> Only words I've studied (skip new / unseen cards)</label>
+          <div class="msg" id="ak_match"></div>
+          <button id="ak_import" hidden>Add these cards to known words</button>
+        </div>
+        </details>
       </div>
-      <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mut)">Advanced — pick the fields myself instead</summary>
-      <div class="msg" style="margin-top:8px">Upload a deck, then pick its <b>reading</b> field and <b>written-form</b> field.</div>
-      <label class="pick" id="ak_pick2"><span id="ak_pick2Txt">Choose an Anki deck (.apkg / .colpkg)</span><input id="ak_file2" type="file" accept=".apkg,.colpkg"></label>
-      <div class="msg" id="ak_msg2"></div>
-      <div id="ak_opts" hidden>
-        <div class="row">Note type <select id="ak_nt" style="flex:1"></select></div>
-        <div class="row">Only cards tagged <select id="ak_tag" style="flex:1"></select></div>
-        <div id="ak_fields"></div>
-        <label class="seenrow"><input type="checkbox" id="ak_seen" checked> Only words I've studied (skip new / unseen cards)</label>
-        <div class="msg" id="ak_match"></div>
-        <button id="ak_import" hidden>Add these cards to known words</button>
+
+      <div class="setcard">
+        <h3><span class="sc-ico">✏️</span>Add words manually</h3>
+        <textarea id="kw_input" rows="3" placeholder="One per line. Plain word (猫), or a reading for homophones: 暖かい[あたたかい]. Commas OK." style="margin-top:0"></textarea>
+        <button id="kw_add">Add words</button>
+        <div class="msg" id="kw_msg"></div>
       </div>
-      </details>
-      <h3 style="margin-top:18px">Add words manually</h3>
-      <textarea id="kw_input" rows="3" placeholder="One per line. Plain word (猫), or a reading for homophones: 暖かい[あたたかい]. Commas OK."></textarea>
-      <button id="kw_add">Add words</button>
-      <div class="msg" id="kw_msg"></div>
-      <div class="row" style="margin-top:10px"><button id="kw_clear">Clear all known words</button></div>
+
+      <div class="setcard setdanger">
+        <h3><span class="sc-ico">🗑️</span>Reset</h3>
+        <div class="msg" style="margin-top:0">Wipes every known word, reading pair, and radical. Re-import your deck to rebuild.</div>
+        <button id="kw_clear">Clear all known words</button>
+      </div>
     </div>
     <div id="kwp_list">
       <div class="row" style="margin:4px 0 10px"><input id="kw_search" placeholder="Search words or readings…" style="flex:1"></div>
@@ -1860,6 +1913,9 @@ let bdSet = [], bdRes = [], bdOut = null, bdBuilt = null, wkProg = null;
 const c5Update = () => { const ok = !!idx; $("c5_body").hidden = !ok; $("c5_wait").hidden = ok; };
 const srsName = st => st >= 9 ? "Burned" : st >= 8 ? "Enlightened" : st >= 7 ? "Master" : st >= 5 ? "Guru" : st >= 1 ? "Apprentice" : "Lesson";
 const known = s => { const p = s && s.id && wkProg && wkProg.get(s.id); return !!(p && (p.passed || p.stage >= 5)); };
+// A breakdown item is "known" ONLY if it's in the user's list with the SAME kind —
+// so the kanji/word 口 never marks the radical 口 known (or vice-versa).
+const knownAs = (s, kind) => { const c = s && s.chars; if (!c) return false; const k = knownKind.get(c); return kind === "vocab" ? (knownWords.has(c) && k !== "radical") : k === kind; };
 
 async function ensureProgress() { if (!wkProg) wkProg = new Map(); return wkProg; }
 
@@ -1997,7 +2053,7 @@ function freqSpellMeta(v) {
 function wkRow(s, type, i) {
   const col = type === "radical" ? "b" : type === "kanji" ? "k" : "v";
   const ch = s.chars ? esc(s.chars) : (s.img ? `<img class="rimg" src="${esc(s.img)}">` : "?");
-  const kn = !!(s.chars && knownWords.has(s.chars));
+  const kn = knownAs(s, type);
   const badge = kn ? `<span class="knownbadge">known</span>` : "";
   return `<div class="bdi c-${col}"><label class="bdihdr"><input type="checkbox" data-t="${type}" data-i="${i}" ${kn ? "" : "checked"}><span class="ch">${ch}</span><b>${esc(s.meanings.slice(0, 2).join(", "))}</b>${badge}</label><details><summary>info</summary><div class="wkb">${subjectInfoHTML(s, type)}</div></details></div>`;
 }
@@ -2034,7 +2090,7 @@ $("c5_break").onclick = async () => {
   renderKanjiList();
   renderVocabList();
   $("c5_out").hidden = false; $("c5_dl").hidden = true; bdBuilt = null;
-  const kn = [...bdOut.radical, ...bdOut.kanji, ...bdOut.vocab.map(v => v.wk).filter(Boolean)].filter(s => s && s.chars && knownWords.has(s.chars)).length;
+  const kn = bdOut.radical.filter(s => knownAs(s, "radical")).length + bdOut.kanji.filter(s => knownAs(s, "kanji")).length + bdOut.vocab.map(v => v.wk).filter(Boolean).filter(s => knownAs(s, "vocab")).length;
   msg("c5_bmsg", `${bdOut.radical.length} radicals \u00b7 ${bdOut.kanji.length + bdOut.unknown.length} kanji (${bdOut.unknown.length} not in WK) \u00b7 ${bdOut.vocab.length} vocab \u2014 ${kn} already learned.`);
   $("c5_break").disabled = false;
 };
@@ -2754,8 +2810,8 @@ function renderParsed() {
     let mean = wk ? wk.meanings.slice(0, 2).join(", ") : (w.meaning || "");
     if (w.form && w.forms) { const f = w.forms.find(x => x.kanji === w.form); if (f && f.gloss) mean = f.gloss; }
     else if (w.form && fwk) mean = fwk.meanings.slice(0, 2).join(", ");
-    const formKnown = w.form && knownWords.has(w.form);
-    const kn = knownWords.has(w.word) || formKnown;
+    const formKnown = w.form && knownWords.has(w.form) && knownKind.get(w.form) !== "radical";
+    const kn = (knownWords.has(w.word) && knownKind.get(w.word) !== "radical") || formKnown;
     const untick = kn || w.boilerOnly;
     const badge = kn ? `<span class="kmark">\u2713 known</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
     const tdk = w.boilerOnly ? `<span class="tdk">Tadoku?</span>` : "";
@@ -3722,7 +3778,7 @@ $("kw_add").onclick = async () => {
   const { pairs, singles } = parseKnownInput($("kw_input").value);
   if (!pairs.length && !singles.length) return msg("kw_msg", "No valid words found to add.", true);
   let n = 0, np = 0;
-  const addWritten = w => { if (!knownWords.has(w)) { knownWords.add(w); n++; } };
+  const addWritten = w => { if (!knownWords.has(w)) { knownWords.add(w); if (!knownKind.has(w)) knownKind.set(w, "vocab"); n++; } };
   const addP = (r, w) => { const had = knownPairs.get(r); if (!(had && had.has(w))) { addPair(r, w); np++; } };
   for (const w of singles) { addWritten(w); if (isKana(w)) addP(w, w); }       // kana word pairs to itself
   for (const [r, w] of pairs) { addWritten(w); addP(r, w); }                    // explicit reading pair
