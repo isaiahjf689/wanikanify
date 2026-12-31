@@ -3897,12 +3897,8 @@ $("ak_doimport").onclick = async () => {
     addPair(reading, written);
     for (const c of written) if (isKanjiCh(c)) kanjiSeen.add(c);
   }
-  if (idx && idx.kanji) {
-    for (const c of kanjiSeen) { const k = idx.kanji.get(c); if (!k) continue; for (const rid of (k.parts || [])) { const r = idx.byId.get(rid); if (r && r.chars && !knownWords.has(r.chars)) { knownWords.add(r.chars); knownKind.set(r.chars, "radical"); nRD++; } } }
-  }
   await saveKnown(); kwRender();
-  let m = `Known list set to <b>${nV}</b> vocab \u00b7 <b>${nK}</b> kanji \u00b7 <b>${nR + nRD}</b> radicals${nRD ? ` (${nRD} from your kanji)` : ""} \u2014 from ${sel.size} deck${sel.size === 1 ? "" : "s"}.`;
-  if (!idx) m += " Add your WaniKani data to also pull the radicals out of every kanji you know.";
+  let m = `Known list set to <b>${nV}</b> vocab \u00b7 <b>${nK}</b> kanji \u00b7 <b>${nR}</b> radicals \u2014 from ${sel.size} deck${sel.size === 1 ? "" : "s"}.`;
   msg("ak_automsg", m);
 };
 // ---- Blacklist: words removed from parse results, stored in IndexedDB ----
