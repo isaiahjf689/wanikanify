@@ -2150,7 +2150,8 @@ async function baRender() {
     return `<div class="ba-dcard ${src}"><div class="ba-dtop"><span class="ba-dname">${icon} ${title}</span><span class="ba-dcount">${total ? pool.length + " to go \u00b7 " + done + " done" : ""}</span></div>`
       + (total ? `<div class="ba-dbar"><i style="width:${pct}%"></i></div>` : "")
       + `<div class="ba-dnext">${nextTxt}</div>`
-      + (next.length ? `<button class="ba-dgo" data-src="${src}">\u25b6 Load next ${size}</button>` : "");
+      + (next.length ? `<button class="ba-dgo" data-src="${src}">\u25b6 Load next ${size}</button>` : "")
+      + `</div>`;
   };
   let html = `<div class="ba-sec">Ready-made batches</div>`;
   html += dcard("kaishi", "\ud83d\udfe2", "Kaishi common words", kPool, kTotal, kDone, _defNext.kaishi, kSize);
