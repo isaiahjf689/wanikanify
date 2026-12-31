@@ -3607,17 +3607,20 @@ let knownWords = new Set();
 // Reading -> Set of written forms, from the two-field Anki import (reading + kanji/written).
 // Enables exact (reading, written) matching for imported decks.
 let knownPairs = new Map();
+let knownKind = new Map();   // written form -> "vocab"|"kanji"|"radical" (authoritative, set at import)
 function addPair(reading, written) { if (!reading || !written) return; (knownPairs.get(reading) || knownPairs.set(reading, new Set()).get(reading)).add(written); }
 function pairsToArr() { const a = []; for (const [r, set] of knownPairs) for (const w of set) a.push(r + "\t" + w); return a; }
 function pairCount() { let n = 0; for (const set of knownPairs.values()) n += set.size; return n; }
 async function loadKnown() {
   try { const r = await kvGet("known"); knownWords = new Set((r && r.words) || []); } catch (e) {}
   try { const p = await kvGet("known_pairs"); knownPairs = new Map(); for (const s of ((p && p.pairs) || [])) { const i = s.indexOf("\t"); if (i > 0) addPair(s.slice(0, i), s.slice(i + 1)); } } catch (e) {}
+  try { const k = await kvGet("known_kind"); knownKind = new Map((k && k.kinds) || []); } catch (e) {}
   if (typeof kwRender === "function") kwRender();
 }
 async function saveKnown() {
   try { await kvPut({ k: "known", words: [...knownWords] }); } catch (e) {}
   try { await kvPut({ k: "known_pairs", pairs: pairsToArr() }); } catch (e) {}
+  try { await kvPut({ k: "known_kind", kinds: [...knownKind] }); } catch (e) {}
 }
 
 const cleanWord = s => String(s || "")
@@ -3636,6 +3639,7 @@ function radByChar() {
 // Bucket a known entry. Vocab = a word (multi-char, kana, or has a reading pair).
 // Single CJK char -> kanji if WaniKani teaches it as a kanji, else radical if it's a WK radical.
 function classifyKnown(w, written) {
+  if (knownKind.has(w)) return knownKind.get(w);
   if (written.has(w) || w.length > 1) return "vocab";
   if (idx && idx.kanji && idx.kanji.has(w)) return "kanji";
   if (radByChar().has(w)) return "radical";
@@ -3687,7 +3691,7 @@ function kwRender() {
       + `<div class="kr-info"><div class="kr-mean">${esc(mean || key)}</div>${rd ? `<div class="kr-rd">${esc(rd)}</div>` : ""}</div>`
       + `<button class="kr-x" data-w="${esc(w)}" aria-label="remove">✕</button></div>`;
   }).join("") + (arr.length > cap ? `<div class="none">…and ${arr.length - cap} more — search to narrow</div>` : "") + (!arr.length ? `<div class="none">${q ? "No matches." : "Nothing here yet."}</div>` : "");
-  el.querySelectorAll("button[data-w]").forEach(b => b.onclick = async () => { const w = b.dataset.w; knownWords.delete(w); for (const [r, s] of knownPairs) { if (s.delete(w) && !s.size) knownPairs.delete(r); } await saveKnown(); kwRender(); });
+  el.querySelectorAll("button[data-w]").forEach(b => b.onclick = async () => { const w = b.dataset.w; knownWords.delete(w); knownKind.delete(w); for (const [r, s] of knownPairs) { if (s.delete(w) && !s.size) knownPairs.delete(r); } await saveKnown(); kwRender(); });
 }
 (function () { const s = document.getElementById("kw_search"); if (s) s.oninput = kwRender; })();
 const isKana = s => /^[\u3040-\u30ffー]+$/.test(s);
@@ -3725,7 +3729,7 @@ $("kw_add").onclick = async () => {
   msg("kw_msg", `Added ${n} word${n === 1 ? "" : "s"}${np ? ` + ${np} reading pair${np === 1 ? "" : "s"}` : ""}.`);
 };
 $("kw_search").oninput = () => kwRender();
-$("kw_clear").onclick = async () => { if ((knownWords.size || pairCount()) && confirm("Clear ALL known words and reading pairs?")) { knownWords = new Set(); knownPairs = new Map(); await saveKnown(); kwRender(); } };
+$("kw_clear").onclick = async () => { if ((knownWords.size || pairCount()) && confirm("Clear ALL known words and reading pairs?")) { knownWords = new Set(); knownPairs = new Map(); knownKind = new Map(); await saveKnown(); kwRender(); } };
 
 // --- Anki import (reuses openCollection / rows / isNewSchema / sqlReady) ---
 let _ankiGroups = null;
@@ -3868,7 +3872,7 @@ $("ak_doimport").onclick = async () => {
   const sel = new Set([...$("ak_ntlist").querySelectorAll("input:checked")].map(c => c.dataset.mid));
   if (!sel.size) return msg("ak_automsg", "Tick at least one deck to count.", true);
   const { notes, plan, notetypes } = _akData;
-  knownWords = new Set(); knownPairs = new Map();   // every import fully replaces — Anki is the source of truth
+  knownWords = new Set(); knownPairs = new Map(); knownKind = new Map();   // every import fully replaces — Anki is the source of truth
   const typeOf = s => String(s || "").replace(/<[^>]*>/g, " ").replace(/&[a-z]+;/gi, " ").trim().toLowerCase();
   let nV = 0, nK = 0, nR = 0, nRD = 0;
   const kanjiSeen = new Set();
@@ -3880,15 +3884,15 @@ $("ak_doimport").onclick = async () => {
     if (p.t >= 0) { const tv = typeOf(F[p.t]); if (/rad/.test(tv)) kind = "radical"; else if (/kan/.test(tv)) kind = "kanji"; }
     const written = cleanWord(F[p.w] || "").replace(/\s+/g, "");
     if (!isWordy(written)) continue;
-    if (kind === "radical") { if (!knownWords.has(written)) { knownWords.add(written); nR++; } continue; }
-    if (kind === "kanji") { if (!knownWords.has(written)) { knownWords.add(written); nK++; } for (const c of written) if (isKanjiCh(c)) kanjiSeen.add(c); continue; }
+    if (kind === "radical") { if (!knownWords.has(written)) { knownWords.add(written); knownKind.set(written, "radical"); nR++; } continue; }
+    if (kind === "kanji") { if (!knownWords.has(written)) { knownWords.add(written); knownKind.set(written, "kanji"); nK++; } for (const c of written) if (isKanjiCh(c)) kanjiSeen.add(c); continue; }
     const reading = kataToHira(cleanWord(F[p.r] || "").replace(/\s+/g, "") || written);
-    if (!knownWords.has(written)) { knownWords.add(written); nV++; }
+    if (!knownWords.has(written)) { knownWords.add(written); knownKind.set(written, "vocab"); nV++; }
     addPair(reading, written);
     for (const c of written) if (isKanjiCh(c)) kanjiSeen.add(c);
   }
   if (idx && idx.kanji) {
-    for (const c of kanjiSeen) { const k = idx.kanji.get(c); if (!k) continue; for (const rid of (k.parts || [])) { const r = idx.byId.get(rid); if (r && r.chars && !knownWords.has(r.chars)) { knownWords.add(r.chars); nRD++; } } }
+    for (const c of kanjiSeen) { const k = idx.kanji.get(c); if (!k) continue; for (const rid of (k.parts || [])) { const r = idx.byId.get(rid); if (r && r.chars && !knownWords.has(r.chars)) { knownWords.add(r.chars); knownKind.set(r.chars, "radical"); nRD++; } } }
   }
   await saveKnown(); kwRender();
   let m = `Known list set to <b>${nV}</b> vocab \u00b7 <b>${nK}</b> kanji \u00b7 <b>${nR + nRD}</b> radicals${nRD ? ` (${nRD} from your kanji)` : ""} \u2014 from ${sel.size} deck${sel.size === 1 ? "" : "s"}.`;
