@@ -907,7 +907,8 @@
     <div class="ba-prog" id="ba_prog"></div>
     <button class="big" id="ba_next">▶ Load next batch</button>
     <details class="lib-opts"><summary>➕ Create batches from a list</summary>
-      <div class="msg2">Paste vocab — one per line, or comma/space separated (Anki exports work; the first column is used). Great for cutting Kaishi into chunks.</div>
+      <label class="pick" id="ba_dpick" style="margin:2px 0 8px"><span id="ba_dpickTxt">📥 Upload an Anki deck (.apkg / .colpkg)</span><input id="ba_dfile" type="file" accept=".apkg,.colpkg"></label>
+      <div class="msg2">Upload a vocab deck (e.g. Kaishi) to pull every word in order — or paste vocab below (one per line, or comma/space separated; Anki text exports work, first column used).</div>
       <textarea id="ba_in" placeholder="食べる&#10;飲む&#10;学校&#10;…"></textarea>
       <div class="row">Chunk size <input id="ba_size" type="number" min="1" max="100" value="10" style="width:66px"> · Name <input id="ba_name" type="search" placeholder="Kaishi" style="flex:1"></div>
       <button id="ba_create">Create batches</button>
@@ -2123,7 +2124,46 @@ async function baRender() {
   }).join("");
   box.querySelectorAll("[data-load]").forEach(b => b.onclick = () => batchLoadInto(b.dataset.load));
 }
+async function deckWords(f) {
+  const SQL = await sqlReady;
+  const files = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: fi => /^collection\.anki2/i.test(fi.name) });
+  const { db } = openCollection(files, SQL);
+  try { db.run("DROP TABLE IF EXISTS sqlite_stat1; DROP TABLE IF EXISTS sqlite_stat4;"); } catch (_) {}
+  const notetypes = {};
+  if (isNewSchema(db)) {
+    for (const [id] of rows(db, "SELECT id, name FROM notetypes")) notetypes[id] = { fields: [] };
+    for (const [ntid, ord, nm] of rows(db, "SELECT ntid, ord, name FROM fields ORDER BY ntid, ord")) if (notetypes[ntid]) notetypes[ntid].fields[ord] = nm;
+  } else {
+    for (const m of Object.values(JSON.parse(rows(db, "SELECT models FROM col")[0][0]))) notetypes[m.id] = { fields: m.flds.sort((a, b) => a.ord - b.ord).map(x => x.name) };
+  }
+  const wf = {};
+  for (const [mid, nt] of Object.entries(notetypes)) { const fl = nt.fields || []; let w = akGuess(fl, AK_RE_W), r = akGuess(fl, AK_RE_R); if (w < 0) w = 0; if (r < 0) r = fl.length > 1 ? 1 : 0; wf[mid] = { w, r }; }
+  const notes = rows(db, "SELECT mid, flds FROM notes ORDER BY id");
+  db.close();
+  const out = [], seen = new Set();
+  for (const [mid, flds] of notes) {
+    const p = wf[mid] || { w: 0, r: 1 }, fa = String(flds).split("\x1f");
+    let word = cleanWord(fa[p.w] || ""); if (!isWordy(word)) word = cleanWord(fa[p.r] || "");
+    if (!isWordy(word) || seen.has(word)) continue;
+    seen.add(word); out.push(word);
+  }
+  return out;
+}
 (function () {
+  const dp = $("ba_dfile"); if (dp) dp.onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    $("ba_dpickTxt").textContent = f.name; $("ba_dpick").classList.add("ok");
+    msg("ba_cmsg", "Reading deck\u2026");
+    try {
+      const words = await deckWords(f);
+      if (!words.length) { msg("ba_cmsg", "No vocab found in that deck.", true); return; }
+      $("ba_in").value = words.join("\n");
+      if (!$("ba_name").value.trim()) $("ba_name").value = (f.name.replace(/\.(apkg|colpkg)$/i, "").replace(/\s*[\(\[].*$/, "").trim().slice(0, 24) || "Kaishi");
+      const size = Math.max(1, Math.min(100, +$("ba_size").value || 10));
+      msg("ba_cmsg", "Found " + words.length + " words \u2014 \u2248" + Math.ceil(words.length / size) + " batches of " + size + ". Check the name & size, then Create batches.");
+    } catch (err) { console.error(err); msg("ba_cmsg", "Couldn't read that deck: " + ((err && err.message) || err), true); }
+    e.target.value = "";
+  };
   const c = $("ba_create"); if (c) c.onclick = async () => {
     const words = parseWordList($("ba_in").value);
     if (!words.length) { msg("ba_cmsg", "Paste some words first."); return; }
