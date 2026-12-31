@@ -514,6 +514,7 @@
   <div class="drawer-top"><span class="jp">メニュー</span>Wanikanki</div>
   <button class="navitem" data-mode="library"><b>Library</b><small>Your readers</small></button>
   <button class="navitem" data-mode="breakdown"><b>Search</b><small>Look up &amp; mine vocab</small></button>
+  <button class="navitem" data-mode="batches"><b>Batches</b><small>Queue vocab for breakdown</small></button>
   <button class="navitem" data-mode="drills" hidden><b>Drills</b><small>Conjugation flashcards</small></button>
   <button class="navitem" data-mode="trains" hidden><b>Trains</b><small>Dolly-parse a sentence</small></button>
   <button class="navitem" data-mode="notes"><b>Notes</b><small>Gist · Stuck · Learned</small></button>
@@ -655,6 +656,7 @@
       <h3 class="cards">Your vocab set (<span id="c5_count">0</span>) <a id="c5_clear" class="rvall" hidden>clear</a></h3>
       <div id="c5_set"></div>
       <button class="big" id="c5_break" disabled>Break it down</button>
+      <div class="row" id="c5_batchrow" hidden><button class="grey" id="c5_batch" style="flex:1">📦 Save set as a batch (for later)</button></div>
       <div class="msg" id="c5_bmsg"></div>
       <div id="c5_out" hidden>
         <div class="msg">Stuff you've already learned (Guru+) is unticked — re-tick anything you want to include.</div>
@@ -878,6 +880,41 @@
     <div class="note">Everything you log while reading. Tag each as <b>Stuck</b> (prioritize), <b>Gist</b> (wait for Dolly to reach it), or <b>Learned</b> (done). Tap a state to change it, add a comment, or jump back to the page.</div>
     <div class="ll-filters" id="ll_filters"></div>
     <div id="ll_list"></div>
+  </section>
+
+  <section class="step" id="s11" hidden>
+    <style>
+      #s11 textarea{width:100%;box-sizing:border-box;min-height:90px;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:15px;background:#fafafa;color:var(--fg);resize:vertical}
+      #s11 .ba-prog{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:4px 0 10px}
+      #s11 .ba-prog .bar{height:8px;border-radius:999px;background:#eee;overflow:hidden;margin-top:8px}
+      #s11 .ba-prog .bar>i{display:block;height:100%;background:var(--voc)}
+      #s11 .ba-prog .lab{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+      #s11 .ba-filters{display:flex;gap:7px;margin:12px 0 4px;flex-wrap:wrap}
+      #s11 .baf{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:700;box-shadow:none;cursor:pointer}
+      #s11 .baf.on{background:var(--voc);color:#fff;border-color:var(--voc)}
+      #s11 .ba-row{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 13px;background:var(--card);margin-bottom:8px}
+      #s11 .ba-row.done{opacity:.6}
+      #s11 .ba-main{flex:1;min-width:0}
+      #s11 .ba-nm{font-weight:700;font-size:15px}
+      #s11 .ba-sub{font-size:12.5px;color:var(--mut);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #s11 .ba-load{background:var(--voc);color:#fff;border:0;border-radius:9px;padding:9px 16px;font-weight:700;box-shadow:none;cursor:pointer;white-space:nowrap}
+      #s11 .ba-row.done .ba-load{background:#eee;color:var(--mut)}
+      #s11 .ba-badge{color:#4a9e5c;font-size:12px;font-weight:700;white-space:nowrap}
+      #s11 .ba-empty{color:var(--mut);font-size:14px;padding:10px 2px}
+    </style>
+    <h2>📦 Batches</h2>
+    <div class="note">Split vocab into fixed chunks and run them through the breakdown one at a time. <b>Load</b> drops a batch into the breakdown ready to build &amp; download — then it's marked done (kept, never deleted).</div>
+    <div class="ba-prog" id="ba_prog"></div>
+    <button class="big" id="ba_next">▶ Load next batch</button>
+    <details class="lib-opts"><summary>➕ Create batches from a list</summary>
+      <div class="msg2">Paste vocab — one per line, or comma/space separated (Anki exports work; the first column is used). Great for cutting Kaishi into chunks.</div>
+      <textarea id="ba_in" placeholder="食べる&#10;飲む&#10;学校&#10;…"></textarea>
+      <div class="row">Chunk size <input id="ba_size" type="number" min="1" max="100" value="10" style="width:66px"> · Name <input id="ba_name" type="search" placeholder="Kaishi" style="flex:1"></div>
+      <button id="ba_create">Create batches</button>
+      <div class="msg" id="ba_cmsg"></div>
+    </details>
+    <div class="ba-filters" id="ba_filters"></div>
+    <div id="ba_list"></div>
   </section>
 </main>
 <div id="drills" hidden>
@@ -1627,9 +1664,9 @@ function setMode(m) {
   document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
   document.body.classList.remove("menu-open");
   const known = m.indexOf("known") === 0; // known-add / known-vocab / known-kanji / known-radical
-  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings", trains = m === "trains", notes = m === "notes";
+  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings", trains = m === "trains", notes = m === "notes", batchmode = m === "batches";
   $("s1").hidden = !enhance; $("s3").hidden = !enhance;
-  $("s4").hidden = !create; $("s5").hidden = !breakdown; $("s6").hidden = !library; $("s7").hidden = !settings; $("s8").hidden = !known; $("s9").hidden = !trains; $("s10").hidden = !notes;
+  $("s4").hidden = !create; $("s5").hidden = !breakdown; $("s6").hidden = !library; $("s7").hidden = !settings; $("s8").hidden = !known; $("s9").hidden = !trains; $("s10").hidden = !notes; $("s11").hidden = !batchmode;
   if (trains && typeof trInit === "function") trInit();
   if (create) $("s4").querySelector(".num").textContent = "2";
   if (breakdown) $("s5").querySelector(".num").textContent = "2";
@@ -1640,6 +1677,7 @@ function setMode(m) {
   if (library && typeof libRender === "function") libRender();
   if (library && typeof sessCardRender === "function") sessCardRender();
   if (notes && typeof llRender === "function") llRender();
+  if (batchmode && typeof baRender === "function") baRender();
   if (settings && typeof timerSettingsRender === "function") timerSettingsRender();
   if (known) { kwView = m; if (typeof kwRender === "function") kwRender(); }
   if (settings && typeof blRender === "function") blRender();
@@ -1854,6 +1892,7 @@ function renderSet() {
   $("c5_set").querySelectorAll(".rm").forEach(b => b.onclick = () => { bdSet.splice(+b.dataset.i, 1); renderSet(); });
   $("c5_break").disabled = !bdSet.length;
   const cl = $("c5_clear"); if (cl) cl.hidden = !bdSet.length;
+  const br = $("c5_batchrow"); if (br) br.hidden = !bdSet.length;
   $("c5_out").hidden = true; bdBuilt = null; $("c5_dl").hidden = true;
 }
 function clearSet() { bdSet = []; bdOut = null; bdBuilt = null; renderSet(); }
@@ -2035,7 +2074,79 @@ $("c5_build").onclick = async () => {
   } catch (err) { console.error(err); msg("c5_m", "Build failed: " + esc(err.message), true); }
   $("c5_build").disabled = false;
 };
-$("c5_save").onclick = () => { if (!bdBuilt) return; const a = document.createElement("a"); a.href = URL.createObjectURL(bdBuilt); a.download = bdBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); clearSet(); msg("c5_bmsg", "Deck downloaded \u2014 vocab set cleared."); };
+$("c5_save").onclick = () => { if (!bdBuilt) return; const a = document.createElement("a"); a.href = URL.createObjectURL(bdBuilt); a.download = bdBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); let done = ""; if (activeBatchId && typeof batchMarkDone === "function") { batchMarkDone(activeBatchId); done = " Batch marked done."; activeBatchId = null; } clearSet(); msg("c5_bmsg", "Deck downloaded \u2014 vocab set cleared." + done); };
+
+/* ---------- Batches ---------- */
+let batches = null, activeBatchId = null, baFilter = "new";
+async function baLoad() { if (batches) return batches; try { const o = await kvGet("batches"); batches = (o && o.v) || []; } catch (_) { batches = []; } return batches; }
+async function baSave() { try { await kvPut({ k: "batches", v: batches }); } catch (_) {} }
+function baNewId(i) { return "b" + Date.now() + "_" + (i || 0) + Math.random().toString(36).slice(2, 4); }
+function parseWordList(t) { let lines = (t || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean); if (lines.length <= 1) lines = (t || "").split(/[,\u3001\u3000\s]+/).map(s => s.trim()).filter(Boolean); return lines.map(l => l.split("\t")[0].trim()).filter(Boolean); }
+async function baAdd(name, words) { await baLoad(); batches.push({ id: baNewId(batches.length), name: name || "Batch", words, status: "new", created: Date.now(), doneAt: null }); await baSave(); }
+async function batchMarkDone(id) { await baLoad(); const b = batches.find(x => x.id === id); if (b) { b.status = "done"; b.doneAt = Date.now(); await baSave(); if (typeof baRender === "function") baRender(); } }
+async function resolveBatchWords(words) {
+  const out = [];
+  for (const w of words) {
+    if (w && typeof w === "object" && w.word) { out.push(w); continue; }
+    const t = (typeof w === "string" ? w : "").trim(); if (!t) continue;
+    try {
+      let x = (await jotoba(t)).map(mapWord).filter(y => y.word).sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0))[0];
+      if (!x && /^[\u4e00-\u9fff々]$/.test(t)) { const kr = await kanjiResult(t); if (kr && kr.meaning) x = kr; }
+      out.push(x ? { word: x.word, reading: x.reading, meaning: x.meaning, form: x.form || "", freq: x.freq, common: x.common, uk: x.uk } : { word: t, reading: "", meaning: "" });
+    } catch (_) { out.push({ word: t, reading: "", meaning: "" }); }
+  }
+  return out;
+}
+async function batchLoadInto(id) {
+  await baLoad(); const b = batches.find(x => x.id === id); if (!b) return;
+  activeBatchId = id; setMode("breakdown");
+  msg("c5_bmsg", "Loading \u201c" + b.name + "\u201d\u2026 resolving " + b.words.length + " words.");
+  const words = await resolveBatchWords(b.words);
+  bdSet = words; renderSet();
+  msg("c5_bmsg", "Loaded " + bdSet.length + " from \u201c" + b.name + "\u201d. Breaking down\u2026");
+  if ($("c5_break")) $("c5_break").click();
+}
+async function baRender() {
+  await baLoad();
+  const total = batches.length, ndone = batches.filter(b => b.status === "done").length, pct = total ? Math.round(ndone / total * 100) : 0;
+  const prog = $("ba_prog"); if (prog) prog.innerHTML = total ? `<div class="lab"><span>${ndone} of ${total} done</span><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>` : `<div class="lab"><span>No batches yet \u2014 create some below</span></div>`;
+  const counts = { new: total - ndone, done: ndone, all: total };
+  const fb = $("ba_filters"); if (fb) { fb.innerHTML = [["new", "To do"], ["done", "Done"], ["all", "All"]].map(([k, t]) => `<button class="baf${baFilter === k ? " on" : ""}" data-f="${k}">${t} ${counts[k] || 0}</button>`).join(""); fb.querySelectorAll(".baf").forEach(b => b.onclick = () => { baFilter = b.dataset.f; baRender(); }); }
+  const nx = $("ba_next"); if (nx) nx.disabled = !counts.new;
+  const box = $("ba_list"); if (!box) return;
+  const list = batches.filter(b => baFilter === "all" || (baFilter === "done" ? b.status === "done" : b.status !== "done"));
+  if (!list.length) { box.innerHTML = `<div class="ba-empty">${total ? "Nothing in this filter." : "Create batches above, or hit \u201cSave set as a batch\u201d in Search."}</div>`; return; }
+  box.innerHTML = list.map(b => {
+    const first = b.words.slice(0, 4).map(w => (typeof w === "object" ? w.word : w)).join("\u3001");
+    const done = b.status === "done";
+    return `<div class="ba-row${done ? " done" : ""}"><div class="ba-main"><div class="ba-nm">${esc(b.name)}</div><div class="ba-sub">${b.words.length} words \u00b7 ${esc(first)}${b.words.length > 4 ? "\u2026" : ""}</div></div>${done ? `<span class="ba-badge">\u2713 done</span>` : ""}<button class="ba-load" data-load="${b.id}">${done ? "Redo" : "Load"}</button></div>`;
+  }).join("");
+  box.querySelectorAll("[data-load]").forEach(b => b.onclick = () => batchLoadInto(b.dataset.load));
+}
+(function () {
+  const c = $("ba_create"); if (c) c.onclick = async () => {
+    const words = parseWordList($("ba_in").value);
+    if (!words.length) { msg("ba_cmsg", "Paste some words first."); return; }
+    const size = Math.max(1, Math.min(100, +$("ba_size").value || 10));
+    const nm = ($("ba_name").value || "Batch").trim() || "Batch";
+    await baLoad();
+    const start = batches.filter(b => b.name.indexOf(nm + " #") === 0).length;
+    let made = 0;
+    for (let i = 0; i < words.length; i += size) { batches.push({ id: baNewId(made), name: nm + " #" + (start + made + 1), words: words.slice(i, i + size), status: "new", created: Date.now() + made, doneAt: null }); made++; }
+    await baSave();
+    $("ba_in").value = ""; msg("ba_cmsg", "Created " + made + " batch" + (made === 1 ? "" : "es") + " from " + words.length + " words.");
+    baRender();
+  };
+  const n = $("ba_next"); if (n) n.onclick = async () => { await baLoad(); const b = batches.find(x => x.status !== "done"); if (b) batchLoadInto(b.id); };
+  const sb = $("c5_batch"); if (sb) sb.onclick = async () => {
+    if (!bdSet.length) return;
+    await baLoad();
+    const nm = prompt("Name this batch:", "Batch #" + (batches.length + 1));
+    if (nm === null) return;
+    await baAdd((nm.trim() || "Batch"), bdSet.map(x => ({ word: x.word, reading: x.reading, meaning: x.meaning, form: x.form || "", freq: x.freq, common: x.common, uk: x.uk })));
+    clearSet(); msg("c5_bmsg", "Saved as a batch \u2014 find it in the Batches tab.");
+  };
+})();
 $("c5_share").onclick = () => navigator.share({ files: [bdBuilt] }).then(() => { clearSet(); msg("c5_bmsg", "Sent to Anki \u2014 vocab set cleared."); }).catch(() => {});
 
 // ---- Custom cards for kanji WaniKani doesn't teach: pick radicals + write a mnemonic ----
