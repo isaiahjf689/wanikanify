@@ -864,7 +864,10 @@
       #s10 .ll-meta{display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap}
       #s10 .ll-jump{background:#f3eaff;color:var(--voc);border:1px solid #e3d3ff;box-shadow:none;font-size:12.5px;font-weight:700;padding:4px 11px;border-radius:999px;cursor:pointer}
       #s10 .ll-date{font-size:12px;color:var(--mut)}
-      #s10 .ll-cmtbtn,#s10 .ll-del{background:none;border:none;color:var(--mut);box-shadow:none;font-size:13px;cursor:pointer;padding:2px 6px}
+      #s10 .ll-mini{background:none;border:none;color:var(--mut);box-shadow:none;font-size:13px;cursor:pointer;padding:2px 6px}
+      #s10 .ll-edit{margin-top:8px}
+      #s10 .ll-edit textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:15px;background:#fafafa;color:var(--fg);min-height:60px;resize:vertical}
+      #s10 .ll-savebtn{background:var(--voc);color:#fff;border:0;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:700;margin-top:6px;cursor:pointer}
       #s10 .ll-spacer{margin-left:auto}
       #s10 .ll-cmt{margin-top:8px}
       #s10 .ll-cmt textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:14px;background:#fafafa;color:var(--fg);min-height:52px;resize:vertical}
@@ -3116,6 +3119,8 @@ async function learnDel(id) { await learnLoad(); learnLog = learnLog.filter(e =>
 function llMeta(e) { return e.book ? esc(e.book) + (e.page ? " \u00b7 p" + e.page : "") : "General note"; }
 function llBadge(e) { const s = llStateInfo(e.state); return `<span class="rl-badge" style="background:${s.c}">${s.t}</span>`; }
 function llStateButtons(cur) { return LL_STATES.map(s => `<button class="rl-sb" data-s="${s.k}" style="${s.k === cur ? `background:${s.c};color:#17130f;border-color:${s.c}` : ""}">${s.t}</button>`).join(""); }
+function llCopyFallback(t, cb) { const a = document.createElement("textarea"); a.value = t; a.style.position = "fixed"; a.style.top = "-999px"; document.body.appendChild(a); a.focus(); a.select(); try { document.execCommand("copy"); } catch (e) {} document.body.removeChild(a); if (cb) cb(); }
+function llCopyText(t, btn) { const flash = () => { if (btn) { const o = btn.textContent; btn.textContent = "Copied \u2713"; setTimeout(() => { btn.textContent = o; }, 1200); } }; try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(flash, () => llCopyFallback(t, flash)); return; } } catch (e) {} llCopyFallback(t, flash); }
 
 // ---- Reader "Log" tab ----
 function rlRenderStates() { const box = $("rl_states"); if (box) { box.innerHTML = llStateButtons(rlState); box.querySelectorAll(".rl-sb").forEach(b => b.onclick = () => { rlState = b.dataset.s; rlRenderStates(); }); } }
@@ -3149,12 +3154,15 @@ async function llRender() {
     const s = llStateInfo(e.state);
     const states = LL_STATES.map(st => `<button class="ll-sb" data-set="${e.id}:${st.k}" style="${st.k === (e.state || "learned") ? `background:${st.c};color:#fff;border-color:${st.c}` : ""}">${st.t}</button>`).join("");
     const cmt = e.comment ? `<div class="ll-cmt-show">${esc(e.comment)}</div>` : "";
-    return `<div class="ll-row" style="border-left-color:${s.c}"><div class="ll-txt">${esc(e.text)}</div><div class="ll-states">${states}</div>${cmt}<div class="ll-meta">${e.bookId ? `<button class="ll-jump" data-go="${e.id}">${llMeta(e)}</button>` : `<span style="font-size:12.5px;color:var(--mut)">${llMeta(e)}</span>`}<span class="ll-date">${new Date(e.ts).toLocaleDateString()}</span><span class="ll-spacer"></span><button class="ll-cmtbtn" data-cmt="${e.id}">\uD83D\uDCAC ${e.comment ? "Edit" : "Comment"}</button><button class="ll-del" data-del="${e.id}">\uD83D\uDDD1</button></div><div class="ll-cmt" id="llc_${e.id}" hidden><textarea placeholder="Your comment\u2026">${esc(e.comment || "")}</textarea><button class="rl-add" data-savecmt="${e.id}" style="width:auto;margin-top:6px;padding:7px 14px">Save comment</button></div></div>`;
+    return `<div class="ll-row" style="border-left-color:${s.c}"><div class="ll-txt">${esc(e.text)}</div><div class="ll-states">${states}</div>${cmt}<div class="ll-meta">${e.bookId ? `<button class="ll-jump" data-go="${e.id}">${llMeta(e)}</button>` : `<span style="font-size:12.5px;color:var(--mut)">${llMeta(e)}</span>`}<span class="ll-date">${new Date(e.ts).toLocaleDateString()}</span><span class="ll-spacer"></span><button class="ll-mini" data-copy="${e.id}">\uD83D\uDCCB Copy</button><button class="ll-mini" data-edit="${e.id}">\u270F\uFE0F Edit</button><button class="ll-mini" data-cmt="${e.id}">\uD83D\uDCAC ${e.comment ? "Comment \u2713" : "Comment"}</button><button class="ll-mini ll-del" data-del="${e.id}">\uD83D\uDDD1</button></div><div class="ll-edit" id="lle_${e.id}" hidden><textarea>${esc(e.text)}</textarea><button class="ll-savebtn" data-savetext="${e.id}">Save note</button></div><div class="ll-cmt" id="llc_${e.id}" hidden><textarea placeholder="Your comment\u2026">${esc(e.comment || "")}</textarea><button class="ll-savebtn" data-savecmt="${e.id}">Save comment</button></div></div>`;
   }).join("");
   box.querySelectorAll(".ll-sb").forEach(b => b.onclick = async () => { const [id, st] = b.dataset.set.split(":"); await learnPatch(id, { state: st }); llRender(); });
   box.querySelectorAll(".ll-del").forEach(b => b.onclick = async () => { await learnDel(b.dataset.del); llRender(); });
   box.querySelectorAll(".ll-jump").forEach(b => b.onclick = async () => { const e = learnLog.find(x => x.id === b.dataset.go); if (e && e.bookId) { try { await openReader(e.bookId); if (e.page) { rdPage = e.page; renderPage(); } } catch (_) {} } });
-  box.querySelectorAll(".ll-cmtbtn").forEach(b => b.onclick = () => { const p = $("llc_" + b.dataset.cmt); if (p) p.hidden = !p.hidden; });
+  box.querySelectorAll("[data-cmt]").forEach(b => b.onclick = () => { const p = $("llc_" + b.dataset.cmt); if (p) p.hidden = !p.hidden; });
+  box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { const p = $("lle_" + b.dataset.edit); if (p) p.hidden = !p.hidden; });
+  box.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => { const e = learnLog.find(x => x.id === b.dataset.copy); if (e) llCopyText(e.text + (e.comment ? "\n\n" + e.comment : ""), b); });
+  box.querySelectorAll("[data-savetext]").forEach(b => b.onclick = async () => { const ta = b.parentElement.querySelector("textarea"); const v = ta.value.trim(); if (v) { await learnPatch(b.dataset.savetext, { text: v }); llRender(); } });
   box.querySelectorAll("[data-savecmt]").forEach(b => b.onclick = async () => { const ta = b.parentElement.querySelector("textarea"); await learnPatch(b.dataset.savecmt, { comment: ta.value.trim() }); llRender(); });
 }
 
