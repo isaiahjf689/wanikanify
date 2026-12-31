@@ -289,6 +289,32 @@
   #rd_notepanel .rl-item .rl-m { color:#a79e8c; font-size:11px; margin-top:3px; }
   #rd_notepanel .rl-item .rl-x { flex:none; background:none; border:none; color:#a79e8c; box-shadow:none; padding:0 2px; font-size:14px; cursor:pointer; }
   #rd_notepanel .rl-none { color:#a79e8c; font-size:12px; }
+  #rd_notepanel .rl-states { display:flex; gap:6px; margin:8px 0 2px; flex-wrap:wrap; }
+  #rd_notepanel .rl-sb, #sk_states .rl-sb { border:1px solid #4a4030; background:#241f1a; color:#c9c0b0; border-radius:999px; padding:4px 12px; font-size:12.5px; font-weight:700; box-shadow:none; cursor:pointer; }
+  #rd_notepanel .rl-item .rl-badge, #sk_states .rl-sb { }
+  .rl-badge { display:inline-block; padding:1px 7px; border-radius:6px; font-size:10.5px; font-weight:700; color:#fff; margin-right:6px; vertical-align:middle; }
+  .rd-timer { flex:none; background:#2c2620; color:#f0c674; border:1px solid #4a4030; border-radius:999px; padding:3px 10px; font-size:13px; font-weight:700; box-shadow:none; cursor:pointer; font-variant-numeric:tabular-nums; }
+  .rd-timer.paused { opacity:.5; }
+  .rd-timer.low { color:#e8896b; border-color:#7a3b2a; }
+  #rd_stuckbox, #rd_recap { position:fixed; inset:0; z-index:150; background:rgba(0,0,0,.72); display:flex; align-items:center; justify-content:center; padding:20px; }
+  #rd_stuckbox[hidden], #rd_recap[hidden] { display:none; }
+  #rd_stuckbox .sk-card, #rd_recap .rc-card { background:#17130f; border:1px solid #4a4030; border-radius:18px; padding:22px 20px; width:100%; max-width:380px; color:#f3ece0; text-align:center; }
+  #rd_stuckbox .sk-label { font-size:15px; color:#c9c0b0; font-weight:700; }
+  #rd_stuckbox .sk-time { font-size:58px; font-weight:800; letter-spacing:1px; margin:10px 0 4px; font-variant-numeric:tabular-nums; color:#f0c674; }
+  #rd_stuckbox .sk-time.low { color:#e8896b; }
+  #rd_stuckbox .sk-sub { font-size:12.5px; color:#a79e8c; margin-bottom:16px; }
+  #rd_stuckbox .sk-btns, #rd_recap .rc-btns { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  #rd_stuckbox .sk-b, #rd_recap .rc-b { background:#3a332a; color:#f3ece0; border:none; border-radius:10px; padding:11px 16px; font-size:15px; font-weight:700; box-shadow:none; cursor:pointer; }
+  #rd_stuckbox .sk-b.ok, #rd_recap .rc-b.ok { background:#b9893f; color:#17130f; }
+  #rd_stuckbox .sk-cancel { background:none; border:none; color:#a79e8c; box-shadow:none; margin-top:12px; font-size:13px; cursor:pointer; }
+  #rd_stuckbox textarea { width:100%; box-sizing:border-box; min-height:100px; background:#241f1a; color:#f3ece0; border:1px solid #332c24; border-radius:12px; padding:12px; font-size:16px; margin-top:6px; text-align:left; resize:vertical; }
+  #sk_states { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:8px 0 2px; }
+  #rd_stuckbox .sk-hint { color:#a79e8c; font-size:11px; margin:4px 2px 10px; min-height:12px; }
+  #rd_recap .rc-title { font-size:20px; font-weight:800; margin-bottom:4px; }
+  #rd_recap .rc-sub { color:#a79e8c; font-size:13px; margin-bottom:16px; }
+  #rd_recap .rc-stats { display:flex; justify-content:center; gap:16px; margin-bottom:18px; flex-wrap:wrap; }
+  #rd_recap .rc-stat b { display:block; font-size:24px; font-weight:800; }
+  #rd_recap .rc-stat span { font-size:11px; color:#a79e8c; text-transform:uppercase; letter-spacing:.4px; }
   #ll_list { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
   #ll_list .ll-row { border:1px solid var(--line); border-radius:12px; padding:11px 13px; background:var(--card); }
   #ll_list .ll-txt { font-size:15px; line-height:1.45; color:var(--fg); white-space:pre-wrap; }
@@ -475,6 +501,7 @@
   <button class="navitem" data-mode="breakdown"><b>Breakdown</b><small>Mine &amp; break down vocab</small></button>
   <button class="navitem" data-mode="drills"><b>Drills</b><small>Conjugation flashcards</small></button>
   <button class="navitem" data-mode="trains"><b>Trains</b><small>Dolly-parse a sentence</small></button>
+  <button class="navitem" data-mode="notes"><b>Notes</b><small>Gist · Stuck · Learned</small></button>
   <button class="navitem" data-mode="enhance"><b>Enhance</b><small>Add WK mnemonics to a deck</small></button>
   <button class="navitem" data-mode="create"><b>Create</b><small>New deck from words</small></button>
   <div class="navgroup">
@@ -638,7 +665,6 @@
     <label class="pick" id="lib_pick"><span id="lib_pickTxt">Add PDF books (pick several at once)</span><input id="lib_file" type="file" accept="application/pdf,.pdf" multiple></label>
     <label class="pick" id="lib_fpick"><span>…or add a whole folder of PDFs</span><input id="lib_folder" type="file" accept="application/pdf,.pdf" multiple webkitdirectory></label>
     <div class="msg" id="lib_msg">Books are stored on this device. With your Anthropic key set (Settings), each upload is OCR'd and mined so every book shows a coverage % and what you're missing. Set each book's level, tap a cover to read.</div>
-    <details class="planner" id="lib_learned"><summary>🧠 Things I've learned (<span id="ll_count">0</span>)</summary><div class="msg2">Notes you add while reading — from any page, any book. Tap one to jump back to that page.</div><div id="ll_list"></div></details>
     <div class="row"><button id="lib_export" class="grey" style="flex:1">⬇ Export library</button><button id="lib_import" class="grey" style="flex:1">⬆ Import library</button><input id="lib_impfile" type="file" accept="application/json,.json" hidden></div>
     <div id="lib_bulk" class="lib-bulk" hidden><span id="lib_bulkn"></span><select id="lib_bulklvl"></select><button id="lib_bulkapply">Set level</button><button id="lib_bulkclear" class="grey">Clear</button></div>
     <div class="row">Sort by <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option><option value="tofinish">Fewest words to 100%</option></select></div>
@@ -647,10 +673,14 @@
     <div id="lib_list"></div>
   </section>
   <div id="reader" hidden>
-    <div class="rd-top"><div class="rd-top1"><button id="rd_close" class="rd-x">✕</button><span id="rd_title"></span><span id="rd_ratebadge" hidden></span><span id="rd_page"></span></div><div class="rd-top2"><button id="rd_over" class="rd-tool">Pages</button><button id="rd_copy" class="rd-tool" title="Copy full transcript">Copy</button><button id="rd_note" class="rd-tool hero">Notes</button><button id="rd_tr" class="rd-tool">EN</button></div></div>
+    <div class="rd-top"><div class="rd-top1"><button id="rd_close" class="rd-x">✕</button><span id="rd_title"></span><span id="rd_ratebadge" hidden></span><button id="rd_timer" class="rd-timer" hidden>--:--</button><span id="rd_page"></span></div><div class="rd-top2"><button id="rd_over" class="rd-tool">Pages</button><button id="rd_stuck" class="rd-tool">Stuck</button><button id="rd_copy" class="rd-tool" title="Copy full transcript">Copy</button><button id="rd_note" class="rd-tool hero">Notes</button><button id="rd_tr" class="rd-tool">EN</button></div></div>
+    <div id="rd_stuckbox" hidden><div class="sk-card">
+      <div id="sk_phase1"><div class="sk-label">Work it out ⏳</div><div class="sk-time" id="sk_time">5:00</div><div class="sk-sub">Main timer keeps running. Box it — then move on.</div><div class="sk-btns"><button id="sk_got" class="sk-b ok">Figured it out</button><button id="sk_done" class="sk-b">Log it now</button></div><button id="sk_cancel" class="sk-cancel">Cancel</button></div>
+      <div id="sk_phase2" hidden><div class="sk-label" id="sk_ptitle">Time's up — jot it &amp; move on</div><textarea id="sk_text" placeholder="What was the grammar/structure? What's confusing — or what clicked?"></textarea><div class="sk-states" id="sk_states"></div><div class="sk-hint" id="sk_phint"></div><div class="sk-btns"><button id="sk_save" class="sk-b ok">Save &amp; move on</button></div></div>
+    </div></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div id="rd_trans" hidden></div>
-    <div id="rd_notepanel" hidden><div class="rn-head"><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button><button data-t="learned">Learned</button></div><button id="rn_full" class="rn-fullbtn">Expand</button></div><div id="rn_page"><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div><div id="rn_learned" hidden><textarea id="rl_input" placeholder="What did you learn here? Saved to your whole library…"></textarea><div class="rn-hint" id="rl_hint"></div><button id="rl_add" class="rl-add">Add to library</button><div id="rl_recent"></div></div></div>
+    <div id="rd_notepanel" hidden><div class="rn-head"><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button><button data-t="learned">Log</button></div><button id="rn_full" class="rn-fullbtn">Expand</button></div><div id="rn_page"><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div><div id="rn_learned" hidden><textarea id="rl_input" placeholder="Log a note for your whole library…"></textarea><div class="rl-states" id="rl_states"></div><div class="rn-hint" id="rl_hint"></div><button id="rl_add" class="rl-add">Add to notes</button><div id="rl_recent"></div></div></div>
     <div id="rd_overscrim" hidden></div>
     <div id="rd_overpanel"></div>
     <div id="rd_pagetext" hidden></div>
@@ -703,6 +733,14 @@
     <div class="row">Model <input id="ocr_model_in" placeholder="claude-haiku-5-5" style="flex:1"></div>
     <button id="ocr_save">Save key &amp; model</button>
     <div class="msg" id="ocr_msg"></div>
+
+    <h3 style="margin-top:22px">Study timer</h3>
+    <div class="msg">A fixed reading session that starts when you open a book and counts down; when it ends you get a recap. The <b>Stuck</b> button in the reader opens a short box to work out a confusing structure — it still counts toward the session, and logs a note when the box ends.</div>
+    <div class="row">Session length <input id="set_session" type="number" min="1" max="180" value="25" style="width:72px"> min</div>
+    <div class="row">"Stuck" box length <input id="set_stuck" type="number" min="1" max="60" value="5" style="width:72px"> min</div>
+    <button id="set_timersave">Save timer settings</button>
+    <div class="msg" id="set_timermsg"></div>
+    <div class="msg" style="margin-top:6px">Total time read: <b id="set_total">0m</b></div>
 
     <h3 style="margin-top:22px">Blacklist</h3>
     <div class="msg">Words here are removed from PDF parse results and never shown again — good for names, OCR junk, or words you never want to mine. Tap 🚫 on any parsed word to add it here.</div>
@@ -794,6 +832,31 @@
     <button id="tr_go" class="big">Build train</button>
     <div class="msg" id="tr_msg"></div>
     <div id="tr_out"></div>
+  </section>
+
+  <section class="step" id="s10" hidden>
+    <style>
+      #s10 .ll-filters{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 4px}
+      #s10 .llf{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:700;box-shadow:none;cursor:pointer}
+      #s10 .llf.on{background:var(--voc);color:#fff;border-color:var(--voc)}
+      #s10 .ll-row{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:11px 13px;background:var(--card);margin-bottom:9px}
+      #s10 .ll-txt{font-size:15px;line-height:1.45;color:var(--fg);white-space:pre-wrap}
+      #s10 .ll-states{display:flex;gap:6px;margin:9px 0 2px;flex-wrap:wrap}
+      #s10 .ll-sb{border:1px solid var(--line);background:#fff;color:var(--mut);border-radius:999px;padding:3px 11px;font-size:12px;font-weight:700;box-shadow:none;cursor:pointer}
+      #s10 .ll-meta{display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap}
+      #s10 .ll-jump{background:#f3eaff;color:var(--voc);border:1px solid #e3d3ff;box-shadow:none;font-size:12.5px;font-weight:700;padding:4px 11px;border-radius:999px;cursor:pointer}
+      #s10 .ll-date{font-size:12px;color:var(--mut)}
+      #s10 .ll-cmtbtn,#s10 .ll-del{background:none;border:none;color:var(--mut);box-shadow:none;font-size:13px;cursor:pointer;padding:2px 6px}
+      #s10 .ll-spacer{margin-left:auto}
+      #s10 .ll-cmt{margin-top:8px}
+      #s10 .ll-cmt textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:14px;background:#fafafa;color:var(--fg);min-height:52px;resize:vertical}
+      #s10 .ll-cmt-show{font-size:13.5px;color:var(--fg);background:#f6f6f6;border-radius:8px;padding:8px 10px;margin-top:7px;white-space:pre-wrap}
+      #s10 .ll-empty{color:var(--mut);font-size:14px;padding:12px 2px}
+    </style>
+    <h2>📝 Reading notes</h2>
+    <div class="note">Everything you log while reading. Tag each as <b>Stuck</b> (prioritize), <b>Gist</b> (wait for Dolly to reach it), or <b>Learned</b> (done). Tap a state to change it, add a comment, or jump back to the page.</div>
+    <div class="ll-filters" id="ll_filters"></div>
+    <div id="ll_list"></div>
   </section>
 </main>
 <div id="drills" hidden>
@@ -1543,9 +1606,9 @@ function setMode(m) {
   document.querySelectorAll(".navitem").forEach(t => t.classList.toggle("active", t.dataset.mode === m));
   document.body.classList.remove("menu-open");
   const known = m.indexOf("known") === 0; // known-add / known-vocab / known-kanji / known-radical
-  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings", trains = m === "trains";
+  const enhance = m === "enhance", create = m === "create", breakdown = m === "breakdown", library = m === "library", settings = m === "settings", trains = m === "trains", notes = m === "notes";
   $("s1").hidden = !enhance; $("s3").hidden = !enhance;
-  $("s4").hidden = !create; $("s5").hidden = !breakdown; $("s6").hidden = !library; $("s7").hidden = !settings; $("s8").hidden = !known; $("s9").hidden = !trains;
+  $("s4").hidden = !create; $("s5").hidden = !breakdown; $("s6").hidden = !library; $("s7").hidden = !settings; $("s8").hidden = !known; $("s9").hidden = !trains; $("s10").hidden = !notes;
   if (trains && typeof trInit === "function") trInit();
   if (create) $("s4").querySelector(".num").textContent = "2";
   if (breakdown) $("s5").querySelector(".num").textContent = "2";
@@ -1554,7 +1617,8 @@ function setMode(m) {
   if (gp) gp.classList.toggle("open", known); if (gs) gs.classList.toggle("open", known);
   cUpdate(); if (typeof c5Update === "function") c5Update();
   if (library && typeof libRender === "function") libRender();
-  if (library && typeof llRender === "function") llRender();
+  if (notes && typeof llRender === "function") llRender();
+  if (settings && typeof timerSettingsRender === "function") timerSettingsRender();
   if (known) { kwView = m; if (typeof kwRender === "function") kwRender(); }
   if (settings && typeof blRender === "function") blRender();
 }
@@ -3016,31 +3080,117 @@ $("rd_booknote").oninput = () => {
   }, 500);
 };
 
-/* ---------- Learnings log (library-wide) ---------- */
-let learnLog = null;
+/* ---------- Reading notes (library-wide, 3 states) ---------- */
+const LL_STATES = [{ k: "stuck", t: "Stuck", c: "#d9534f" }, { k: "gist", t: "Gist", c: "#d9a441" }, { k: "learned", t: "Learned", c: "#4a9e5c" }];
+function llStateInfo(k) { return LL_STATES.find(s => s.k === k) || LL_STATES[2]; }
+let learnLog = null, llFilter = "all", rlState = "learned", skState = "stuck";
 async function learnLoad() { if (learnLog) return learnLog; try { const o = await kvGet("learnings"); learnLog = (o && o.v) || []; } catch (_) { learnLog = []; } return learnLog; }
 async function learnSave() { try { await kvPut({ k: "learnings", v: learnLog }); } catch (_) {} }
-async function learnAdd(text) { await learnLoad(); const t = (text || "").trim(); if (!t) return; learnLog.unshift({ id: "l" + Date.now() + Math.random().toString(36).slice(2, 5), text: t, book: (rdBook && rdBook.name) || "", bookId: (rdBook && rdBook.id) || "", page: rdPage || null, ts: Date.now() }); await learnSave(); }
+async function learnAdd(text, state, comment) {
+  await learnLoad(); const t = (text || "").trim(); if (!t) return null;
+  const id = "l" + Date.now() + Math.random().toString(36).slice(2, 5);
+  learnLog.unshift({ id, text: t, state: state || "learned", comment: comment || "", book: (rdBook && rdBook.name) || "", bookId: (rdBook && rdBook.id) || "", page: rdPage || null, ts: Date.now() });
+  await learnSave(); sessEntry(state || "learned"); return id;
+}
+async function learnPatch(id, patch) { await learnLoad(); const e = learnLog.find(x => x.id === id); if (e) { Object.assign(e, patch); await learnSave(); } }
 async function learnDel(id) { await learnLoad(); learnLog = learnLog.filter(e => e.id !== id); await learnSave(); }
 function llMeta(e) { return e.book ? esc(e.book) + (e.page ? " \u00b7 p" + e.page : "") : "General note"; }
+function llBadge(e) { const s = llStateInfo(e.state); return `<span class="rl-badge" style="background:${s.c}">${s.t}</span>`; }
+function llStateButtons(cur) { return LL_STATES.map(s => `<button class="rl-sb" data-s="${s.k}" style="${s.k === cur ? `background:${s.c};color:#17130f;border-color:${s.c}` : ""}">${s.t}</button>`).join(""); }
+
+// ---- Reader "Log" tab ----
+function rlRenderStates() { const box = $("rl_states"); if (box) { box.innerHTML = llStateButtons(rlState); box.querySelectorAll(".rl-sb").forEach(b => b.onclick = () => { rlState = b.dataset.s; rlRenderStates(); }); } }
 async function llRenderRecent() {
+  rlRenderStates();
   await learnLoad();
   const box = $("rl_recent"); if (!box) return;
   const recent = learnLog.slice(0, 6);
   if (!recent.length) { box.innerHTML = '<div class="rl-none">Nothing yet \u2014 add your first above.</div>'; return; }
-  box.innerHTML = recent.map(e => `<div class="rl-item"><div class="rl-t">${esc(e.text)}<div class="rl-m">${llMeta(e)}</div></div><button class="rl-x" data-del="${e.id}">\u2715</button></div>`).join("");
+  box.innerHTML = recent.map(e => `<div class="rl-item"><div class="rl-t">${llBadge(e)}${esc(e.text)}<div class="rl-m">${llMeta(e)}</div></div><button class="rl-x" data-del="${e.id}">\u2715</button></div>`).join("");
   box.querySelectorAll(".rl-x").forEach(b => b.onclick = async () => { await learnDel(b.dataset.del); llRenderRecent(); if (typeof llRender === "function") llRender(); });
+}
+(function () { const a = $("rl_add"); if (a) a.onclick = async () => { const v = $("rl_input").value; if (!v.trim()) { $("rl_hint").textContent = "Type something first."; return; } await learnAdd(v, rlState); $("rl_input").value = ""; $("rl_hint").textContent = "Added \u2713 \u2014 see it in Notes"; llRenderRecent(); if (typeof llRender === "function") llRender(); }; })();
+
+// ---- Notes page (s10) ----
+function llRenderFilters() {
+  const box = $("ll_filters"); if (!box) return;
+  const counts = { all: learnLog.length }; LL_STATES.forEach(s => counts[s.k] = learnLog.filter(e => (e.state || "learned") === s.k).length);
+  const chips = [{ k: "all", t: "All" }].concat(LL_STATES);
+  box.innerHTML = chips.map(s => `<button class="llf${llFilter === s.k ? " on" : ""}" data-f="${s.k}">${s.t} ${counts[s.k] || 0}</button>`).join("");
+  box.querySelectorAll(".llf").forEach(b => b.onclick = () => { llFilter = b.dataset.f; llRender(); });
 }
 async function llRender() {
   await learnLoad();
   const c = $("ll_count"); if (c) c.textContent = learnLog.length;
+  llRenderFilters();
   const box = $("ll_list"); if (!box) return;
-  if (!learnLog.length) { box.innerHTML = '<div class="ll-empty">Nothing yet \u2014 add a note while reading (Notes \u2192 Learned) and it shows up here.</div>'; return; }
-  box.innerHTML = learnLog.map(e => `<div class="ll-row"><div class="ll-txt">${esc(e.text)}</div><div class="ll-meta">${e.bookId ? `<button class="ll-jump" data-go="${e.id}">${llMeta(e)}</button>` : `<span style="font-size:12.5px;color:var(--mut)">${llMeta(e)}</span>`}<span class="ll-date">${new Date(e.ts).toLocaleDateString()}</span><button class="ll-del" data-del="${e.id}">\u2715</button></div></div>`).join("");
+  const list = learnLog.filter(e => llFilter === "all" || (e.state || "learned") === llFilter);
+  if (!list.length) { box.innerHTML = `<div class="ll-empty">${learnLog.length ? "Nothing in this filter." : "Nothing yet \u2014 log a note while reading (the Log tab or the Stuck box) and it shows up here."}</div>`; return; }
+  box.innerHTML = list.map(e => {
+    const s = llStateInfo(e.state);
+    const states = LL_STATES.map(st => `<button class="ll-sb" data-set="${e.id}:${st.k}" style="${st.k === (e.state || "learned") ? `background:${st.c};color:#fff;border-color:${st.c}` : ""}">${st.t}</button>`).join("");
+    const cmt = e.comment ? `<div class="ll-cmt-show">${esc(e.comment)}</div>` : "";
+    return `<div class="ll-row" style="border-left-color:${s.c}"><div class="ll-txt">${esc(e.text)}</div><div class="ll-states">${states}</div>${cmt}<div class="ll-meta">${e.bookId ? `<button class="ll-jump" data-go="${e.id}">${llMeta(e)}</button>` : `<span style="font-size:12.5px;color:var(--mut)">${llMeta(e)}</span>`}<span class="ll-date">${new Date(e.ts).toLocaleDateString()}</span><span class="ll-spacer"></span><button class="ll-cmtbtn" data-cmt="${e.id}">\uD83D\uDCAC ${e.comment ? "Edit" : "Comment"}</button><button class="ll-del" data-del="${e.id}">\uD83D\uDDD1</button></div><div class="ll-cmt" id="llc_${e.id}" hidden><textarea placeholder="Your comment\u2026">${esc(e.comment || "")}</textarea><button class="rl-add" data-savecmt="${e.id}" style="width:auto;margin-top:6px;padding:7px 14px">Save comment</button></div></div>`;
+  }).join("");
+  box.querySelectorAll(".ll-sb").forEach(b => b.onclick = async () => { const [id, st] = b.dataset.set.split(":"); await learnPatch(id, { state: st }); llRender(); });
   box.querySelectorAll(".ll-del").forEach(b => b.onclick = async () => { await learnDel(b.dataset.del); llRender(); });
   box.querySelectorAll(".ll-jump").forEach(b => b.onclick = async () => { const e = learnLog.find(x => x.id === b.dataset.go); if (e && e.bookId) { try { await openReader(e.bookId); if (e.page) { rdPage = e.page; renderPage(); } } catch (_) {} } });
+  box.querySelectorAll(".ll-cmtbtn").forEach(b => b.onclick = () => { const p = $("llc_" + b.dataset.cmt); if (p) p.hidden = !p.hidden; });
+  box.querySelectorAll("[data-savecmt]").forEach(b => b.onclick = async () => { const ta = b.parentElement.querySelector("textarea"); await learnPatch(b.dataset.savecmt, { comment: ta.value.trim() }); llRender(); });
 }
-(function () { const a = $("rl_add"); if (a) a.onclick = async () => { const v = $("rl_input").value; if (!v.trim()) { $("rl_hint").textContent = "Type something first."; return; } await learnAdd(v); $("rl_input").value = ""; $("rl_hint").textContent = "Added \u2713 \u2014 see it in your Library"; llRenderRecent(); if (typeof llRender === "function") llRender(); }; })();
+
+/* ---------- Study timer + Stuck box + recap ---------- */
+let tmLen = 25, skLen = 5, readTotal = 0, tmRemain = 0, tmRunning = false, tmInt = null, tmFlush = 0, sess = null, skRemain = 0, skInt = null;
+async function timerLoad() {
+  try { const o = await kvGet("timer_cfg"); if (o) { if (o.len) tmLen = o.len; if (o.stuck) skLen = o.stuck; } } catch (_) {}
+  try { const r = await kvGet("read_total"); readTotal = (r && r.s) || 0; } catch (_) {}
+}
+function fmtClock(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function fmtDur(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? h + "h " + m + "m" : m + "m"; }
+function tmPaint() { const el = $("rd_timer"); if (!el) return; el.hidden = false; el.textContent = fmtClock(tmRemain); el.classList.toggle("paused", !tmRunning); el.classList.toggle("low", tmRemain <= 60); }
+function sessEntry(state) { if (sess && sess[state] != null) sess[state]++; }
+function tmStartSession() { tmRemain = tmLen * 60; tmRunning = true; sess = { pages: new Set(rdPage ? [rdPage] : []), stuck: 0, gist: 0, learned: 0 }; tmPaint(); tmTickOn(); }
+function tmTickOn() { clearInterval(tmInt); tmInt = setInterval(tmTick, 1000); }
+function tmTick() { if (!tmRunning) return; tmRemain--; readTotal++; if (++tmFlush >= 15) { tmFlush = 0; kvPut({ k: "read_total", s: readTotal }).catch(() => {}); } tmPaint(); if (tmRemain <= 0) tmEnd(); }
+function tmPause() { tmRunning = false; clearInterval(tmInt); kvPut({ k: "read_total", s: readTotal }).catch(() => {}); tmPaint(); }
+function tmResume() { if (!rdBook || tmRemain <= 0) return; tmRunning = true; tmPaint(); tmTickOn(); }
+function tmToggle() { if (tmRunning) tmPause(); else if (tmRemain > 0) tmResume(); else tmStartSession(); }
+function tmEnd() { tmRunning = false; clearInterval(tmInt); kvPut({ k: "read_total", s: readTotal }).catch(() => {}); tmPaint(); showRecap(); }
+function showRecap() {
+  const s = sess || { pages: new Set(), stuck: 0, gist: 0, learned: 0 };
+  let box = $("rd_recap"); if (!box) { box = document.createElement("div"); box.id = "rd_recap"; document.body.appendChild(box); }
+  box.hidden = false;
+  box.innerHTML = `<div class="rc-card"><div class="rc-title">Session complete \uD83C\uDF89</div><div class="rc-sub">${tmLen} min of reading${rdBook ? " \u00b7 " + esc(rdBook.name) : ""}</div><div class="rc-stats"><div class="rc-stat"><b>${s.pages.size}</b><span>pages</span></div><div class="rc-stat"><b style="color:#d9534f">${s.stuck}</b><span>stuck</span></div><div class="rc-stat"><b style="color:#d9a441">${s.gist}</b><span>gist</span></div><div class="rc-stat"><b style="color:#4a9e5c">${s.learned}</b><span>learned</span></div></div><div class="rc-btns"><button class="rc-b" id="rc_done">Done</button><button class="rc-b ok" id="rc_again">Another ${tmLen} min</button></div></div>`;
+  $("rc_done").onclick = () => { box.hidden = true; };
+  $("rc_again").onclick = () => { box.hidden = true; tmStartSession(); };
+}
+// Stuck box
+function skOpen() { if (!rdBook) return; $("rd_stuckbox").hidden = false; $("sk_phase1").hidden = false; $("sk_phase2").hidden = true; skRemain = skLen * 60; skPaint(); clearInterval(skInt); skInt = setInterval(() => { skRemain--; skPaint(); if (skRemain <= 0) skToPrompt(true); }, 1000); }
+function skPaint() { const t = $("sk_time"); if (t) { t.textContent = fmtClock(skRemain); t.classList.toggle("low", skRemain <= 30); } }
+function skClose() { clearInterval(skInt); $("rd_stuckbox").hidden = true; }
+function skRenderStates() { const box = $("sk_states"); if (box) { box.innerHTML = llStateButtons(skState); box.querySelectorAll(".rl-sb").forEach(b => b.onclick = () => { skState = b.dataset.s; skRenderStates(); }); } }
+function skToPrompt(timedOut) {
+  clearInterval(skInt); skState = timedOut ? "stuck" : "learned";
+  $("sk_phase1").hidden = true; $("sk_phase2").hidden = false;
+  $("sk_ptitle").textContent = timedOut ? "Time's up \u2014 jot it & move on" : "Nice \u2014 what clicked?";
+  $("sk_phint").textContent = rdBook ? ("Tagging: " + rdBook.name + (rdPage ? " \u00b7 p" + rdPage : "")) : "";
+  skRenderStates(); const ta = $("sk_text"); if (ta) ta.focus();
+}
+(function () {
+  const g = $("rd_stuck"); if (g) g.onclick = skOpen;
+  const got = $("sk_got"); if (got) got.onclick = () => skToPrompt(false);
+  const done = $("sk_done"); if (done) done.onclick = () => skToPrompt(true);
+  const cancel = $("sk_cancel"); if (cancel) cancel.onclick = skClose;
+  const save = $("sk_save"); if (save) save.onclick = async () => { const t = $("sk_text").value; if (t.trim()) { await learnAdd(t, skState); if (typeof llRender === "function") llRender(); } $("sk_text").value = ""; skClose(); };
+  const tc = $("rd_timer"); if (tc) tc.onclick = tmToggle;
+  const b = $("set_timersave"); if (b) b.onclick = async () => {
+    const L = Math.max(1, Math.min(180, +$("set_session").value || 25)), S = Math.max(1, Math.min(60, +$("set_stuck").value || 5));
+    tmLen = L; skLen = S; $("set_session").value = L; $("set_stuck").value = S;
+    try { await kvPut({ k: "timer_cfg", len: L, stuck: S }); $("set_timermsg").textContent = "Saved \u2713"; } catch (_) { $("set_timermsg").textContent = "Couldn't save."; }
+  };
+})();
+async function timerSettingsRender() { await timerLoad(); if ($("set_session")) $("set_session").value = tmLen; if ($("set_stuck")) $("set_stuck").value = skLen; if ($("set_total")) $("set_total").textContent = fmtDur(readTotal); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) { if (tmRunning) tmPause(); } else { if (rdBook && !$("reader").hidden && tmRemain > 0 && !tmRunning) tmResume(); } });
 // --- Overview sidebar: confidence rating + notes per page ---
 function renderOverview() {
   const panel = $("rd_overpanel"); if (!panel) return;
@@ -3145,11 +3295,12 @@ async function openReader(id) {
   rdOverOn = false; $("rd_over").classList.remove("on"); $("rd_overscrim").hidden = true; $("rd_overpanel").classList.remove("open");
   await loadReaderTrans(b);
   $("reader").hidden = false; $("rd_title").textContent = b.name;
-  try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; rdPage = 1; renderPage(); }
+  try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; rdPage = 1; renderPage(); await timerLoad(); tmStartSession(); }
   catch (e) { console.error(e); $("rd_title").textContent = "Couldn't open: " + e.message; }
 }
 async function renderPage() {
   if (!rdPdf) return;
+  if (typeof sess !== "undefined" && sess) sess.pages.add(rdPage);
   const page = await rdPdf.getPage(rdPage), base = page.getViewport({ scale: 1 });
   const maxW = Math.min(window.innerWidth - 16, 820), vp = page.getViewport({ scale: (maxW / base.width) * 2 });
   const c = $("rd_canvas"); c.width = vp.width; c.height = vp.height;
@@ -3165,7 +3316,7 @@ async function renderPage() {
 }
 $("rd_prev").onclick = () => { if (rdPage > 1) { rdPage--; renderPage(); } };
 $("rd_next").onclick = () => { if (rdPage < rdPages) { rdPage++; renderPage(); } };
-$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdOcrMap = null; rdTrOn = false; rdNoteOn = false; rdOverOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; $("rd_note").classList.remove("on", "has"); $("rd_notepanel").hidden = true; $("rd_notepanel").classList.remove("full"); $("rn_full").textContent = "Expand"; $("rd_over").classList.remove("on"); $("rd_overscrim").hidden = true; $("rd_overpanel").classList.remove("open"); $("rd_pagetext").hidden = true; $("rd_dict").hidden = true; };
+$("rd_close").onclick = () => { $("reader").hidden = true; rdPdf = null; rdBook = null; rdTrans = null; rdOcrMap = null; rdTrOn = false; rdNoteOn = false; rdOverOn = false; $("rd_tr").classList.remove("on"); $("rd_trans").hidden = true; $("rd_note").classList.remove("on", "has"); $("rd_notepanel").hidden = true; $("rd_notepanel").classList.remove("full"); $("rn_full").textContent = "Expand"; $("rd_over").classList.remove("on"); $("rd_overscrim").hidden = true; $("rd_overpanel").classList.remove("open"); $("rd_pagetext").hidden = true; $("rd_dict").hidden = true; if (typeof tmPause === "function") tmPause(); if (typeof skClose === "function") skClose(); const _rc = $("rd_recap"); if (_rc) _rc.hidden = true; };
 
 // ---- Settings: known words (IndexedDB) + Anki-deck import ----
 const SET_DB = "wk_settings";
