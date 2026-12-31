@@ -3140,7 +3140,7 @@ async function llRender() {
 }
 
 /* ---------- Study timer + Stuck box + recap ---------- */
-let tmLen = 25, skLen = 5, readTotal = 0, tmRemain = 0, tmRunning = false, tmInt = null, tmFlush = 0, sess = null, skRemain = 0, skInt = null;
+let tmLen = 25, skLen = 5, readTotal = 0, tmRemain = 0, tmRunning = false, tmInt = null, tmFlush = 0, sess = null, skRemain = 0, skInt = null, skPausedMain = false;
 async function timerLoad() {
   try { const o = await kvGet("timer_cfg"); if (o) { if (o.len) tmLen = o.len; if (o.stuck) skLen = o.stuck; } } catch (_) {}
   try { const r = await kvGet("read_total"); readTotal = (r && r.s) || 0; } catch (_) {}
@@ -3171,6 +3171,7 @@ function skClose() { clearInterval(skInt); $("rd_stuckbox").hidden = true; }
 function skRenderStates() { const box = $("sk_states"); if (box) { box.innerHTML = llStateButtons(skState); box.querySelectorAll(".rl-sb").forEach(b => b.onclick = () => { skState = b.dataset.s; skRenderStates(); }); } }
 function skToPrompt(timedOut) {
   clearInterval(skInt); skState = timedOut ? "stuck" : "learned";
+  skPausedMain = tmRunning; if (tmRunning) tmPause();   // writing the note shouldn't count toward the session
   $("sk_phase1").hidden = true; $("sk_phase2").hidden = false;
   $("sk_ptitle").textContent = timedOut ? "Time's up \u2014 jot it & move on" : "Nice \u2014 what clicked?";
   $("sk_phint").textContent = rdBook ? ("Tagging: " + rdBook.name + (rdPage ? " \u00b7 p" + rdPage : "")) : "";
@@ -3181,7 +3182,7 @@ function skToPrompt(timedOut) {
   const got = $("sk_got"); if (got) got.onclick = () => skToPrompt(false);
   const done = $("sk_done"); if (done) done.onclick = () => skToPrompt(true);
   const cancel = $("sk_cancel"); if (cancel) cancel.onclick = skClose;
-  const save = $("sk_save"); if (save) save.onclick = async () => { const t = $("sk_text").value; if (t.trim()) { await learnAdd(t, skState); if (typeof llRender === "function") llRender(); } $("sk_text").value = ""; skClose(); };
+  const save = $("sk_save"); if (save) save.onclick = async () => { const t = $("sk_text").value; if (t.trim()) { await learnAdd(t, skState); if (typeof llRender === "function") llRender(); } $("sk_text").value = ""; skClose(); if (skPausedMain) { skPausedMain = false; tmResume(); } };
   const tc = $("rd_timer"); if (tc) tc.onclick = tmToggle;
   const b = $("set_timersave"); if (b) b.onclick = async () => {
     const L = Math.max(1, Math.min(180, +$("set_session").value || 25)), S = Math.max(1, Math.min(60, +$("set_stuck").value || 5));
