@@ -901,6 +901,11 @@
       #s11 .ba-row.done .ba-load{background:#eee;color:var(--mut)}
       #s11 .ba-badge{color:#4a9e5c;font-size:12px;font-weight:700;white-space:nowrap}
       #s11 .ba-empty{color:var(--mut);font-size:14px;padding:10px 2px}
+      #s11 #ba_dopts{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:2px 0 10px;background:#fafafa}
+      #s11 #ba_dopts .row{margin:6px 0;align-items:center;gap:8px}
+      #s11 #ba_dopts select{flex:1;padding:7px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--fg);font-size:14px}
+      #s11 .ba-chk{display:flex;gap:7px;align-items:center;font-size:14px;margin:8px 0}
+      #s11 #ba_dextract{width:100%;background:var(--voc);color:#fff;border:0;border-radius:9px;padding:10px;font-weight:700;margin-top:4px}
     </style>
     <h2>📦 Batches</h2>
     <div class="note">Split vocab into fixed chunks and run them through the breakdown one at a time. <b>Load</b> drops a batch into the breakdown ready to build &amp; download — then it's marked done (kept, never deleted).</div>
@@ -908,7 +913,14 @@
     <button class="big" id="ba_next">▶ Load next batch</button>
     <details class="lib-opts"><summary>➕ Create batches from a list</summary>
       <label class="pick" id="ba_dpick" style="margin:2px 0 8px"><span id="ba_dpickTxt">📥 Upload an Anki deck (.apkg / .colpkg)</span><input id="ba_dfile" type="file" accept=".apkg,.colpkg"></label>
-      <div class="msg2">Upload a vocab deck (e.g. Kaishi) to pull every word in order — or paste vocab below (one per line, or comma/space separated; Anki text exports work, first column used).</div>
+      <div id="ba_dopts" hidden>
+        <div class="row">Deck / note type <select id="ba_nt" style="flex:1"></select></div>
+        <div id="ba_dfields"></div>
+        <label class="ba-chk"><input type="checkbox" id="ba_seen"> Only cards I've studied</label>
+        <div class="msg" id="ba_dmatch"></div>
+        <button id="ba_dextract">Use these words →</button>
+      </div>
+      <div class="msg2">Upload a deck (e.g. Kaishi) and pick which field holds the word — or paste vocab below (one per line, or comma/space separated; first column used).</div>
       <textarea id="ba_in" placeholder="食べる&#10;飲む&#10;学校&#10;…"></textarea>
       <div class="row">Chunk size <input id="ba_size" type="number" min="1" max="100" value="10" style="width:66px"> · Name <input id="ba_name" type="search" placeholder="Kaishi" style="flex:1"></div>
       <button id="ba_create">Create batches</button>
@@ -2078,7 +2090,7 @@ $("c5_build").onclick = async () => {
 $("c5_save").onclick = () => { if (!bdBuilt) return; const a = document.createElement("a"); a.href = URL.createObjectURL(bdBuilt); a.download = bdBuilt.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); let done = ""; if (activeBatchId && typeof batchMarkDone === "function") { batchMarkDone(activeBatchId); done = " Batch marked done."; activeBatchId = null; } clearSet(); msg("c5_bmsg", "Deck downloaded \u2014 vocab set cleared." + done); };
 
 /* ---------- Batches ---------- */
-let batches = null, activeBatchId = null, baFilter = "new";
+let batches = null, activeBatchId = null, baFilter = "new", baReadingMap = null;
 async function baLoad() { if (batches) return batches; try { const o = await kvGet("batches"); batches = (o && o.v) || []; } catch (_) { batches = []; } return batches; }
 async function baSave() { try { await kvPut({ k: "batches", v: batches }); } catch (_) {} }
 function baNewId(i) { return "b" + Date.now() + "_" + (i || 0) + Math.random().toString(36).slice(2, 4); }
@@ -2088,7 +2100,15 @@ async function batchMarkDone(id) { await baLoad(); const b = batches.find(x => x
 async function resolveBatchWords(words) {
   const out = [];
   for (const w of words) {
-    if (w && typeof w === "object" && w.word) { out.push(w); continue; }
+    if (w && typeof w === "object" && w.word) {
+      if (w.meaning) { out.push(w); continue; }                 // already complete (queue-saved)
+      // deck gave word (+reading) but no meaning — look it up, keep the deck's reading
+      try {
+        const h = (await jotoba(w.word)).map(mapWord).filter(y => y.word).sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0))[0];
+        out.push(h ? { word: w.word, reading: w.reading || h.reading, meaning: h.meaning, form: h.form || "", freq: h.freq, common: h.common, uk: h.uk } : { word: w.word, reading: w.reading || "", meaning: "" });
+      } catch (_) { out.push({ word: w.word, reading: w.reading || "", meaning: "" }); }
+      continue;
+    }
     const t = (typeof w === "string" ? w : "").trim(); if (!t) continue;
     try {
       let x = (await jotoba(t)).map(mapWord).filter(y => y.word).sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0))[0];
@@ -2124,49 +2144,82 @@ async function baRender() {
   }).join("");
   box.querySelectorAll("[data-load]").forEach(b => b.onclick = () => batchLoadInto(b.dataset.load));
 }
-async function deckWords(f) {
+let _baGroups = null;
+async function baReadDeck(f) {
   const SQL = await sqlReady;
   const files = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: fi => /^collection\.anki2/i.test(fi.name) });
   const { db } = openCollection(files, SQL);
   try { db.run("DROP TABLE IF EXISTS sqlite_stat1; DROP TABLE IF EXISTS sqlite_stat4;"); } catch (_) {}
   const notetypes = {};
   if (isNewSchema(db)) {
-    for (const [id] of rows(db, "SELECT id, name FROM notetypes")) notetypes[id] = { fields: [] };
+    for (const [id, nm] of rows(db, "SELECT id, name FROM notetypes")) notetypes[id] = { name: nm, fields: [] };
     for (const [ntid, ord, nm] of rows(db, "SELECT ntid, ord, name FROM fields ORDER BY ntid, ord")) if (notetypes[ntid]) notetypes[ntid].fields[ord] = nm;
   } else {
-    for (const m of Object.values(JSON.parse(rows(db, "SELECT models FROM col")[0][0]))) notetypes[m.id] = { fields: m.flds.sort((a, b) => a.ord - b.ord).map(x => x.name) };
+    for (const m of Object.values(JSON.parse(rows(db, "SELECT models FROM col")[0][0]))) notetypes[m.id] = { name: m.name, fields: m.flds.sort((a, b) => a.ord - b.ord).map(x => x.name) };
   }
-  const wf = {};
-  for (const [mid, nt] of Object.entries(notetypes)) { const fl = nt.fields || []; let w = akGuess(fl, AK_RE_W), r = akGuess(fl, AK_RE_R); if (w < 0) w = 0; if (r < 0) r = fl.length > 1 ? 1 : 0; wf[mid] = { w, r }; }
-  const notes = rows(db, "SELECT mid, flds FROM notes ORDER BY id");
+  const groups = {};
+  for (const [mid, flds, reps] of rows(db, "SELECT n.mid, n.flds, MAX(c.reps) FROM notes n LEFT JOIN cards c ON c.nid = n.id GROUP BY n.id")) {
+    const g = groups[mid] || (groups[mid] = { name: (notetypes[mid] || {}).name || "Unknown", fields: (notetypes[mid] || {}).fields || [], notes: [] });
+    g.notes.push({ f: String(flds).split("\x1f"), seen: (reps || 0) > 0 });
+  }
   db.close();
-  const out = [], seen = new Set();
-  for (const [mid, flds] of notes) {
-    const p = wf[mid] || { w: 0, r: 1 }, fa = String(flds).split("\x1f");
-    let word = cleanWord(fa[p.w] || ""); if (!isWordy(word)) word = cleanWord(fa[p.r] || "");
-    if (!isWordy(word) || seen.has(word)) continue;
-    seen.add(word); out.push(word);
-  }
-  return out;
+  return Object.values(groups).sort((a, b) => b.notes.length - a.notes.length);
+}
+function baDGroup() { return _baGroups && _baGroups[+$("ba_nt").value]; }
+function baDFilter() { const g = baDGroup(); if (!g) return []; const onlySeen = $("ba_seen").checked; return g.notes.filter(n => !onlySeen || n.seen); }
+function baFieldSel() {
+  const g = baDGroup(); if (!g) return;
+  const samp = (g.notes.find(n => n.f.some(v => cleanWord(v))) || { f: [] }).f, nf = Math.max(samp.length, g.fields.length);
+  const guess = re => { for (let i = 0; i < nf; i++) if (re.test(g.fields[i] || "")) return i; return -1; };
+  const kG = guess(AK_RE_W), rG = guess(AK_RE_R), kDef = kG >= 0 ? kG : 0, rDef = rG >= 0 ? rG : (nf > 1 ? 1 : 0);
+  const opt = def => { let h = ""; for (let i = 0; i < nf; i++) { const nm = g.fields[i] || ("Field " + (i + 1)), prev = esc(cleanWord(samp[i] || "").slice(0, 16)); h += `<option value="${i}" ${i === def ? "selected" : ""}>${esc(nm)}${prev ? " \u2014 " + prev : ""}</option>`; } return h; };
+  $("ba_dfields").innerHTML = `<div class="row">Word field <select id="ba_fw">${opt(kDef)}</select></div><div class="row">Reading field <select id="ba_fr">${opt(rDef)}</select></div>`;
+  $("ba_fw").onchange = $("ba_fr").onchange = baDMatch;
+}
+function baDMatch() {
+  const g = baDGroup(); if (!g) return;
+  const fw = +$("ba_fw").value || 0, fr = +$("ba_fr").value || 0, size = Math.max(1, Math.min(100, +$("ba_size").value || 10));
+  const seen = new Set(); let n = 0;
+  for (const nt of baDFilter()) { let w = cleanWord(nt.f[fw] || ""); if (!isWordy(w)) w = cleanWord(nt.f[fr] || ""); if (isWordy(w) && !seen.has(w)) { seen.add(w); n++; } }
+  $("ba_dmatch").textContent = n + " words \u2014 \u2248" + Math.ceil(n / size) + " batches of " + size + ".";
 }
 (function () {
   const dp = $("ba_dfile"); if (dp) dp.onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     $("ba_dpickTxt").textContent = f.name; $("ba_dpick").classList.add("ok");
-    msg("ba_cmsg", "Reading deck\u2026");
+    $("ba_dopts").hidden = true; msg("ba_cmsg", "Reading deck\u2026");
     try {
-      const words = await deckWords(f);
-      if (!words.length) { msg("ba_cmsg", "No vocab found in that deck.", true); return; }
-      $("ba_in").value = words.join("\n");
+      _baGroups = await baReadDeck(f);
+      if (!_baGroups.length) { msg("ba_cmsg", "No notes found in that deck.", true); return; }
+      $("ba_nt").innerHTML = _baGroups.map((g, i) => `<option value="${i}">${esc(g.name)} (${g.notes.filter(n => n.seen).length}/${g.notes.length} studied)</option>`).join("");
       if (!$("ba_name").value.trim()) $("ba_name").value = (f.name.replace(/\.(apkg|colpkg)$/i, "").replace(/\s*[\(\[].*$/, "").trim().slice(0, 24) || "Kaishi");
-      const size = Math.max(1, Math.min(100, +$("ba_size").value || 10));
-      msg("ba_cmsg", "Found " + words.length + " words \u2014 \u2248" + Math.ceil(words.length / size) + " batches of " + size + ". Check the name & size, then Create batches.");
+      baFieldSel(); baDMatch(); $("ba_dopts").hidden = false; msg("ba_cmsg", "Pick the note type and which field is the word, then tap \u201cUse these words\u201d.");
     } catch (err) { console.error(err); msg("ba_cmsg", "Couldn't read that deck: " + ((err && err.message) || err), true); }
     e.target.value = "";
   };
+  if ($("ba_nt")) $("ba_nt").onchange = () => { baFieldSel(); baDMatch(); };
+  if ($("ba_seen")) $("ba_seen").onchange = baDMatch;
+  if ($("ba_size")) $("ba_size").addEventListener("input", () => { if (_baGroups && !$("ba_dopts").hidden) baDMatch(); });
+  if ($("ba_dextract")) $("ba_dextract").onclick = () => {
+    const g = baDGroup(); if (!g) return;
+    const fw = +$("ba_fw").value || 0, fr = +$("ba_fr").value || 0;
+    const words = [], map = {}, seen = new Set();
+    for (const nt of baDFilter()) {
+      let w = cleanWord(nt.f[fw] || ""); const rd = cleanWord(nt.f[fr] || "");
+      if (!isWordy(w)) w = rd;
+      if (!isWordy(w) || seen.has(w)) continue;
+      seen.add(w); words.push(w); if (rd && rd !== w) map[w] = rd;
+    }
+    if (!words.length) { msg("ba_cmsg", "No words in that field \u2014 try the other one.", true); return; }
+    baReadingMap = map; $("ba_in").value = words.join("\n"); $("ba_dopts").hidden = true;
+    const size = Math.max(1, Math.min(100, +$("ba_size").value || 10));
+    msg("ba_cmsg", "Loaded " + words.length + " words (" + Object.keys(map).length + " with deck readings) \u2014 \u2248" + Math.ceil(words.length / size) + " batches. Check name & size, then Create batches.");
+  };
   const c = $("ba_create"); if (c) c.onclick = async () => {
-    const words = parseWordList($("ba_in").value);
-    if (!words.length) { msg("ba_cmsg", "Paste some words first."); return; }
+    const raw = parseWordList($("ba_in").value);
+    if (!raw.length) { msg("ba_cmsg", "Paste some words first."); return; }
+    // keep deck readings where we have them; edited/new words fall back to plain strings (resolved at load)
+    const words = raw.map(w => (baReadingMap && baReadingMap[w]) ? { word: w, reading: baReadingMap[w] } : w);
     const size = Math.max(1, Math.min(100, +$("ba_size").value || 10));
     const nm = ($("ba_name").value || "Batch").trim() || "Batch";
     await baLoad();
@@ -2174,7 +2227,7 @@ async function deckWords(f) {
     let made = 0;
     for (let i = 0; i < words.length; i += size) { batches.push({ id: baNewId(made), name: nm + " #" + (start + made + 1), words: words.slice(i, i + size), status: "new", created: Date.now() + made, doneAt: null }); made++; }
     await baSave();
-    $("ba_in").value = ""; msg("ba_cmsg", "Created " + made + " batch" + (made === 1 ? "" : "es") + " from " + words.length + " words.");
+    baReadingMap = null; $("ba_in").value = ""; msg("ba_cmsg", "Created " + made + " batch" + (made === 1 ? "" : "es") + " from " + words.length + " words.");
     baRender();
   };
   const n = $("ba_next"); if (n) n.onclick = async () => { await baLoad(); const b = batches.find(x => x.status !== "done"); if (b) batchLoadInto(b.id); };
