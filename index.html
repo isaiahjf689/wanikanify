@@ -1535,8 +1535,13 @@ async function buildBreakdownApkg(cards, SQL, deckName, media) {
   addRDFlag(models, mid); models[mid].css = (models[mid].css || "") + "\n.t-common{background:#0a9150}\n.t-mined{background:#aa00ff}\n"; db.run("UPDATE col SET models=?", [JSON.stringify(models)]);
   const flds = models[mid].flds.slice().sort((a, b) => a.ord - b.ord).map(f => f.name);
   const decks = JSON.parse(rows(db, "SELECT decks FROM col")[0][0]);
-  const did = Object.keys(decks).find(k => k !== "1");
-  if (deckName) { decks[did].name = deckName; db.run("UPDATE col SET decks=?", [JSON.stringify(decks)]); }
+  const baseDid = Object.keys(decks).find(k => k !== "1");
+  const root = deckName || decks[baseDid].name || "WK breakdown";
+  decks[baseDid].name = root;
+  const dbase = Date.now() + 500003;
+  const mkSub = (label, off) => { const id = String(dbase + off); const d = JSON.parse(JSON.stringify(decks[baseDid])); d.id = Number(id); d.name = root + "::" + label; d.collapsed = false; decks[id] = d; return Number(id); };
+  const subDid = { radical: mkSub("Radicals", 1), kanji: mkSub("Kanji", 2), vocabulary: mkSub("Vocab", 3) };
+  db.run("UPDATE col SET decks=?", [JSON.stringify(decks)]);
   const iC = flds.indexOf("Characters"), iR = flds.indexOf("Reading"), iM = flds.indexOf("Meaning"), iT = flds.indexOf("Type"), iI = flds.indexOf("Info");
   const iRd = flds.indexOf("R"), iDd = flds.indexOf("D"), iFl = flds.indexOf("Flag");
   db.run("DELETE FROM notes"); db.run("DELETE FROM cards");
@@ -1551,7 +1556,7 @@ async function buildBreakdownApkg(cards, SQL, deckName, media) {
     const guid = "wkb" + fnv64((c.type || "") + "|" + (c.chars || "")).toString(36);
     const sfld = (c.chars || "").replace(/<[^>]+>/g, "") || c.meaning || "card";
     stN.run([nid, guid, Number(mid), now, -1, c.type || "", arr.join("\x1f"), sfld, 0, 0, ""]);
-    stC.run([cid, nid, Number(did), 0, now, -1, 0, 0, i + 1, 0, 0, 0, 0, 0, 0, 0, 0, ""]);
+    stC.run([cid, nid, (subDid[c.type] || subDid.vocabulary), 0, now, -1, 0, 0, i + 1, 0, 0, 0, 0, 0, 0, 0, 0, ""]);
   }
   stN.free(); stC.free();
   db.run("UPDATE col SET mod=?", [base]);
