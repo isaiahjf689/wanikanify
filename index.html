@@ -1997,8 +1997,8 @@ function freqSpellMeta(v) {
 function wkRow(s, type, i) {
   const col = type === "radical" ? "b" : type === "kanji" ? "k" : "v";
   const ch = s.chars ? esc(s.chars) : (s.img ? `<img class="rimg" src="${esc(s.img)}">` : "?");
-  const kn = known(s) || (s.chars && knownWords.has(s.chars)), p = wkProg && wkProg.get(s.id);
-  const badge = kn ? `<span class="knownbadge">${p ? srsName(p.stage) : "known"}</span>` : "";
+  const kn = !!(s.chars && knownWords.has(s.chars));
+  const badge = kn ? `<span class="knownbadge">known</span>` : "";
   return `<div class="bdi c-${col}"><label class="bdihdr"><input type="checkbox" data-t="${type}" data-i="${i}" ${kn ? "" : "checked"}><span class="ch">${ch}</span><b>${esc(s.meanings.slice(0, 2).join(", "))}</b>${badge}</label><details><summary>info</summary><div class="wkb">${subjectInfoHTML(s, type)}</div></details></div>`;
 }
 const unkRow = (ch, i) => {
@@ -2023,7 +2023,7 @@ function vocRow(v, i) {
 $("c5_break").onclick = async () => {
   if (!bdSet.length) return;
   addParsedToLibrary();
-  $("c5_break").disabled = true; msg("c5_bmsg", "Breaking down & checking your WaniKani progress\u2026");
+  $("c5_break").disabled = true; msg("c5_bmsg", "Breaking down\u2026");
   try { await ensureProgress(); } catch (e) { console.error(e); msg("c5_bmsg", "Couldn't load your WaniKani progress (" + esc(e.message) + ") \u2014 nothing pre-unticked.", true); wkProg = new Map(); }
   await ckLoad(); await cvLoad();
   bdOut = decompose(bdSet);
@@ -2034,7 +2034,7 @@ $("c5_break").onclick = async () => {
   renderKanjiList();
   renderVocabList();
   $("c5_out").hidden = false; $("c5_dl").hidden = true; bdBuilt = null;
-  const kn = [...bdOut.radical, ...bdOut.kanji, ...bdOut.vocab.map(v => v.wk).filter(Boolean)].filter(known).length;
+  const kn = [...bdOut.radical, ...bdOut.kanji, ...bdOut.vocab.map(v => v.wk).filter(Boolean)].filter(s => s && s.chars && knownWords.has(s.chars)).length;
   msg("c5_bmsg", `${bdOut.radical.length} radicals \u00b7 ${bdOut.kanji.length + bdOut.unknown.length} kanji (${bdOut.unknown.length} not in WK) \u00b7 ${bdOut.vocab.length} vocab \u2014 ${kn} already learned.`);
   $("c5_break").disabled = false;
 };
@@ -2753,10 +2753,10 @@ function renderParsed() {
     let mean = wk ? wk.meanings.slice(0, 2).join(", ") : (w.meaning || "");
     if (w.form && w.forms) { const f = w.forms.find(x => x.kanji === w.form); if (f && f.gloss) mean = f.gloss; }
     else if (w.form && fwk) mean = fwk.meanings.slice(0, 2).join(", ");
-    const formKnown = w.form && (knownWords.has(w.form) || (fwk && known(fwk)));
-    const kn = (wk && known(wk)) || knownWords.has(w.word) || formKnown;
+    const formKnown = w.form && knownWords.has(w.form);
+    const kn = knownWords.has(w.word) || formKnown;
     const untick = kn || w.boilerOnly;
-    const badge = kn ? `<span class="kmark">\u2713 ${(wk && known(wk)) ? srsName(wkProg.get(wk.id).stage) : "known"}</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
+    const badge = kn ? `<span class="kmark">\u2713 known</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
     const tdk = w.boilerOnly ? `<span class="tdk">Tadoku?</span>` : "";
     const spKana = !/[一-鿿々]/.test(w.form || w.word) || w.uk;
     const spell = `<span class="spell ${spKana ? "s-k" : "s-j"}">${spKana ? "かな" : "漢字"}</span>`;
