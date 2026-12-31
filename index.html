@@ -282,6 +282,21 @@
   #rd_notepanel { background:#17130f; padding:14px; border-top:2px solid #b9893f; max-height:80vh; overflow:auto; }
   #rd_notepanel textarea { width:100%; min-height:300px; background:#241f1a; color:#f3ece0; border:1px solid #332c24; border-radius:12px; padding:13px; font-size:16px; line-height:1.55; resize:vertical; box-sizing:border-box; }
   #rd_notepanel .rn-hint { color:#a79e8c; font-size:11px; margin:7px 2px 0; min-height:13px; }
+  #rd_notepanel .rl-add { width:100%; margin-top:10px; background:#b9893f; color:#17130f; box-shadow:none; }
+  #rd_notepanel #rl_recent { margin-top:12px; display:flex; flex-direction:column; gap:7px; }
+  #rd_notepanel .rl-item { background:#241f1a; border:1px solid #332c24; border-radius:10px; padding:9px 11px; font-size:13.5px; color:#efe7d9; display:flex; gap:8px; align-items:flex-start; }
+  #rd_notepanel .rl-item .rl-t { flex:1; min-width:0; line-height:1.4; white-space:pre-wrap; }
+  #rd_notepanel .rl-item .rl-m { color:#a79e8c; font-size:11px; margin-top:3px; }
+  #rd_notepanel .rl-item .rl-x { flex:none; background:none; border:none; color:#a79e8c; box-shadow:none; padding:0 2px; font-size:14px; cursor:pointer; }
+  #rd_notepanel .rl-none { color:#a79e8c; font-size:12px; }
+  #ll_list { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+  #ll_list .ll-row { border:1px solid var(--line); border-radius:12px; padding:11px 13px; background:var(--card); }
+  #ll_list .ll-txt { font-size:15px; line-height:1.45; color:var(--fg); white-space:pre-wrap; }
+  #ll_list .ll-meta { display:flex; align-items:center; gap:10px; margin-top:7px; }
+  #ll_list .ll-jump { background:#f3eaff; color:var(--voc); border:1px solid #e3d3ff; box-shadow:none; font-size:12.5px; font-weight:700; padding:4px 11px; border-radius:999px; cursor:pointer; }
+  #ll_list .ll-date { font-size:12px; color:var(--mut); margin-left:auto; }
+  #ll_list .ll-del { background:none; border:none; color:var(--mut); box-shadow:none; font-size:14px; cursor:pointer; padding:2px 6px; }
+  #ll_list .ll-empty { color:var(--mut); font-size:13px; padding:4px 2px; }
   #rd_trans { background:#1c1813; color:#efe7d9; font-size:14.5px; line-height:1.55; padding:13px 15px; max-height:42vh; overflow:auto; border-top:2px solid #6e4f93; }
   #rd_trans .tr-start { background:#6e4f93; color:#fff; border:none; border-radius:10px; padding:11px 14px; font-size:14px; width:100%; }
   #rd_trans .tr-note { color:#a79e8c; font-size:12px; margin-top:8px; }
@@ -623,6 +638,7 @@
     <label class="pick" id="lib_pick"><span id="lib_pickTxt">Add PDF books (pick several at once)</span><input id="lib_file" type="file" accept="application/pdf,.pdf" multiple></label>
     <label class="pick" id="lib_fpick"><span>…or add a whole folder of PDFs</span><input id="lib_folder" type="file" accept="application/pdf,.pdf" multiple webkitdirectory></label>
     <div class="msg" id="lib_msg">Books are stored on this device. With your Anthropic key set (Settings), each upload is OCR'd and mined so every book shows a coverage % and what you're missing. Set each book's level, tap a cover to read.</div>
+    <details class="planner" id="lib_learned"><summary>🧠 Things I've learned (<span id="ll_count">0</span>)</summary><div class="msg2">Notes you add while reading — from any page, any book. Tap one to jump back to that page.</div><div id="ll_list"></div></details>
     <div class="row"><button id="lib_export" class="grey" style="flex:1">⬇ Export library</button><button id="lib_import" class="grey" style="flex:1">⬆ Import library</button><input id="lib_impfile" type="file" accept="application/json,.json" hidden></div>
     <div id="lib_bulk" class="lib-bulk" hidden><span id="lib_bulkn"></span><select id="lib_bulklvl"></select><button id="lib_bulkapply">Set level</button><button id="lib_bulkclear" class="grey">Clear</button></div>
     <div class="row">Sort by <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option><option value="tofinish">Fewest words to 100%</option></select></div>
@@ -634,7 +650,7 @@
     <div class="rd-top"><div class="rd-top1"><button id="rd_close" class="rd-x">✕</button><span id="rd_title"></span><span id="rd_ratebadge" hidden></span><span id="rd_page"></span></div><div class="rd-top2"><button id="rd_over" class="rd-tool">Pages</button><button id="rd_copy" class="rd-tool" title="Copy full transcript">Copy</button><button id="rd_note" class="rd-tool hero">Notes</button><button id="rd_tr" class="rd-tool">EN</button></div></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div id="rd_trans" hidden></div>
-    <div id="rd_notepanel" hidden><div class="rn-head"><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button></div><button id="rn_full" class="rn-fullbtn">Expand</button></div><div id="rn_page"><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div></div>
+    <div id="rd_notepanel" hidden><div class="rn-head"><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button><button data-t="learned">Learned</button></div><button id="rn_full" class="rn-fullbtn">Expand</button></div><div id="rn_page"><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div><div id="rn_learned" hidden><textarea id="rl_input" placeholder="What did you learn here? Saved to your whole library…"></textarea><div class="rn-hint" id="rl_hint"></div><button id="rl_add" class="rl-add">Add to library</button><div id="rl_recent"></div></div></div>
     <div id="rd_overscrim" hidden></div>
     <div id="rd_overpanel"></div>
     <div id="rd_pagetext" hidden></div>
@@ -1538,6 +1554,7 @@ function setMode(m) {
   if (gp) gp.classList.toggle("open", known); if (gs) gs.classList.toggle("open", known);
   cUpdate(); if (typeof c5Update === "function") c5Update();
   if (library && typeof libRender === "function") libRender();
+  if (library && typeof llRender === "function") llRender();
   if (known) { kwView = m; if (typeof kwRender === "function") kwRender(); }
   if (settings && typeof blRender === "function") blRender();
 }
@@ -2960,14 +2977,18 @@ function updateNotePanel() {
   $("rd_notepanel").querySelectorAll(".rn-tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === rnTab));
   $("rn_page").hidden = rnTab !== "page";
   $("rn_book").hidden = rnTab !== "book";
+  $("rn_learned").hidden = rnTab !== "learned";
   if (rnTab === "page") {
     renderRateChips();
     if (document.activeElement !== $("rd_noteinput")) $("rd_noteinput").value = noteFor(rdPage);
     $("rd_notehint").textContent = rdBook ? "Page " + rdPage : "Open a book to add notes.";
-  } else {
+  } else if (rnTab === "book") {
     if (document.activeElement !== $("rd_booknote")) $("rd_booknote").value = (rdBook && rdBook.booknote) || "";
     $("rd_booknotehint").textContent = rdBook ? "Type P12 (any page number) to make a jump link." : "Open a book.";
     renderBookLinks();
+  } else {
+    $("rl_hint").textContent = rdBook ? ("Will tag: " + rdBook.name + " · p" + rdPage) : "Add a general note (not tagged to a page).";
+    llRenderRecent();
   }
 }
 $("rd_note").onclick = () => { rdNoteOn = !rdNoteOn; updateNotePanel(); updatePageText(); };
@@ -2994,6 +3015,32 @@ $("rd_booknote").oninput = () => {
     renderBookLinks();
   }, 500);
 };
+
+/* ---------- Learnings log (library-wide) ---------- */
+let learnLog = null;
+async function learnLoad() { if (learnLog) return learnLog; try { const o = await kvGet("learnings"); learnLog = (o && o.v) || []; } catch (_) { learnLog = []; } return learnLog; }
+async function learnSave() { try { await kvPut({ k: "learnings", v: learnLog }); } catch (_) {} }
+async function learnAdd(text) { await learnLoad(); const t = (text || "").trim(); if (!t) return; learnLog.unshift({ id: "l" + Date.now() + Math.random().toString(36).slice(2, 5), text: t, book: (rdBook && rdBook.name) || "", bookId: (rdBook && rdBook.id) || "", page: rdPage || null, ts: Date.now() }); await learnSave(); }
+async function learnDel(id) { await learnLoad(); learnLog = learnLog.filter(e => e.id !== id); await learnSave(); }
+function llMeta(e) { return e.book ? esc(e.book) + (e.page ? " \u00b7 p" + e.page : "") : "General note"; }
+async function llRenderRecent() {
+  await learnLoad();
+  const box = $("rl_recent"); if (!box) return;
+  const recent = learnLog.slice(0, 6);
+  if (!recent.length) { box.innerHTML = '<div class="rl-none">Nothing yet \u2014 add your first above.</div>'; return; }
+  box.innerHTML = recent.map(e => `<div class="rl-item"><div class="rl-t">${esc(e.text)}<div class="rl-m">${llMeta(e)}</div></div><button class="rl-x" data-del="${e.id}">\u2715</button></div>`).join("");
+  box.querySelectorAll(".rl-x").forEach(b => b.onclick = async () => { await learnDel(b.dataset.del); llRenderRecent(); if (typeof llRender === "function") llRender(); });
+}
+async function llRender() {
+  await learnLoad();
+  const c = $("ll_count"); if (c) c.textContent = learnLog.length;
+  const box = $("ll_list"); if (!box) return;
+  if (!learnLog.length) { box.innerHTML = '<div class="ll-empty">Nothing yet \u2014 add a note while reading (Notes \u2192 Learned) and it shows up here.</div>'; return; }
+  box.innerHTML = learnLog.map(e => `<div class="ll-row"><div class="ll-txt">${esc(e.text)}</div><div class="ll-meta">${e.bookId ? `<button class="ll-jump" data-go="${e.id}">${llMeta(e)}</button>` : `<span style="font-size:12.5px;color:var(--mut)">${llMeta(e)}</span>`}<span class="ll-date">${new Date(e.ts).toLocaleDateString()}</span><button class="ll-del" data-del="${e.id}">\u2715</button></div></div>`).join("");
+  box.querySelectorAll(".ll-del").forEach(b => b.onclick = async () => { await learnDel(b.dataset.del); llRender(); });
+  box.querySelectorAll(".ll-jump").forEach(b => b.onclick = async () => { const e = learnLog.find(x => x.id === b.dataset.go); if (e && e.bookId) { try { await openReader(e.bookId); if (e.page) { rdPage = e.page; renderPage(); } } catch (_) {} } });
+}
+(function () { const a = $("rl_add"); if (a) a.onclick = async () => { const v = $("rl_input").value; if (!v.trim()) { $("rl_hint").textContent = "Type something first."; return; } await learnAdd(v); $("rl_input").value = ""; $("rl_hint").textContent = "Added \u2713 \u2014 see it in your Library"; llRenderRecent(); if (typeof llRender === "function") llRender(); }; })();
 // --- Overview sidebar: confidence rating + notes per page ---
 function renderOverview() {
   const panel = $("rd_overpanel"); if (!panel) return;
