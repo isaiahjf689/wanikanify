@@ -3149,7 +3149,8 @@ function fmtClock(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60)
 function fmtDur(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? h + "h " + m + "m" : m + "m"; }
 function tmPaint() { const el = $("rd_timer"); if (!el) return; el.hidden = false; el.textContent = fmtClock(tmRemain); el.classList.toggle("paused", !tmRunning); el.classList.toggle("low", tmRemain <= 60); }
 function sessEntry(state) { if (sess && sess[state] != null) sess[state]++; }
-function tmStartSession() { tmRemain = tmLen * 60; tmRunning = true; sess = { pages: new Set(rdPage ? [rdPage] : []), stuck: 0, gist: 0, learned: 0 }; tmPaint(); tmTickOn(); }
+function tmStartSession() { tmRemain = tmLen * 60; tmRunning = true; sess = { pages: new Set(), books: new Set(), stuck: 0, gist: 0, learned: 0 }; if (rdBook && rdBook.id) { sess.books.add(rdBook.id); sess.pages.add(rdBook.id + ":" + rdPage); } tmPaint(); tmTickOn(); }
+function tmEnterReader() { if (tmRemain > 0 && sess) tmResume(); else tmStartSession(); }   // resume the global session, or start a fresh one
 function tmTickOn() { clearInterval(tmInt); tmInt = setInterval(tmTick, 1000); }
 function tmTick() { if (!tmRunning) return; tmRemain--; readTotal++; if (++tmFlush >= 15) { tmFlush = 0; kvPut({ k: "read_total", s: readTotal }).catch(() => {}); } tmPaint(); if (tmRemain <= 0) tmEnd(); }
 function tmPause() { tmRunning = false; clearInterval(tmInt); kvPut({ k: "read_total", s: readTotal }).catch(() => {}); tmPaint(); }
@@ -3157,10 +3158,11 @@ function tmResume() { if (!rdBook || tmRemain <= 0) return; tmRunning = true; tm
 function tmToggle() { if (tmRunning) tmPause(); else if (tmRemain > 0) tmResume(); else tmStartSession(); }
 function tmEnd() { tmRunning = false; clearInterval(tmInt); kvPut({ k: "read_total", s: readTotal }).catch(() => {}); tmPaint(); showRecap(); }
 function showRecap() {
-  const s = sess || { pages: new Set(), stuck: 0, gist: 0, learned: 0 };
+  const s = sess || { pages: new Set(), books: new Set(), stuck: 0, gist: 0, learned: 0 };
   let box = $("rd_recap"); if (!box) { box = document.createElement("div"); box.id = "rd_recap"; document.body.appendChild(box); }
   box.hidden = false;
-  box.innerHTML = `<div class="rc-card"><div class="rc-title">Session complete \uD83C\uDF89</div><div class="rc-sub">${tmLen} min of reading${rdBook ? " \u00b7 " + esc(rdBook.name) : ""}</div><div class="rc-stats"><div class="rc-stat"><b>${s.pages.size}</b><span>pages</span></div><div class="rc-stat"><b style="color:#d9534f">${s.stuck}</b><span>stuck</span></div><div class="rc-stat"><b style="color:#d9a441">${s.gist}</b><span>gist</span></div><div class="rc-stat"><b style="color:#4a9e5c">${s.learned}</b><span>learned</span></div></div><div class="rc-btns"><button class="rc-b" id="rc_done">Done</button><button class="rc-b ok" id="rc_again">Another ${tmLen} min</button></div></div>`;
+  const nbooks = (s.books ? s.books.size : 0);
+  box.innerHTML = `<div class="rc-card"><div class="rc-title">Session complete \uD83C\uDF89</div><div class="rc-sub">${tmLen} min of reading \u00b7 ${nbooks} book${nbooks === 1 ? "" : "s"}</div><div class="rc-stats"><div class="rc-stat"><b>${s.pages.size}</b><span>pages</span></div><div class="rc-stat"><b style="color:#d9534f">${s.stuck}</b><span>stuck</span></div><div class="rc-stat"><b style="color:#d9a441">${s.gist}</b><span>gist</span></div><div class="rc-stat"><b style="color:#4a9e5c">${s.learned}</b><span>learned</span></div></div><div class="rc-btns"><button class="rc-b" id="rc_done">Done</button><button class="rc-b ok" id="rc_again">Another ${tmLen} min</button></div></div>`;
   $("rc_done").onclick = () => { box.hidden = true; };
   $("rc_again").onclick = () => { box.hidden = true; tmStartSession(); };
 }
@@ -3296,12 +3298,12 @@ async function openReader(id) {
   rdOverOn = false; $("rd_over").classList.remove("on"); $("rd_overscrim").hidden = true; $("rd_overpanel").classList.remove("open");
   await loadReaderTrans(b);
   $("reader").hidden = false; $("rd_title").textContent = b.name;
-  try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; rdPage = 1; renderPage(); await timerLoad(); tmStartSession(); }
+  try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(b.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; rdPage = 1; await timerLoad(); tmEnterReader(); renderPage(); }
   catch (e) { console.error(e); $("rd_title").textContent = "Couldn't open: " + e.message; }
 }
 async function renderPage() {
   if (!rdPdf) return;
-  if (typeof sess !== "undefined" && sess) sess.pages.add(rdPage);
+  if (typeof sess !== "undefined" && sess) { sess.pages.add((rdBook && rdBook.id || "") + ":" + rdPage); if (rdBook && rdBook.id) sess.books.add(rdBook.id); }
   const page = await rdPdf.getPage(rdPage), base = page.getViewport({ scale: 1 });
   const maxW = Math.min(window.innerWidth - 16, 820), vp = page.getViewport({ scale: (maxW / base.width) * 2 });
   const c = $("rd_canvas"); c.width = vp.width; c.height = vp.height;
