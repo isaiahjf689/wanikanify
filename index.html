@@ -1020,7 +1020,10 @@
       #s11 .ba-dbar>i{display:block;height:100%}
       #s11 .ba-dnext{font-size:13px;color:var(--mut);margin:2px 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       #s11 .ba-dgo{width:100%;color:#fff;border:0;border-radius:9px;padding:10px;font-weight:700}
-      #s11 .ba-undo{width:100%;margin-top:6px;background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:9px;padding:8px;font-weight:600;font-size:12px;cursor:pointer}
+      #s11 .ba-dall{width:100%;margin-top:6px;background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:9px;padding:8px;font-weight:600;font-size:12.5px;cursor:pointer}
+      #s11 .ba-back{background:transparent;border:0;color:var(--voc);font-weight:700;font-size:14px;padding:4px 0 8px;cursor:pointer}
+      #s11 .ba-rb{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:9px;padding:9px 12px;font-weight:600;font-size:12.5px;cursor:pointer;white-space:nowrap}
+      #s11 .ba-row.done .ba-rb{opacity:1}
       #s11 .ba-dcard.kaishi .ba-dgo,#s11 .ba-dcard.kaishi .ba-dbar>i{background:#0a9150}
       #s11 .ba-dcard.wk .ba-dgo,#s11 .ba-dcard.wk .ba-dbar>i{background:#d6187f}
       #s11 #ba_dopts{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:2px 0 10px;background:#fafafa}
@@ -2194,9 +2197,15 @@ async function khLoad(){ if(kaishiHist) return kaishiHist; try{ const o=await kv
 async function khSave(){ try{ await kvPut({k:"kaishi_hist", v:kaishiHist}); }catch(_){} }
 async function whLoad(){ if(wkHist) return wkHist; try{ const o=await kvGet("wk_hist"); wkHist=(o&&o.v)||[]; }catch(_){ wkHist=[]; } return wkHist; }
 async function whSave(){ try{ await kvPut({k:"wk_hist", v:wkHist}); }catch(_){} }
-async function undoDefault(src){
-  if(src==="wk"){ await whLoad(); await wkdLoad(); const last=wkHist.pop(); if(last){ last.forEach(w=>wkKanjiDone.delete(w)); wkdSave(); whSave(); } }
-  else { await khLoad(); await kdLoad(); const last=kaishiHist.pop(); if(last){ last.forEach(w=>kaishiDone.delete(w)); kdSave(); khSave(); } }
+let baDetail = null, _detChunks = { pool: [], done: [] };
+function defOrder(src){ return src==="wk" ? wkKanjiOrder() : KAISHI_ORDER; }
+function defDoneSet(src){ return (src==="wk" ? wkKanjiDone : kaishiDone) || new Set(); }
+function defPoolChunks(src, size){ return chunkArr(src==="wk" ? wkKanjiPool() : kaishiPool(), size); }
+function defDoneChunks(src, size){ const d = defDoneSet(src); return chunkArr(defOrder(src).filter(w => d.has(w)), size); }
+async function rollbackDefault(src, words){
+  if(!words || !words.length) return;
+  if(src==="wk"){ await wkdLoad(); words.forEach(w => wkKanjiDone.delete(w)); wkdSave(); }
+  else { await kdLoad(); words.forEach(w => kaishiDone.delete(w)); kdSave(); }
   if(typeof baRender==="function") baRender();
 }
 const KAISHI_ORDER = (typeof KAISHI_WORDS !== "undefined") ? [...KAISHI_WORDS] : [];
@@ -2259,20 +2268,20 @@ async function baRender() {
   const prog = $("ba_prog"); if (prog) prog.hidden = true;
   const nx = $("ba_next"); if (nx) nx.hidden = true;
   const box = $("ba_list"); if (!box) return;
-  const dcard = (src, icon, title, pool, total, done, next, size, hist) => {
+  if (baDetail) { renderBaDetail(baDetail, box, kn); return; }
+  const dcard = (src, icon, title, pool, total, done, next, size) => {
     const pct = total ? Math.round(done / total * 100) : 0;
     const nextTxt = next.length ? `Next ${next.length}: ${esc(next.slice(0, 6).join("\u3001"))}${next.length > 6 ? "\u2026" : ""}` : "All caught up \ud83c\udf89";
-    const last = (hist && hist.length) ? hist[hist.length - 1] : null;
     return `<div class="ba-dcard ${src}"><div class="ba-dtop"><span class="ba-dname">${icon} ${title}</span><span class="ba-dcount">${total ? pool.length + " to go \u00b7 " + done + " done" : ""}</span></div>`
       + (total ? `<div class="ba-dbar"><i style="width:${pct}%"></i></div>` : "")
       + `<div class="ba-dnext">${nextTxt}</div>`
       + (next.length ? `<button class="ba-dgo" data-src="${src}">\u25b6 Load next ${size}</button>` : "")
-      + (last ? `<button class="ba-undo" data-src="${src}">\u21a9 Put last batch back (${esc(last.slice(0, 3).join("\u3001"))}${last.length > 3 ? "\u2026" : ""})</button>` : "")
+      + (total ? `<button class="ba-dall" data-src="${src}">\ud83d\udcc2 All batches & rollback</button>` : "")
       + `</div>`;
   };
   let html = `<div class="ba-sec">Ready-made batches</div>`;
-  html += dcard("kaishi", "\ud83d\udfe2", "Kaishi common words", kPool, kTotal, kDone, _defNext.kaishi, kSize, kaishiHist);
-  if (wkAll.length) html += dcard("wk", "\ud83d\udd37", "WaniKani kanji", wkPool, wkTotal, wkDone, _defNext.wk, 5, wkHist);
+  html += dcard("kaishi", "\ud83d\udfe2", "Kaishi common words", kPool, kTotal, kDone, _defNext.kaishi, kSize);
+  if (wkAll.length) html += dcard("wk", "\ud83d\udd37", "WaniKani kanji", wkPool, wkTotal, wkDone, _defNext.wk, 5);
   else html += `<div class="ba-dcard wk"><div class="ba-dtop"><span class="ba-dname">\ud83d\udd37 WaniKani kanji</span></div><div class="ba-dnext">Load your WaniKani data in the Search tab to batch kanji in level order.</div></div>`;
   const total = batches.length, ndone = batches.filter(b => b.status === "done").length;
   const counts = { new: total - ndone, done: ndone, all: total };
@@ -2283,8 +2292,36 @@ async function baRender() {
   else html += list.map(b => { const first = b.words.slice(0, 4).map(w => (typeof w === "object" ? w.word : w)).join("\u3001"); const dn = b.status === "done"; return `<div class="ba-row${dn ? " done" : ""}"><div class="ba-main"><div class="ba-nm">${esc(b.name)}</div><div class="ba-sub">${b.words.length} words \u00b7 ${esc(first)}${b.words.length > 4 ? "\u2026" : ""}</div></div>${dn ? `<span class="ba-badge">\u2713 done</span>` : ""}<button class="ba-load" data-load="${b.id}">${dn ? "Redo" : "Load"}</button></div>`; }).join("");
   box.innerHTML = html;
   box.querySelectorAll(".ba-dgo").forEach(b => b.onclick = () => loadDefaultChunk(b.dataset.src, _defNext[b.dataset.src]));
-  box.querySelectorAll(".ba-undo").forEach(b => b.onclick = () => undoDefault(b.dataset.src));
+  box.querySelectorAll(".ba-dall").forEach(b => b.onclick = () => { baDetail = b.dataset.src; baRender(); });
   box.querySelectorAll("[data-load]").forEach(b => b.onclick = () => batchLoadInto(b.dataset.load));
+}
+function renderBaDetail(src, box, kn) {
+  const size = src === "wk" ? 5 : Math.max(1, Math.min(100, +($("ba_size") && $("ba_size").value) || 5));
+  const icon = src === "wk" ? "\ud83d\udd37" : "\ud83d\udfe2", title = src === "wk" ? "WaniKani kanji" : "Kaishi common words";
+  const total = defOrder(src).filter(w => !kn.has(w)).length;
+  const poolChunks = defPoolChunks(src, size), doneChunks = defDoneChunks(src, size);
+  const done = total - (src === "wk" ? wkKanjiPool() : kaishiPool()).length;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  _detChunks = { src, pool: poolChunks, done: doneChunks };
+  const fb = $("ba_filters"); if (fb) fb.innerHTML = "";
+  const prev = (c) => `${esc(c.slice(0, 6).join("\u3001"))}${c.length > 6 ? "\u2026" : ""}`;
+  let html = `<button class="ba-back" id="ba_back">\u2039 All batches</button>`;
+  html += `<div class="ba-dcard ${src}" style="margin-bottom:12px"><div class="ba-dtop"><span class="ba-dname">${icon} ${title}</span><span class="ba-dcount">${done}/${total} done \u00b7 ${size}/batch</span></div><div class="ba-dbar"><i style="width:${pct}%"></i></div></div>`;
+  // Next up
+  html += `<div class="ba-sec">Next up</div>`;
+  if (!poolChunks.length) html += `<div class="ba-empty">All caught up \ud83c\udf89</div>`;
+  else {
+    html += poolChunks.slice(0, 15).map((c, i) => `<div class="ba-row ${src}"><div class="ba-main"><div class="ba-nm">${i === 0 ? "\u25b6 Next" : "Upcoming"} \u00b7 ${c.length} words</div><div class="ba-sub">${prev(c)}</div></div><button class="ba-load ba-poolload" data-pool="${i}">Load</button></div>`).join("");
+    if (poolChunks.length > 15) html += `<div class="ba-empty">+${poolChunks.length - 15} more upcoming</div>`;
+  }
+  // Downloaded (newest first) with rollback
+  html += `<div class="ba-sec">Downloaded${doneChunks.length ? ` <span class="ba-secn">${doneChunks.length}</span>` : ""}</div>`;
+  if (!doneChunks.length) html += `<div class="ba-empty">Nothing downloaded yet.</div>`;
+  else html += doneChunks.map((_, i) => i).reverse().map(i => { const c = doneChunks[i]; return `<div class="ba-row ${src} done"><div class="ba-main"><div class="ba-nm">Batch ${i + 1} \u00b7 ${c.length} words</div><div class="ba-sub">${prev(c)}</div></div><span class="ba-badge">\u2713 done</span><button class="ba-rb" data-done="${i}">\u21a9 Roll back</button></div>`; }).join("");
+  box.innerHTML = html;
+  $("ba_back").onclick = () => { baDetail = null; baRender(); };
+  box.querySelectorAll(".ba-poolload").forEach(b => b.onclick = () => loadDefaultChunk(src, _detChunks.pool[+b.dataset.pool]));
+  box.querySelectorAll(".ba-rb").forEach(b => b.onclick = () => rollbackDefault(src, _detChunks.done[+b.dataset.done]));
 }
 let _baGroups = null;
 async function baReadDeck(f) {
