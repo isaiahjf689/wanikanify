@@ -211,6 +211,8 @@
   #lib_rev .rv-worth { display:flex; gap:7px; flex-wrap:wrap; margin:2px 0 10px; }
   #lib_rev .rv-worth .rvw { background:#efe7d6; border:1px solid #e0d5bd; color:#6b5f46; border-radius:999px; padding:6px 13px; font-size:13px; font-weight:600; cursor:pointer; }
   #lib_rev .rv-worth .rvw.on { background:#6e4f93; border-color:#6e4f93; color:#fff; }
+  #lib_rev .rw .rw-mean { display:block; color:#4f4838; font-size:13.5px; margin-top:3px; }
+  #lib_rev .rw .rw-mean:empty { display:none; }
   #lib_rev .rw .rw-sub { display:block; color:#9b9078; font-size:12px; margin-top:2px; }
   #lib_rev .rw .rpg { color:#4a90d9; cursor:pointer; margin-left:5px; }
   #lib_rev .rw.known { opacity:.66; }
@@ -2951,6 +2953,30 @@ function isVerb(w) { const s = (w.reading && w.reading.length ? w.reading : (w.w
 // A word is "skip-worthy" only if it's not a verb, ranks past 12k (or is unranked), and appears just once in the book.
 const SKIP_RANK = 12000;
 function rvSkippable(w) { if (isVerb(w)) return false; const r = wordRank(w); return (!r || r > SKIP_RANK) && (w.freq || 0) <= 1; }
+// Lazy, cached dictionary glosses for the review list (book vocab stores no meanings).
+let glossCache = null, _glQueue = [], _glActive = 0, _glSeen = new Set(), _glSaveT = null;
+async function glLoad() { if (glossCache) return glossCache; try { const o = await kvGet("glosses"); glossCache = new Map(Object.entries((o && o.v) || {})); } catch (_) { glossCache = new Map(); } return glossCache; }
+function glSave() { clearTimeout(_glSaveT); _glSaveT = setTimeout(() => { try { kvPut({ k: "glosses", v: Object.fromEntries(glossCache) }); } catch (_) {} }, 800); }
+function glOf(w) { return (glossCache && glossCache.get(w.word)) || ""; }
+async function glLookup(w) {
+  try {
+    const all = (await jotoba(w.word)).map(mapWord).filter(x => x.word);
+    const matched = all.filter(x => !w.reading || kataToHira(x.reading) === kataToHira(w.reading));
+    const best = (matched.length ? matched : all).sort((a, b) => (b.common ? 1 : 0) - (a.common ? 1 : 0))[0];
+    return best ? (best.meaning || "").split(", ").slice(0, 3).join(", ") : "";
+  } catch (_) { return ""; }
+}
+function glPump() {
+  while (_glActive < 4 && _glQueue.length) {
+    const { w, onEach } = _glQueue.shift(); _glActive++;
+    glLookup(w).then(m => { glossCache.set(w.word, m || ""); glSave(); try { onEach(w.word, m || ""); } catch (_) {} })
+      .catch(() => glossCache.set(w.word, "")).finally(() => { _glActive--; glPump(); });
+  }
+}
+function glEnqueue(words, onEach) {
+  for (const w of words) { const k = w.word; if (!k || (glossCache && glossCache.has(k)) || _glSeen.has(k)) continue; _glSeen.add(k); _glQueue.push({ w, onEach }); }
+  glPump();
+}
 function pdfMatches(w) {
   if (pdfFilter === "all") return true;
   const kn = pdfKnown(w), cm = pdfCommon(w);
@@ -3371,6 +3397,7 @@ async function openReview(id) {
 function renderReview() {
   const b = revBook; if (!b) return;
   if (!FREQ) loadFreq().then(() => { if (revBook) renderReview(); });
+  if (!glossCache) glLoad().then(() => { if (revBook) renderReview(); });
   const vocab = b.vocab || [];
   const pages = [...new Set(vocab.flatMap(w => w.pages || []))].sort((a, b) => a - b);
   const active = vocab.filter(w => !blacklist.has(w.word) && !revRm.has(w.word) && (w.pages || []).some(p => !revEx.has(p)));
@@ -3393,7 +3420,7 @@ function renderReview() {
     const ftag = FREQ ? (r ? `<span class="rwfreq">#${fmtRank(r)}</span>` : `<span class="rwfreq rare">rare</span>`) : "";
     const skip = !isKn && rvSkippable(w);
     const stag = skip ? `<span class="rwskip" title="not a verb, past #${(SKIP_RANK/1000)}k, appears once">skip?</span>` : "";
-    return `<div class="rw${isKn ? " known" : ""}${skip ? " skip" : ""}">${cb}<div class="rw-main"><span class="rwch">${esc(w.surface || w.word)}</span>${dict}${ftag}${stag}<span class="rw-sub">${esc(w.reading || "")}${w.freq > 1 ? " \u00d7" + w.freq : ""}${pgs ? "  " + pgs : ""}</span></div><span class="rx"><button class="rrm" data-w="${esc(w.word)}" title="Remove from this book">🗑</button><button class="rbl" data-w="${esc(w.word)}" title="Blacklist everywhere">🚫</button></span></div>`;
+    return `<div class="rw${isKn ? " known" : ""}${skip ? " skip" : ""}">${cb}<div class="rw-main"><span class="rwch">${esc(w.surface || w.word)}</span>${dict}${ftag}${stag}<span class="rw-mean" data-mw="${esc(w.word)}">${esc(glOf(w))}</span><span class="rw-sub">${esc(w.reading || "")}${w.freq > 1 ? " \u00d7" + w.freq : ""}${pgs ? "  " + pgs : ""}</span></div><span class="rx"><button class="rrm" data-w="${esc(w.word)}" title="Remove from this book">🗑</button><button class="rbl" data-w="${esc(w.word)}" title="Blacklist everywhere">🚫</button></span></div>`;
   };
   let html = "";
   if (unknownAll.length) {
@@ -3403,6 +3430,7 @@ function renderReview() {
   }
   if (known.length) html += `<div class="sec-head"><b>Known</b><span>${known.length}</span></div>` + known.map(w => row(w, true)).join("");
   $("rev_words").innerHTML = html || '<div class="none">All words are excluded.</div>';
+  if (glossCache) glEnqueue([...unknownAll, ...known], (word, mean) => { if (!mean) return; $("rev_words").querySelectorAll(".rw-mean").forEach(el => { if (el.dataset.mw === word) el.textContent = mean; }); });
   const setImpBtn = () => { const n = selN(); $("rev_imp").textContent = n ? `Break down ${n} selected \u2192` : (unknown.length ? "No words selected" : "Nothing unknown"); $("rev_imp").disabled = !n; };
   setImpBtn();
   $("rev_words").querySelectorAll(".rvsel").forEach(cb => cb.onchange = () => { cb.checked ? revSel.delete(cb.dataset.w) : revSel.add(cb.dataset.w); setImpBtn(); const s = $("rev_selc"); if (s) s.textContent = `${selN()}/${unknown.length} selected`; });
