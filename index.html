@@ -2111,7 +2111,7 @@ function wkRow(s, type, i) {
   const ch = s.chars ? esc(s.chars) : (s.img ? `<img class="rimg" src="${esc(s.img)}">` : "?");
   const kn = knownAs(s, type);
   const badge = kn ? `<span class="knownbadge">known</span>` : "";
-  return `<div class="bdi c-${col}"><label class="bdihdr"><input type="checkbox" data-t="${type}" data-i="${i}" ${kn ? "" : "checked"}><span class="ch">${ch}</span><b>${esc(s.meanings.slice(0, 2).join(", "))}</b>${badge}</label><details><summary>info</summary><div class="wkb">${subjectInfoHTML(s, type)}</div></details></div>`;
+  return `<div class="bdi c-${col}"><label class="bdihdr"><input type="checkbox" data-t="${type}" data-i="${i}" ${kn ? "" : "checked"}><span class="ch">${ch}</span><b>${esc(s.meanings.slice(0, 2).join(", "))}</b>${badge}${type === "vocab" ? freqBadge(s.chars, "") : ""}</label><details><summary>info</summary><div class="wkb">${subjectInfoHTML(s, type)}</div></details></div>`;
 }
 const unkRow = (ch, i) => {
   const ck = ckMap && ckMap.get(ch);
@@ -2129,7 +2129,7 @@ function vocRow(v, i) {
   const rd = v.form ? `<span class="rd">${esc(v.reading || v.chars)}</span>` : "";
   const cv = cvMap && cvMap.get(v.chars);
   const badge = cv ? `<span class="knownbadge" style="background:#6e4f93">custom mnemonic</span>` : `<span class="knownbadge">not in WK</span>`;
-  return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-t="vocab" data-i="${i}" checked><span class="ch">${esc(ch)}</span>${rd}<b>${esc((v.meaning || "").split(", ").slice(0, 2).join(", "))}</b>${badge}</label><details><summary>info</summary><div class="wkb">${freqSpellMeta(v)}${vocabInfoHTML(v)}</div></details><button class="ck-edit cv-edit" data-cv="${esc(v.chars)}">${cv ? "Edit mnemonic" : "+ Add mnemonic"}</button></div>`;
+  return `<div class="bdi c-v"><label class="bdihdr"><input type="checkbox" data-t="vocab" data-i="${i}" checked><span class="ch">${esc(ch)}</span>${rd}<b>${esc((v.meaning || "").split(", ").slice(0, 2).join(", "))}</b>${badge}${freqBadge(ch, v.chars)}</label><details><summary>info</summary><div class="wkb">${freqSpellMeta(v)}${vocabInfoHTML(v)}</div></details><button class="ck-edit cv-edit" data-cv="${esc(v.chars)}">${cv ? "Edit mnemonic" : "+ Add mnemonic"}</button></div>`;
 }
 
 $("c5_break").onclick = async () => {
@@ -2434,7 +2434,7 @@ async function cvSave() { try { await kvPut({ k: "customVocab", v: Object.fromEn
 function ckRadList() { if (_ckRadList) return _ckRadList; _ckRadList = (idx && idx.byId) ? [...idx.byId.values()].filter(s => s.type === "radical") : []; return _ckRadList; }
 function ckChip(r) { const g = r.chars ? esc(r.chars) : (r.img ? `<img src="${esc(r.img)}">` : "?"); return `${g}<span class="cm">${esc((r.meanings || [])[0] || "")}</span>`; }
 function renderKanjiList() { if (!bdOut) return; $("c5_kanji").innerHTML = bdOut.kanji.map((s, i) => wkRow(s, "kanji", i)).join("") + bdOut.unknown.map((ch, i) => unkRow(ch, i)).join(""); }
-function renderVocabList() { if (!bdOut) return; $("c5_vocab").innerHTML = bdOut.vocab.map((v, i) => vocRow(v, i)).join(""); }
+function renderVocabList() { if (!bdOut) return; if (!FREQ) loadFreq().then(() => { if (bdOut) renderVocabList(); }); $("c5_vocab").innerHTML = bdOut.vocab.map((v, i) => vocRow(v, i)).join(""); }
 function renderCKResults(q) {
   q = (q || "").trim().toLowerCase();
   let list = ckRadList();
@@ -2940,6 +2940,7 @@ async function loadFreq() {
 }
 function wordRank(w) { if (!FREQ) return null; const word = (w.word || "").normalize("NFKC"), form = (w.form || "").normalize("NFKC"); return FREQ.get(word) || (form && FREQ.get(form)) || null; }
 function fmtRank(r) { return r >= 1000 ? (r / 1000).toFixed(r >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : "" + r; }
+function freqBadge(word, form) { if (!FREQ) return ""; const r = wordRank({ word: word || "", form: form || "" }); return r ? `<span class="freqtag">#${fmtRank(r)}</span>` : `<span class="freqtag rare">rare</span>`; }
 function pdfMatches(w) {
   if (pdfFilter === "all") return true;
   const kn = pdfKnown(w), cm = pdfCommon(w);
