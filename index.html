@@ -407,6 +407,10 @@
   .fieldpick .rd { color: var(--mut); }
   .bdi.is-known { background: #edf6ed; }
   .kmark { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #4a9d5b; border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
+  .pfilter { display:flex; gap:7px; flex-wrap:wrap; margin:6px 0 10px; }
+  .pfilter .pf { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:7px 13px; font-size:13px; font-weight:600; color:var(--fg); cursor:pointer; box-shadow:none; }
+  .pfilter .pf.on { background:var(--voc); color:#fff; border-color:var(--voc); }
+  .pfilter .pf b { font-weight:800; }
   .prune { background: #f6f1e8; border: 1px solid #e7decb; border-radius: 10px; padding: 10px; margin: 8px 0; }
   .prune-h { font-size: 13px; color: var(--mut); margin-bottom: 6px; }
   .prune-pgs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
@@ -678,6 +682,7 @@
         <summary>📄 Import vocab from a PDF</summary>
         <label class="pick" id="c5_pick"><span id="c5_pickTxt">Tap to choose a PDF</span><input id="c5_file" type="file" accept="application/pdf,.pdf"></label>
         <div class="msg" id="c5_pmsg">Pulls the text, splits it into words, and lists them to pick from. Needs a text PDF (not a scan). First run downloads a ~15MB tokenizer dictionary.</div>
+        <div id="c5_pfilter" class="pfilter" hidden></div>
         <div id="c5_prune" class="prune" hidden></div>
         <div id="c5_parsed"></div>
         <div class="row" id="c5_addrow" hidden><button class="big" id="c5_addsel">Add ticked words to your set</button></div>
@@ -2827,23 +2832,38 @@ $("c5_file").onchange = async e => {
     enrichMeanings();
   } catch (err) { console.error(err); msg("c5_pmsg", "Couldn't parse that PDF: " + esc(err.message), true); }
 };
+let pdfFilter = "all";   // all | commonnew | new | common
+function pdfKnown(w) { const fk = w.form && knownWords.has(w.form) && knownKind.get(w.form) !== "radical"; return (knownWords.has(w.word) && knownKind.get(w.word) !== "radical") || fk; }
+function pdfCommon(w) { return KAISHI_WORDS.has(w.word) || (!!w.form && KAISHI_WORDS.has(w.form)); }
+function pdfMatches(w) { if (pdfFilter === "all") return true; const kn = pdfKnown(w), cm = pdfCommon(w); return pdfFilter === "commonnew" ? (cm && !kn) : pdfFilter === "new" ? !kn : pdfFilter === "common" ? cm : true; }
+function renderParsedFilter() {
+  const fb = $("c5_pfilter"); if (!fb) return;
+  fb.hidden = !pdfVocab.length; if (!pdfVocab.length) return;
+  const cn = pdfVocab.filter(w => pdfCommon(w) && !pdfKnown(w)).length;
+  const nw = pdfVocab.filter(w => !pdfKnown(w)).length;
+  const cm = pdfVocab.filter(w => pdfCommon(w)).length;
+  const chips = [["all", "All", pdfVocab.length], ["commonnew", "\uD83D\uDFE2 Common · new", cn], ["new", "New", nw], ["common", "Common", cm]];
+  fb.innerHTML = chips.map(([k, t, n]) => `<button class="pf${pdfFilter === k ? " on" : ""}" data-pf="${k}">${t} <b>${n}</b></button>`).join("");
+  fb.querySelectorAll(".pf").forEach(b => b.onclick = () => { pdfFilter = b.dataset.pf; renderParsed(); });
+}
 function renderParsed() {
   $("c5_addrow").hidden = !pdfVocab.length;
+  renderParsedFilter();
   $("c5_parsed").innerHTML = pdfVocab.map((w, i) => {
+    if (!pdfMatches(w)) return "";
     const wk = idx && idx.vocab.get(w.word);
     const fwk = (w.form && idx) ? idx.vocab.get(w.form) : null;
     const reading = wk ? ((wk.readings[0] || {}).reading || w.reading) : w.reading;
     let mean = wk ? wk.meanings.slice(0, 2).join(", ") : (w.meaning || "");
     if (w.form && w.forms) { const f = w.forms.find(x => x.kanji === w.form); if (f && f.gloss) mean = f.gloss; }
     else if (w.form && fwk) mean = fwk.meanings.slice(0, 2).join(", ");
-    const formKnown = w.form && knownWords.has(w.form) && knownKind.get(w.form) !== "radical";
-    const kn = (knownWords.has(w.word) && knownKind.get(w.word) !== "radical") || formKnown;
+    const kn = pdfKnown(w);
     const untick = kn || w.boilerOnly;
     const badge = kn ? `<span class="kmark">\u2713 known</span>` : (wk ? '<span class="wkt v">WK</span>' : "");
     const tdk = w.boilerOnly ? `<span class="tdk">Tadoku?</span>` : "";
     const spKana = !/[一-鿿々]/.test(w.form || w.word) || w.uk;
     const spell = `<span class="spell ${spKana ? "s-k" : "s-j"}">${spKana ? "かな" : "漢字"}</span>`;
-    const commonTag = w.common === true ? '<span class="commontag">common</span>' : "";
+    const commonTag = pdfCommon(w) ? '<span class="commontag">common</span>' : "";
     const pg = (w.pages && w.pages.length) ? `<div class="pgrow">${w.pages.map(p => `<button class="pgbtn" data-pg="${p}">p${p}</button>`).join("")}</div>` : "";
     const kana = !/[一-鿿々]/.test(w.word);
     const formUI = !kana ? "" : (w.form
