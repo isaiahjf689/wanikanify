@@ -3553,13 +3553,14 @@ function showRecap() {
   $("rc_again").onclick = () => { box.hidden = true; tmStartSession(); };
 }
 // Stuck box
-function skOpen() { if (!rdBook) return; $("rd_stuckbox").hidden = false; $("sk_phase1").hidden = false; $("sk_phase2").hidden = true; skRemain = skLen * 60; skPaint(); clearInterval(skInt); skInt = setInterval(() => { skRemain--; skPaint(); if (skRemain <= 0) skToPrompt(true); }, 1000); }
+function skTickOn() { clearInterval(skInt); skInt = setInterval(() => { skRemain--; skPaint(); if (skRemain <= 0) skToPrompt(true); }, 1000); }
+function skOpen() { if (!rdBook) return; $("rd_stuckbox").hidden = false; $("sk_phase1").hidden = false; $("sk_phase2").hidden = true; skRemain = skLen * 60; skPaint(); skTickOn(); }
 function skPaint() { const t = $("sk_time"); if (t) { t.textContent = fmtClock(skRemain); t.classList.toggle("low", skRemain <= 30); } }
 function skClose() { clearInterval(skInt); $("rd_stuckbox").hidden = true; }
 function skRenderStates() { const box = $("sk_states"); if (box) { box.innerHTML = llStateButtons(skState); box.querySelectorAll(".rl-sb").forEach(b => b.onclick = () => { skState = b.dataset.s; skRenderStates(); }); } }
 function skToPrompt(timedOut) {
   clearInterval(skInt); skState = timedOut ? "stuck" : "learned";
-  skPausedMain = tmRunning; if (tmRunning) tmPause();   // writing the note shouldn't count toward the session
+  // Stuck time counts toward the session — the main timer keeps running through the whole stuck flow.
   $("sk_phase1").hidden = true; $("sk_phase2").hidden = false;
   $("sk_ptitle").textContent = timedOut ? "Time's up \u2014 jot it & move on" : "Nice \u2014 what clicked?";
   $("sk_phint").textContent = rdBook ? ("Tagging: " + rdBook.name + (rdPage ? " \u00b7 p" + rdPage : "")) : "";
@@ -3570,7 +3571,7 @@ function skToPrompt(timedOut) {
   const got = $("sk_got"); if (got) got.onclick = () => skToPrompt(false);
   const done = $("sk_done"); if (done) done.onclick = () => skToPrompt(true);
   const cancel = $("sk_cancel"); if (cancel) cancel.onclick = skClose;
-  const save = $("sk_save"); if (save) save.onclick = async () => { const t = $("sk_text").value; if (t.trim()) { await learnAdd(t, skState); if (typeof llRender === "function") llRender(); } $("sk_text").value = ""; skClose(); if (skPausedMain) { skPausedMain = false; tmResume(); } };
+  const save = $("sk_save"); if (save) save.onclick = async () => { const t = $("sk_text").value; if (t.trim()) { await learnAdd(t, skState); if (typeof llRender === "function") llRender(); } $("sk_text").value = ""; skClose(); };
   const tc = $("rd_timer"); if (tc) tc.onclick = tmToggle;
   const b = $("set_timersave"); if (b) b.onclick = async () => {
     const L = Math.max(1, Math.min(180, +$("set_session").value || 25)), S = Math.max(1, Math.min(60, +$("set_stuck").value || 5));
@@ -3579,7 +3580,26 @@ function skToPrompt(timedOut) {
   };
 })();
 async function timerSettingsRender() { await timerLoad(); if ($("set_session")) $("set_session").value = tmLen; if ($("set_stuck")) $("set_stuck").value = skLen; if ($("set_total")) $("set_total").textContent = fmtDur(readTotal); }
-document.addEventListener("visibilitychange", () => { if (document.hidden) { if (tmRunning) tmPause(); } else { if (rdBook && !$("reader").hidden && tmRemain > 0 && !tmRunning) tmResume(); } });
+let tmBgAt = 0;
+function skPhase1Open() { const b = $("rd_stuckbox"), p = $("sk_phase1"); return !!(b && !b.hidden && p && !p.hidden); }
+document.addEventListener("visibilitychange", () => {
+  const stuckOpen = $("rd_stuckbox") && !$("rd_stuckbox").hidden;
+  if (document.hidden) {
+    if (tmRunning && stuckOpen) { tmBgAt = Date.now(); clearInterval(tmInt); clearInterval(skInt); }  // stuck: keep counting while away
+    else if (tmRunning) { tmPause(); }                                                                // normal: leaving reading pauses
+  } else {
+    if (tmBgAt) {
+      const secs = Math.max(0, Math.round((Date.now() - tmBgAt) / 1000)); tmBgAt = 0;
+      if (secs > 0) {
+        if (skPhase1Open()) skRemain -= secs;
+        tmRemain -= secs; readTotal += secs; kvPut({ k: "read_total", s: readTotal }).catch(() => {});
+      }
+      if (tmRemain <= 0) { tmFinish(); }
+      else { tmPaint(); if (tmRunning) tmTickOn(); }
+      if (skPhase1Open()) { if (skRemain <= 0) skToPrompt(true); else { skPaint(); skTickOn(); } }
+    } else if (rdBook && !$("reader").hidden && tmRemain > 0 && !tmRunning) { tmResume(); }
+  }
+});
 // --- Overview sidebar: confidence rating + notes per page ---
 function renderOverview() {
   const panel = $("rd_overpanel"); if (!panel) return;
