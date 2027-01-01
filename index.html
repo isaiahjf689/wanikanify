@@ -3647,10 +3647,11 @@ async function pageTextFor(p) {
   let t = ""; try { const page = await rdPdf.getPage(p); const tc = await page.getTextContent(); t = tc.items.map(i => i.str).join("").trim(); } catch (e) {}
   m[p] = t; return t;
 }
+let showPageText = false;   // bottom "tap a word" page-text panel — off by default
 async function updatePageText() {
   const el = $("rd_pagetext"); if (!el) return;
   const dk = $("rd_dict"); if (dk) dk.hidden = true;
-  if (rdTrOn || rdNoteOn || !rdPdf) { el.hidden = true; return; }   // a panel is open — the transcript yields to it
+  if (!showPageText || rdTrOn || rdNoteOn || !rdPdf) { el.hidden = true; return; }   // hidden unless explicitly enabled
   el.hidden = false;
   const p = rdPage, t = await pageTextFor(p);
   if (p !== rdPage) return;   // page changed while awaiting
