@@ -726,7 +726,7 @@
     <div class="sess-card idle" id="sess_card"></div>
     <label class="pick" id="lib_pick"><span id="lib_pickTxt">➕ Add PDF books</span><input id="lib_file" type="file" accept="application/pdf,.pdf" multiple></label>
     <label class="pick pick-sm" id="lib_fpick"><span>or add a whole folder of PDFs</span><input id="lib_folder" type="file" accept="application/pdf,.pdf" multiple webkitdirectory></label>
-    <div class="row lib-sortrow">Sort <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option><option value="tofinish">Fewest words to 100%</option></select></div>
+    <div class="row lib-sortrow">Sort <select id="lib_sort" style="flex:1"><option value="level">Difficulty</option><option value="name">Title</option><option value="added">Recently added</option><option value="tofinish">Fewest words to 100%</option><option value="common">Most common words to learn</option></select></div>
     <details class="lib-opts"><summary>⚙ Filters, planner &amp; backup</summary>
       <div class="libfilt" id="lib_filt"><div class="ff">Levels: <span id="lib_lvlf"></span></div><div class="ff">Coverage ≥ <input id="lib_covfmin" type="number" min="0" max="100" value="0">%</div><div class="ff">≤ <input id="lib_covf" type="number" min="0" max="100" value="100">%</div><div class="ff">Missing ≤ <input id="lib_missf" type="number" min="0" placeholder="∞" style="width:64px"> words</div><div class="ff"><label><input type="checkbox" id="lib_favf"> ★ Favorites only</label></div></div>
       <details class="planner" id="lib_planner"><summary>🎯 Coverage planner — fewest words to learn</summary><div class="msg2">Plans across the books matching the filters above. Slide your target, then Plan.</div><div class="row">Target <input id="lib_target" type="range" min="70" max="100" value="95" style="flex:1"><b id="lib_targetv">95%</b></div><button id="lib_plan">Plan</button><div id="lib_planout"></div></details>
@@ -2835,7 +2835,22 @@ $("c5_file").onchange = async e => {
 };
 let pdfFilter = "all";   // all | commonnew | new | common
 function pdfKnown(w) { const fk = w.form && knownWords.has(w.form) && knownKind.get(w.form) !== "radical"; return (knownWords.has(w.word) && knownKind.get(w.word) !== "radical") || fk; }
-function pdfCommon(w) { return KAISHI_WORDS.has(w.word) || (!!w.form && KAISHI_WORDS.has(w.form)); }
+let KAISHI_READINGS = null;
+function kaishiReadings() {
+  if (KAISHI_READINGS) return KAISHI_READINGS;
+  KAISHI_READINGS = new Set();
+  if (idx && idx.vocab) for (const kw of KAISHI_WORDS) { const v = idx.vocab.get(kw); if (v && v.readings) for (const r of v.readings) { const rr = (r && (r.reading || r)) || ""; if (rr) KAISHI_READINGS.add(kataToHira(rr)); } }
+  return KAISHI_READINGS;
+}
+// A word counts as "common" if its dictionary form OR resolved kanji form is on the Kaishi list.
+// For a kana-written word, we also match its reading against common words' readings, so e.g.
+// わかる (kana in the book) is caught even though Kaishi stores it as 分かる.
+function pdfCommon(w) {
+  if (KAISHI_WORDS.has(w.word) || (!!w.form && KAISHI_WORDS.has(w.form))) return true;
+  const kana = !/[\u4e00-\u9faf]/.test(w.word || "");
+  if (kana) { const rd = kataToHira(w.reading || w.word || ""); if (rd && kaishiReadings().has(rd)) return true; }
+  return false;
+}
 function pdfMatches(w) { if (pdfFilter === "all") return true; const kn = pdfKnown(w), cm = pdfCommon(w); return pdfFilter === "commonnew" ? (cm && !kn) : pdfFilter === "new" ? !kn : pdfFilter === "common" ? cm : true; }
 function renderParsedFilter() {
   const fb = $("c5_pfilter"); if (!fb) return;
@@ -3186,6 +3201,9 @@ async function libRender() {
   if (sort === "tofinish") {
     const mc = new Map(libBooks.map(b => { const c = bookCoverage(b); return [b.id, c ? c.missing.length : Infinity]; }));   // unknown words = words to learn for 100%
     libBooks.sort((a, b) => (mc.get(a.id) - mc.get(b.id)) || rank(a.level) - rank(b.level));
+  } else if (sort === "common") {
+    const mc = new Map(libBooks.map(b => { const c = bookCoverage(b); return [b.id, c ? c.commonMissing : -1]; }));   // most common words you'd learn
+    libBooks.sort((a, b) => (mc.get(b.id) - mc.get(a.id)) || rank(a.level) - rank(b.level));
   } else {
     libBooks.sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : sort === "added" ? b.added - a.added : rank(a.level) - rank(b.level));
   }
