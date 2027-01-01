@@ -2836,7 +2836,7 @@ function kuromojiWords(tokens) {
     const base = (t.base && t.base !== "*") ? t.base : t.surf;
     if (!/[\u4e00-\u9faf\u3040-\u30ff]/.test(base)) continue;
     if (/^[\u3040-\u309f]$/.test(base)) continue;
-    out.push({ word: base, reading: kataToHira(t.read && t.read !== "*" ? t.read : "") });
+    out.push({ word: base, reading: kataToHira(t.read && t.read !== "*" ? t.read : ""), pos: t.pos || "" });
   }
   return out;
 }
@@ -2858,11 +2858,12 @@ async function buildVocab(pages) {
       // Text-layer fallback (no API key): tokenize with kuromoji, surface = word.
       let toks = null;
       try { toks = await kuroTokenize(pg.text); } catch (e) { }
-      items = (toks ? kuromojiWords(toks) : tinyWords(pg.text)).map(w => ({ word: w.word, surface: w.word, reading: w.reading }));
+      items = (toks ? kuromojiWords(toks) : tinyWords(pg.text)).map(w => ({ word: w.word, surface: w.word, reading: w.reading, pos: w.pos || "" }));
     }
-    for (const { word, surface, reading } of items) {
+    for (const { word, surface, reading, pos } of items) {
       let e = map.get(word);
-      if (!e) { e = { word, reading, freq: 0, pages: new Set(), storySeen: false, surf: new Map() }; map.set(word, e); }
+      if (!e) { e = { word, reading, freq: 0, pages: new Set(), storySeen: false, surf: new Map(), pos: pos || "" }; map.set(word, e); }
+      if (pos && !e.pos) e.pos = pos;
       e.freq++; e.pages.add(pg.page);
       if (reading && !e.reading) e.reading = reading;
       if (surface) e.surf.set(surface, (e.surf.get(surface) || 0) + 1);
@@ -2875,7 +2876,7 @@ async function buildVocab(pages) {
   const out = [...map.values()].map(e => {
     let surface = e.word, best = -1;
     for (const [s, n] of e.surf) if (n > best) { best = n; surface = s; }
-    return { word: e.word, surface, reading: e.reading, freq: e.freq, pages: [...e.pages].sort((a, b) => a - b), boilerOnly: !e.storySeen };
+    return { word: e.word, surface, reading: e.reading, freq: e.freq, pages: [...e.pages].sort((a, b) => a - b), boilerOnly: !e.storySeen, pos: e.pos || "" };
   });
   return out.sort((a, b) => (a.pages[0] - b.pages[0]) || (b.freq - a.freq));
 }
@@ -2948,8 +2949,15 @@ async function loadFreq() {
 function wordRank(w) { if (!FREQ) return null; const word = (w.word || "").normalize("NFKC"), form = (w.form || "").normalize("NFKC"); return FREQ.get(word) || (form && FREQ.get(form)) || null; }
 function fmtRank(r) { return r >= 1000 ? (r / 1000).toFixed(r >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : "" + r; }
 function freqBadge(word, form) { if (!FREQ) return ""; const r = wordRank({ word: word || "", form: form || "" }); return r ? `<span class="freqtag">#${fmtRank(r)}</span>` : `<span class="freqtag rare">rare</span>`; }
-// Dictionary-form verbs always end in an う-row kana (the miner keys by lemma, so w.word is the plain form).
-function isVerb(w) { const s = (w.reading && w.reading.length ? w.reading : (w.word || "")); return s.length >= 2 && /[\u3046\u304f\u3050\u3059\u305a\u3064\u3065\u306c\u3075\u3076\u3077\u3080\u308b]$/.test(s); }
+// Verb test: trust stored part-of-speech when the miner captured it; else fall back to the shape of the dictionary form.
+// Plain-form verbs end in an う-row kana AND are written with hiragana okurigana — a katakana ending (消しゴム→ゴム, ビール) means a loanword noun, not a verb.
+function isVerb(w) {
+  if (w.pos) return /\u52d5\u8a5e/.test(w.pos);
+  const word = w.word || "";
+  if (/[\u30a0-\u30ff]$/.test(word)) return false;
+  const s = (w.reading && w.reading.length ? w.reading : word);
+  return s.length >= 2 && /[\u3046\u304f\u3050\u3059\u305a\u3064\u3065\u306c\u3075\u3076\u3077\u3080\u308b]$/.test(s);
+}
 // A word is "skip-worthy" only if it's not a verb, ranks past 12k (or is unranked), and appears just once in the book.
 const SKIP_RANK = 12000;
 function rvSkippable(w) { if (isVerb(w)) return false; const r = wordRank(w); return (!r || r > SKIP_RANK) && (w.freq || 0) <= 1; }
