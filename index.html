@@ -2927,15 +2927,15 @@ function pdfCommon(w) {
   if (rd) { rd = rd.normalize("NFKC"); if (kaishiReadings().has(rd)) return true; }
   return false;
 }
-// Word-frequency rank (Leeds internet-jp corpus, CC BY). Lower rank = more frequent. null = not in the ~44.5k list (too rare to rank).
+// Word-frequency rank (Jiten "Global" media corpus: anime/drama/novels/VN/manga/etc, CC BY-SA). "token\trank" lines, sorted by rank, capped ~60k. null = rarer than that.
 let FREQ = null, pdfRankMax = 15000;
 async function loadFreq() {
   if (FREQ) return FREQ;
   let text = "";
-  try { const c = await kvGet("jp_freq"); if (c && c.t) text = c.t; } catch (e) {}
-  if (!text) { try { const r = await fetch("./freq.txt"); if (r.ok) { text = await r.text(); kvPut({ k: "jp_freq", t: text }).catch(() => {}); } } catch (e) {} }
+  try { const c = await kvGet("jp_freq2"); if (c && c.t) text = c.t; } catch (e) {}
+  if (!text) { try { const r = await fetch("./freq.txt"); if (r.ok) { text = await r.text(); kvPut({ k: "jp_freq2", t: text }).catch(() => {}); } } catch (e) {} }
   FREQ = new Map();
-  if (text) { const L = text.split("\n"); for (let i = 0; i < L.length; i++) { const w = L[i].trim(); if (w && !FREQ.has(w)) FREQ.set(w, i + 1); } }
+  if (text) { const L = text.split("\n"); for (let i = 0; i < L.length; i++) { const line = L[i]; if (!line) continue; const t = line.indexOf("\t"); const tok = t < 0 ? line.trim() : line.slice(0, t); const rk = t < 0 ? i + 1 : (+line.slice(t + 1) || i + 1); if (tok && !FREQ.has(tok)) FREQ.set(tok, rk); } }
   return FREQ;
 }
 function wordRank(w) { if (!FREQ) return null; const word = (w.word || "").normalize("NFKC"), form = (w.form || "").normalize("NFKC"); return FREQ.get(word) || (form && FREQ.get(form)) || null; }
