@@ -168,6 +168,17 @@
   .book .cover .nocov { color:var(--mut); font-weight:700; }
   .book .cover .lvlpill { position:absolute; top:6px; left:6px; }
   .lvlpill { display:inline-block; font-size:11px; font-weight:700; color:#fff; background:#6e4f93; border-radius:6px; padding:1px 7px; }
+  .book .cover .stagebadge { position:absolute; bottom:6px; left:6px; z-index:2; display:flex; gap:3px; align-items:center; background:rgba(0,0,0,.55); border-radius:7px; padding:4px 6px; }
+  .book .cover .stagebadge i { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.35); }
+  .book .cover .stagebadge i.on { background:#f0c674; }
+  .book .cover .stagebadge.grad { background:#2f9150; color:#fff; font-size:11px; font-weight:800; padding:1px 8px; }
+  .bk-stage { font-size:12px; margin-top:6px; }
+  .bk-stage summary { cursor:pointer; color:#6e4f93; font-weight:700; }
+  .bk-stage .st-dots { display:inline-flex; gap:3px; vertical-align:middle; margin-left:3px; }
+  .bk-stage .st-dots i { width:6px; height:6px; border-radius:50%; background:#d9cfc0; display:inline-block; }
+  .bk-stage .st-dots i.on { background:#2f9150; }
+  .bk-stage .st-row { display:flex; gap:8px; align-items:center; padding:5px 2px; font-weight:500; color:var(--fg); }
+  .bk-stage .st-row input { width:18px; height:18px; accent-color:#2f9150; }
   .book .bk-b { padding:8px 10px; }
   .book .bk-t { font-size:13px; font-weight:600; line-height:1.3; overflow-wrap:anywhere; word-break:break-word; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
   .book .bk-cov { margin-top:3px; }
@@ -3195,6 +3206,26 @@ function renderLvlFilter() {
   box.innerHTML = LEVELS.map(l => `<span class="lvt${libFilter.levels.has(l) ? " on" : ""}" data-l="${esc(l)}">${esc(l)}</span>`).join("");
   box.querySelectorAll(".lvt").forEach(t => t.onclick = () => { const l = t.dataset.l; libFilter.levels.has(l) ? libFilter.levels.delete(l) : libFilter.levels.add(l); libRender(); });
 }
+const STAGES = [
+  { k: "cold", t: "Cold read \u2014 no lookups" },
+  { k: "intensive", t: "Intensive + mine" },
+  { k: "flow", t: "Flow re-read" },
+  { k: "voice", t: "Voice / audio" },
+  { k: "speed", t: "Speed re-read (next day)" }
+];
+function bookStageInfo(b) {
+  const st = b.stages || {};
+  const done = STAGES.filter(s => st[s.k]).length;
+  const grad = done === STAGES.length;
+  const ci = STAGES.findIndex(s => !st[s.k]);
+  return { st, done, grad, cur: grad ? "Graduated" : STAGES[ci].t };
+}
+function stagePips(st) { return STAGES.map(s => `<i class="${st[s.k] ? "on" : ""}"></i>`).join(""); }
+function paintStage(card, b) {
+  const i = bookStageInfo(b), pips = stagePips(i.st);
+  const bd = card.querySelector(".stagebadge"); if (bd) { bd.className = "stagebadge" + (i.grad ? " grad" : ""); bd.innerHTML = i.grad ? "\u2713" : pips; }
+  const sm = card.querySelector(".bk-stage > summary"); if (sm) sm.innerHTML = `${i.grad ? "\u2713 Graduated" : "Stage: " + esc(i.cur)} <span class="st-dots">${pips}</span>`;
+}
 async function libRender() {
   try { libBooks = (await libAll()).map(b => { const { bytes, ...rest } = b; return rest; }); } catch (e) { msg("lib_msg", "Couldn't open on-device storage: " + esc(e.message), true); return; }   // keep PDFs out of RAM; fetch per-book when needed
   const sort = $("lib_sort").value, rank = l => { const i = LEVELS.indexOf(l); return i < 0 ? 99 : i; };
@@ -3215,7 +3246,9 @@ async function libRender() {
     const miss = (c && c.missing.length) ? `<details class="bk-miss"><summary>missing ${c.missing.length} of ${c.types}${c.commonMissing ? ` \u00b7 <b class="cm-c">${c.commonMissing} common</b>` : ""}</summary>${c.missing.slice(0, 40).map(w => `<span class="mw">${esc(w.surface || w.word)}${w.surface && w.surface !== w.word ? ` <small>${esc(w.word)}</small>` : ""}<small> \u00d7${w.freq}</small></span>`).join("")}${c.missing.length > 40 ? `<span class="mw">+${c.missing.length - 40} more</span>` : ""}</details>` : "";
     const exPages = b.reviewed ? (b.excludePages || []) : (b.autoExcluded || []);
     const exLine = exPages.length ? `<div class="bk-ex" title="${b.reviewed ? "pages you excluded" : "pages Claude judged not part of the story"}">excluded pages: ${exPages.slice().sort((x, y) => x - y).map(p => "p" + p).join(" ")}${b.reviewed ? "" : " (auto)"}</div>` : "";
-    return `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span><input type="checkbox" class="bksel" data-id="${b.id}"${libSel.has(b.id) ? " checked" : ""}><button class="favbtn${b.fav ? " on" : ""}" data-fav="${b.id}" title="Favorite">${b.fav ? "\u2605" : "\u2606"}</button></div><div class="bk-b"><div class="bk-t">${esc(b.name)}</div><div class="bk-cov">${cov}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${(b.vocab && b.vocab.length) ? `<button class="mine-btn" data-rev="${b.id}">${b.reviewed ? "Reviewed \u2713" : "Review"}</button>` : ""}<button class="del" data-id="${b.id}">\u2715</button></div>${exLine}${miss}</div></div>`;
+    const si = bookStageInfo(b), pips = stagePips(si.st);
+    const stageChk = `<details class="bk-stage"><summary>${si.grad ? "\u2713 Graduated" : "Stage: " + esc(si.cur)} <span class="st-dots">${pips}</span></summary>${STAGES.map(s => `<label class="st-row"><input type="checkbox" data-stg="${b.id}" data-stgk="${s.k}"${si.st[s.k] ? " checked" : ""}> ${esc(s.t)}</label>`).join("")}</details>`;
+    return `<div class="book" data-bookcard="${b.id}"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span><input type="checkbox" class="bksel" data-id="${b.id}"${libSel.has(b.id) ? " checked" : ""}><button class="favbtn${b.fav ? " on" : ""}" data-fav="${b.id}" title="Favorite">${b.fav ? "\u2605" : "\u2606"}</button><span class="stagebadge${si.grad ? " grad" : ""}">${si.grad ? "\u2713" : pips}</span></div><div class="bk-b"><div class="bk-t">${esc(b.name)}</div><div class="bk-cov">${cov}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${(b.vocab && b.vocab.length) ? `<button class="mine-btn" data-rev="${b.id}">${b.reviewed ? "Reviewed \u2713" : "Review"}</button>` : ""}<button class="del" data-id="${b.id}">\u2715</button></div>${exLine}${miss}${stageChk}</div></div>`;
   }).join("") : '<div class="none">No books match \u2014 adjust the filters, or add PDFs above.</div>';
   $("lib_list").querySelectorAll(".cover").forEach(im => im.onclick = () => openReader(im.dataset.id));
   $("lib_list").querySelectorAll(".bksel").forEach(cb => { cb.onclick = e => e.stopPropagation(); cb.onchange = () => { cb.checked ? libSel.add(cb.dataset.id) : libSel.delete(cb.dataset.id); renderBulkBar(); }; });
@@ -3225,6 +3258,7 @@ async function libRender() {
   $("lib_list").querySelectorAll("button.del").forEach(bt => bt.onclick = async () => { if (confirm("Delete this book from your library?")) { await libDel(bt.dataset.id); libRender(); } });
   $("lib_list").querySelectorAll("button[data-mine]").forEach(bt => bt.onclick = async () => { const b = await libGet(bt.dataset.mine); if (!b) return; bt.disabled = true; bt.textContent = "Mining\u2026"; try { await mineBook(b); } catch (e) { msg("lib_msg", "Mine failed: " + esc(e.message), true); } libRender(); });
   $("lib_list").querySelectorAll("button[data-rev]").forEach(bt => bt.onclick = () => openReview(bt.dataset.rev));
+  $("lib_list").querySelectorAll("input[data-stg]").forEach(cb => cb.onchange = async () => { const b = await libGet(cb.dataset.stg); if (!b) return; b.stages = b.stages || {}; b.stages[cb.dataset.stgk] = cb.checked; await libPut(b); const card = cb.closest(".book"); if (card) paintStage(card, b); });
 }
 // ---- Per-book review & prune: exclude boilerplate pages, drop or blacklist words, by hand ----
 let revBook = null, revEx = new Set(), revRm = new Set(), revUnknown = [], revImpBuilt = null, revSel = new Set();
