@@ -204,6 +204,8 @@
   #lib_rev .rw .rw-main { flex:1; min-width:0; }
   #lib_rev .rw .rwch { font-weight:600; font-size:17px; }
   #lib_rev .rw .rw-dict { color:#8a7f6a; font-size:13px; margin-left:7px; }
+  #lib_rev .rw .rwfreq { display:inline-block; background:#e7e9f5; color:#4a4f7a; border-radius:6px; padding:1px 7px; font-size:11px; font-weight:700; margin-left:7px; vertical-align:middle; }
+  #lib_rev .rw .rwfreq.rare { background:#f3e3e0; color:#9a5a4a; }
   #lib_rev .rw .rw-sub { display:block; color:#9b9078; font-size:12px; margin-top:2px; }
   #lib_rev .rw .rpg { color:#4a90d9; cursor:pointer; margin-left:5px; }
   #lib_rev .rw.known { opacity:.66; }
@@ -3357,6 +3359,7 @@ async function openReview(id) {
 }
 function renderReview() {
   const b = revBook; if (!b) return;
+  if (!FREQ) loadFreq().then(() => { if (revBook) renderReview(); });
   const vocab = b.vocab || [];
   const pages = [...new Set(vocab.flatMap(w => w.pages || []))].sort((a, b) => a - b);
   const active = vocab.filter(w => !blacklist.has(w.word) && !revRm.has(w.word) && (w.pages || []).some(p => !revEx.has(p)));
@@ -3364,16 +3367,18 @@ function renderReview() {
   $("rev_cov").textContent = total ? `${Math.round(kn / total * 100)}% known` : "";
   $("rev_pages").innerHTML = pages.map(p => `<span class="rp${revEx.has(p) ? " ex" : ""}" data-p="${p}">p${p}</span>`).join("");
   $("rev_pages").querySelectorAll(".rp").forEach(el => el.onclick = () => { const p = +el.dataset.p; revEx.has(p) ? revEx.delete(p) : revEx.add(p); renderReview(); });
-  const byPage = (a, b) => (a.pages[0] - b.pages[0]) || (b.freq - a.freq);
-  const unknown = active.filter(w => !isKnownWord(w)).sort(byPage);
-  const known = active.filter(w => isKnownWord(w)).sort(byPage);
+  const byFreq = (a, b) => { const ra = wordRank(a), rb = wordRank(b); if (ra && rb) return ra - rb; if (ra) return -1; if (rb) return 1; return (b.freq - a.freq) || (a.pages[0] - b.pages[0]); };
+  const unknown = active.filter(w => !isKnownWord(w)).sort(byFreq);
+  const known = active.filter(w => isKnownWord(w)).sort(byFreq);
   revUnknown = unknown;
   const selN = () => unknown.filter(w => !revSel.has(w.word)).length;
   const row = (w, isKn) => {
     const dict = (w.surface && w.surface !== w.word) ? `<span class="rw-dict">${esc(w.word)}</span>` : "";
     const pgs = (w.pages || []).map(p => `<span class="rpg" data-p="${p}">p${p}</span>`).join("");
     const cb = isKn ? "" : `<input type="checkbox" class="rvsel" data-w="${esc(w.word)}"${revSel.has(w.word) ? "" : " checked"}>`;
-    return `<div class="rw${isKn ? " known" : ""}">${cb}<div class="rw-main"><span class="rwch">${esc(w.surface || w.word)}</span>${dict}<span class="rw-sub">${esc(w.reading || "")}${w.freq > 1 ? " \u00d7" + w.freq : ""}${pgs ? "  " + pgs : ""}</span></div><span class="rx"><button class="rrm" data-w="${esc(w.word)}" title="Remove from this book">🗑</button><button class="rbl" data-w="${esc(w.word)}" title="Blacklist everywhere">🚫</button></span></div>`;
+    const r = wordRank(w);
+    const ftag = FREQ ? (r ? `<span class="rwfreq">#${fmtRank(r)}</span>` : `<span class="rwfreq rare">rare</span>`) : "";
+    return `<div class="rw${isKn ? " known" : ""}">${cb}<div class="rw-main"><span class="rwch">${esc(w.surface || w.word)}</span>${dict}${ftag}<span class="rw-sub">${esc(w.reading || "")}${w.freq > 1 ? " \u00d7" + w.freq : ""}${pgs ? "  " + pgs : ""}</span></div><span class="rx"><button class="rrm" data-w="${esc(w.word)}" title="Remove from this book">🗑</button><button class="rbl" data-w="${esc(w.word)}" title="Blacklist everywhere">🚫</button></span></div>`;
   };
   let html = "";
   if (unknown.length) html += `<div class="sec-head"><b>Don\u2019t know yet</b><span id="rev_selc">${selN()}/${unknown.length} selected</span><a class="rvall" data-a="all">all</a><a class="rvall" data-a="none">none</a></div>` + unknown.map(w => row(w, false)).join("");
