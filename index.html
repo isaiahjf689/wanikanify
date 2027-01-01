@@ -388,8 +388,11 @@
   #ck_save { margin-top:18px; width:100%; background:#6e4f93; color:#fff; border:none; border-radius:11px; padding:13px; font-size:16px; font-weight:700; cursor:pointer; }
   button.ck-edit { margin-top:3px; background:#4a3a66; color:#f0e9dc; border:1px solid #6e4f93; border-radius:9px; padding:7px 12px; font-size:13px; font-weight:600; cursor:pointer; }
   .bdi .ck-prev img { height:18px; vertical-align:-3px; }
-  .rd-nav { display:flex; gap:10px; padding:12px; background:#2a241f; }
-  .rd-nav button { flex:1; background:#6e4f93; }
+  .rd-ratebar { display:flex; gap:7px; padding:10px 12px 0; background:#2a241f; }
+  .rd-ratebar .rb-btn { flex:1; background:#241f1a; color:#cbbfa8; border:1px solid var(--rc,#4a4030); border-radius:11px; padding:13px 4px; font-size:14px; font-weight:700; cursor:pointer; box-shadow:none; }
+  .rd-ratebar .rb-btn.on { background:var(--rc); color:#fff; border-color:var(--rc); }
+  .rd-nav { display:flex; gap:10px; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:#2a241f; }
+  .rd-nav button { flex:1; background:#6e4f93; font-size:20px; padding:8px; }
   .rd-nav button:disabled { opacity:.35; }
   /* ===== Settings ===== */
   .tabs2 { flex-wrap: wrap; }
@@ -735,12 +738,13 @@
     </div></div>
     <div class="rd-stage"><canvas id="rd_canvas"></canvas></div>
     <div id="rd_trans" hidden></div>
-    <div id="rd_notepanel" hidden><div class="rn-head"><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button><button data-t="learned">Log</button></div><button id="rn_full" class="rn-fullbtn">Expand</button></div><div id="rn_page"><div class="rn-rate" id="rd_rate"></div><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div><div id="rn_learned" hidden><textarea id="rl_input" placeholder="Note about this page…"></textarea><div class="rl-states" id="rl_states"></div><input id="rl_pattern" class="rl-pat" list="rl_patlist" autocomplete="off" placeholder="Pattern (optional) — こと, い-stem join…"><datalist id="rl_patlist"></datalist><div class="rn-hint" id="rl_hint"></div><button id="rl_add" class="rl-add">Add to notes</button><div id="rl_recent"></div></div></div>
+    <div id="rd_notepanel" hidden><div class="rn-head"><div class="rn-tabs"><button data-t="page" class="on">This page</button><button data-t="book">Notebook</button><button data-t="learned">Log</button></div><button id="rn_full" class="rn-fullbtn">Expand</button></div><div id="rn_page"><textarea id="rd_noteinput" placeholder="Notes for this page…"></textarea><div class="rn-hint" id="rd_notehint"></div></div><div id="rn_book" hidden><textarea id="rd_booknote" placeholder="Anything about this book — type P12 (any page number) to link to a page…"></textarea><div class="rn-hint" id="rd_booknotehint"></div><div class="rn-links" id="rd_booklinks"></div></div><div id="rn_learned" hidden><textarea id="rl_input" placeholder="Note about this page…"></textarea><div class="rl-states" id="rl_states"></div><input id="rl_pattern" class="rl-pat" list="rl_patlist" autocomplete="off" placeholder="Pattern (optional) — こと, い-stem join…"><datalist id="rl_patlist"></datalist><div class="rn-hint" id="rl_hint"></div><button id="rl_add" class="rl-add">Add to notes</button><div id="rl_recent"></div></div></div>
     <div id="rd_overscrim" hidden></div>
     <div id="rd_overpanel"></div>
     <div id="rd_pagetext" hidden></div>
     <div id="rd_dict" hidden></div>
-    <div class="rd-nav"><button id="rd_prev">‹ Prev</button><button id="rd_next">Next ›</button></div>
+    <div class="rd-ratebar" id="rd_ratebar"></div>
+    <div class="rd-nav"><button id="rd_prev">‹</button><button id="rd_next">›</button></div>
   </div>
 
   <div id="lib_pick_ov" hidden>
@@ -3342,6 +3346,16 @@ function applyPageRating() {
   const bd = $("rd_ratebadge");
   if (bd) { if (ri) { bd.textContent = ri.t; bd.style.background = ri.c; bd.hidden = false; } else bd.hidden = true; }
 }
+function renderRateBar() {
+  const box = $("rd_ratebar"); if (!box) return;
+  const cur = rateFor(rdPage);
+  box.innerHTML = RATE.map(r => `<button class="rb-btn${cur === r.k ? " on" : ""}" data-k="${r.k}" style="--rc:${r.c}">${r.t}</button>`).join("");
+  box.querySelectorAll(".rb-btn").forEach(b => b.onclick = () => {
+    if (!rdBook) return; if (!rdBook.ratings) rdBook.ratings = {};
+    if (rdBook.ratings[rdPage] === b.dataset.k) delete rdBook.ratings[rdPage]; else rdBook.ratings[rdPage] = b.dataset.k;
+    saveBook(); renderRateBar(); renderRateChips(); updateNoteBtn(); applyPageRating(); if (rdOverOn) renderOverview();
+  });
+}
 function renderRateChips() {
   const box = $("rd_rate"); if (!box) return;
   const cur = rateFor(rdPage);
@@ -3722,6 +3736,7 @@ async function renderPage() {
   if (rdOverOn) renderOverview();
   updatePageText();
   applyPageRating();
+  renderRateBar();
 }
 $("rd_prev").onclick = () => { if (rdPage > 1) { rdPage--; renderPage(); } };
 $("rd_next").onclick = () => { if (rdPage < rdPages) { rdPage++; renderPage(); } };
