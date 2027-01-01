@@ -131,6 +131,7 @@
   .cov.hi { background:#d8f5dd; color:#137a33; } .cov.mid { background:#fdf3d2; color:#876b00; } .cov.lo { background:#fde0e0; color:#a32222; }
   .bk-miss { font-size:12px; margin-top:4px; } .bk-miss summary { cursor:pointer; color:#8a7f6a; }
   .bk-miss .mw { display:inline-block; margin:2px 6px 2px 0; } .bk-miss .mw small { opacity:.55; }
+  .bk-miss .cm-c { color:#2f9150; font-weight:700; }
   .bk-ex { font-size:11px; color:#a35270; margin-top:3px; }
   .mine-btn { font-size:12px; padding:2px 9px; }
   .planner { margin:10px 0; border:1px solid #efe8d9; border-radius:10px; padding:9px 11px; background:var(--card); }
@@ -3160,7 +3161,8 @@ function bookCoverage(b) {
   let total = 0, kn = 0;
   for (const w of vocab) { total += w.freq; if (isKnownWord(w)) kn += w.freq; }
   const missing = vocab.filter(w => !isKnownWord(w)).sort((a, b) => b.freq - a.freq);
-  return { pct: total ? Math.round(kn / total * 100) : 0, total, known: kn, missing, types: vocab.length };
+  const commonMissing = missing.filter(w => pdfCommon(w)).length;
+  return { pct: total ? Math.round(kn / total * 100) : 0, total, known: kn, missing, commonMissing, types: vocab.length };
 }
 let libFilter = { levels: new Set(), covMax: 100, covMin: 0, missMax: Infinity, favOnly: false }, libSel = new Set();
 function passesFilter(b) {
@@ -3192,7 +3194,7 @@ async function libRender() {
   $("lib_list").innerHTML = shown.length ? shown.map(b => {
     const c = bookCoverage(b);
     const cov = c ? `<span class="cov ${c.pct >= 90 ? "hi" : c.pct >= 70 ? "mid" : "lo"}">${c.pct}% known</span>` : `<button class="mine-btn" data-mine="${b.id}">Mine vocab</button>`;
-    const miss = (c && c.missing.length) ? `<details class="bk-miss"><summary>missing ${c.missing.length} of ${c.types}</summary>${c.missing.slice(0, 40).map(w => `<span class="mw">${esc(w.surface || w.word)}${w.surface && w.surface !== w.word ? ` <small>${esc(w.word)}</small>` : ""}<small> \u00d7${w.freq}</small></span>`).join("")}${c.missing.length > 40 ? `<span class="mw">+${c.missing.length - 40} more</span>` : ""}</details>` : "";
+    const miss = (c && c.missing.length) ? `<details class="bk-miss"><summary>missing ${c.missing.length} of ${c.types}${c.commonMissing ? ` \u00b7 <b class="cm-c">${c.commonMissing} common</b>` : ""}</summary>${c.missing.slice(0, 40).map(w => `<span class="mw">${esc(w.surface || w.word)}${w.surface && w.surface !== w.word ? ` <small>${esc(w.word)}</small>` : ""}<small> \u00d7${w.freq}</small></span>`).join("")}${c.missing.length > 40 ? `<span class="mw">+${c.missing.length - 40} more</span>` : ""}</details>` : "";
     const exPages = b.reviewed ? (b.excludePages || []) : (b.autoExcluded || []);
     const exLine = exPages.length ? `<div class="bk-ex" title="${b.reviewed ? "pages you excluded" : "pages Claude judged not part of the story"}">excluded pages: ${exPages.slice().sort((x, y) => x - y).map(p => "p" + p).join(" ")}${b.reviewed ? "" : " (auto)"}</div>` : "";
     return `<div class="book"><div class="cover" data-id="${b.id}">${b.cover ? `<img src="${b.cover}" alt="">` : '<span class="nocov">PDF</span>'}<span class="lvlpill">Lv ${esc(b.level)}</span><input type="checkbox" class="bksel" data-id="${b.id}"${libSel.has(b.id) ? " checked" : ""}><button class="favbtn${b.fav ? " on" : ""}" data-fav="${b.id}" title="Favorite">${b.fav ? "\u2605" : "\u2606"}</button></div><div class="bk-b"><div class="bk-t">${esc(b.name)}</div><div class="bk-cov">${cov}</div><div class="bk-row"><select data-id="${b.id}">${LEVELS.map(l => `<option ${l === b.level ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${(b.vocab && b.vocab.length) ? `<button class="mine-btn" data-rev="${b.id}">${b.reviewed ? "Reviewed \u2713" : "Review"}</button>` : ""}<button class="del" data-id="${b.id}">\u2715</button></div>${exLine}${miss}</div></div>`;
