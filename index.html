@@ -1039,7 +1039,7 @@
       </div>
       <div class="msg2">Upload a deck (e.g. Kaishi) and pick which field holds the word — or paste vocab below (one per line, or comma/space separated; first column used).</div>
       <textarea id="ba_in" placeholder="食べる&#10;飲む&#10;学校&#10;…"></textarea>
-      <div class="row">Chunk size <input id="ba_size" type="number" min="1" max="100" value="10" style="width:66px"> · Name <input id="ba_name" type="search" placeholder="Kaishi" style="flex:1"></div>
+      <div class="row">Chunk size <input id="ba_size" type="number" min="1" max="100" value="5" style="width:66px"> · Name <input id="ba_name" type="search" placeholder="Kaishi" style="flex:1"></div>
       <button id="ba_create">Create batches</button>
       <div class="msg" id="ba_cmsg"></div>
     </details>
@@ -2234,7 +2234,7 @@ async function batchLoadInto(id) {
 async function baRender() {
   await baLoad(); await kdLoad(); await wkdLoad();
   const kn = knownSet();
-  const kSize = Math.max(1, Math.min(100, +($("ba_size") && $("ba_size").value) || 10));
+  const kSize = Math.max(1, Math.min(100, +($("ba_size") && $("ba_size").value) || 5));
   const kPool = kaishiPool(), kChunks = chunkArr(kPool, kSize);
   const kTotal = KAISHI_ORDER.filter(w => !kn.has(w)).length, kDone = kTotal - kPool.length;
   _defNext.kaishi = kChunks[0] || [];
