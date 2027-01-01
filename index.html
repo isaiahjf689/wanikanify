@@ -4495,7 +4495,7 @@ if ("serviceWorker" in navigator) {
         nw.addEventListener("statechange", () => { if (nw.state === "installed" && navigator.serviceWorker.controller) show(nw); });
       });
       // Poll for a new version periodically and whenever the app regains focus.
-      setInterval(() => reg.update().catch(() => {}), 10000);
+      setInterval(() => reg.update().catch(() => {}), 5000);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
       window.addEventListener("focus", () => reg.update().catch(() => {}));
       let reloaded = false;
