@@ -2854,13 +2854,18 @@ function kaishiReadings() {
   if (idx && idx.vocab) for (const kw of KAISHI_WORDS) { const v = idx.vocab.get(kw); if (v && v.readings) for (const r of v.readings) { const rr = (r && (r.reading || r)) || ""; if (rr) KAISHI_READINGS.add(kataToHira(rr)); } }
   return KAISHI_READINGS;
 }
-// A word counts as "common" if its dictionary form OR resolved kanji form is on the Kaishi list.
-// For a kana-written word, we also match its reading against common words' readings, so e.g.
-// わかる (kana in the book) is caught even though Kaishi stores it as 分かる.
+let KAISHI_NORM = null;
+function kaishiNorm() { if (!KAISHI_NORM) { KAISHI_NORM = new Set(); for (const w of KAISHI_WORDS) KAISHI_NORM.add(w.normalize("NFKC")); } return KAISHI_NORM; }
+// A word counts as "common" if its dictionary form OR resolved kanji form is on the Kaishi list
+// (width-normalized), OR its reading matches a Kaishi word's reading — which catches kana spellings,
+// alternate kanji, and okurigana variants (わかる / 解る both map to 分かる). Reading-matching can
+// slightly over-count homophones, so this reads as a ceiling where spelling-match is the floor.
 function pdfCommon(w) {
-  if (KAISHI_WORDS.has(w.word) || (!!w.form && KAISHI_WORDS.has(w.form))) return true;
-  const kana = !/[\u4e00-\u9faf]/.test(w.word || "");
-  if (kana) { const rd = kataToHira(w.reading || w.word || ""); if (rd && kaishiReadings().has(rd)) return true; }
+  const word = (w.word || "").normalize("NFKC"), form = (w.form || "").normalize("NFKC");
+  const K = kaishiNorm();
+  if (K.has(word) || (form && K.has(form))) return true;
+  let rd = w.reading ? kataToHira(w.reading) : (!/[\u4e00-\u9faf]/.test(word) ? kataToHira(word) : "");
+  if (rd) { rd = rd.normalize("NFKC"); if (kaishiReadings().has(rd)) return true; }
   return false;
 }
 function pdfMatches(w) { if (pdfFilter === "all") return true; const kn = pdfKnown(w), cm = pdfCommon(w); return pdfFilter === "commonnew" ? (cm && !kn) : pdfFilter === "new" ? !kn : pdfFilter === "common" ? cm : true; }
