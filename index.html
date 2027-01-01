@@ -435,6 +435,10 @@
   .spell.s-j { background:#e7e0f3; color:#6e4f93; }
   .spell.s-k { background:#fdeecf; color:#b06a1e; }
   .commontag { font-size:11px; font-weight:700; background:#e3f0e3; color:#3f7a46; border-radius:6px; padding:1px 7px; }
+  .freqtag { font-size:11px; font-weight:700; background:#e7e9f5; color:#4a4f7a; border-radius:6px; padding:1px 7px; }
+  .freqtag.rare { background:#f3e3e0; color:#9a5a4a; }
+  .pfilter .pf-thr { font-size:12px; color:var(--mut); display:inline-flex; align-items:center; gap:5px; margin-left:auto; }
+  .pfilter .pf-thr input { width:64px; border:1px solid var(--line); border-radius:7px; padding:5px 7px; font-size:12px; }
   .wkb .meta, .meta { font-size:14px; opacity:.85; font-weight:600; margin-bottom:6px; }
   .tdk { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #c08a3e; border-radius: 6px; padding: 1px 7px; margin-left: 4px; }
   .blbtn { background: none; border: none; color: #b4544a; font-size: 14px; padding: 0 4px; box-shadow: none; min-width: 0; opacity: .7; vertical-align: middle; }
@@ -2868,19 +2872,41 @@ function pdfCommon(w) {
   if (rd) { rd = rd.normalize("NFKC"); if (kaishiReadings().has(rd)) return true; }
   return false;
 }
-function pdfMatches(w) { if (pdfFilter === "all") return true; const kn = pdfKnown(w), cm = pdfCommon(w); return pdfFilter === "commonnew" ? (cm && !kn) : pdfFilter === "new" ? !kn : pdfFilter === "common" ? cm : true; }
+// Word-frequency rank (Leeds internet-jp corpus, CC BY). Lower rank = more frequent. null = not in the ~44.5k list (too rare to rank).
+let FREQ = null, pdfRankMax = 15000;
+async function loadFreq() {
+  if (FREQ) return FREQ;
+  let text = "";
+  try { const c = await kvGet("jp_freq"); if (c && c.t) text = c.t; } catch (e) {}
+  if (!text) { try { const r = await fetch("./freq.txt"); if (r.ok) { text = await r.text(); kvPut({ k: "jp_freq", t: text }).catch(() => {}); } } catch (e) {} }
+  FREQ = new Map();
+  if (text) { const L = text.split("\n"); for (let i = 0; i < L.length; i++) { const w = L[i].trim(); if (w && !FREQ.has(w)) FREQ.set(w, i + 1); } }
+  return FREQ;
+}
+function wordRank(w) { if (!FREQ) return null; const word = (w.word || "").normalize("NFKC"), form = (w.form || "").normalize("NFKC"); return FREQ.get(word) || (form && FREQ.get(form)) || null; }
+function fmtRank(r) { return r >= 1000 ? (r / 1000).toFixed(r >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : "" + r; }
+function pdfMatches(w) {
+  if (pdfFilter === "all") return true;
+  const kn = pdfKnown(w), cm = pdfCommon(w);
+  if (pdfFilter === "mineworthy") { const r = wordRank(w); return !kn && !!r && r <= pdfRankMax; }
+  return pdfFilter === "commonnew" ? (cm && !kn) : pdfFilter === "new" ? !kn : pdfFilter === "common" ? cm : true;
+}
 function renderParsedFilter() {
   const fb = $("c5_pfilter"); if (!fb) return;
   fb.hidden = !pdfVocab.length; if (!pdfVocab.length) return;
   const cn = pdfVocab.filter(w => pdfCommon(w) && !pdfKnown(w)).length;
   const nw = pdfVocab.filter(w => !pdfKnown(w)).length;
   const cm = pdfVocab.filter(w => pdfCommon(w)).length;
-  const chips = [["all", "All", pdfVocab.length], ["commonnew", "\uD83D\uDFE2 Common · new", cn], ["new", "New", nw], ["common", "Common", cm]];
-  fb.innerHTML = chips.map(([k, t, n]) => `<button class="pf${pdfFilter === k ? " on" : ""}" data-pf="${k}">${t} <b>${n}</b></button>`).join("");
+  const mw = pdfVocab.filter(w => { const r = wordRank(w); return !pdfKnown(w) && r && r <= pdfRankMax; }).length;
+  const chips = [["all", "All", pdfVocab.length], ["mineworthy", "\uD83C\uDFAF Worth mining", mw], ["commonnew", "\uD83D\uDFE2 Common · new", cn], ["new", "New", nw], ["common", "Common", cm]];
+  fb.innerHTML = chips.map(([k, t, n]) => `<button class="pf${pdfFilter === k ? " on" : ""}" data-pf="${k}">${t} <b>${n}</b></button>`).join("")
+    + `<span class="pf-thr">top <input id="pf_rankmax" type="number" min="100" step="1000" value="${pdfRankMax}"> freq</span>`;
   fb.querySelectorAll(".pf").forEach(b => b.onclick = () => { pdfFilter = b.dataset.pf; renderParsed(); });
+  const ti = $("pf_rankmax"); if (ti) ti.onchange = () => { pdfRankMax = Math.max(100, +ti.value || 15000); renderParsed(); };
 }
 function renderParsed() {
   $("c5_addrow").hidden = !pdfVocab.length;
+  if (!FREQ && pdfVocab.length) { loadFreq().then(() => renderParsed()); }
   renderParsedFilter();
   $("c5_parsed").innerHTML = pdfVocab.map((w, i) => {
     if (!pdfMatches(w)) return "";
@@ -2897,12 +2923,13 @@ function renderParsed() {
     const spKana = !/[一-鿿々]/.test(w.form || w.word) || w.uk;
     const spell = `<span class="spell ${spKana ? "s-k" : "s-j"}">${spKana ? "かな" : "漢字"}</span>`;
     const commonTag = pdfCommon(w) ? '<span class="commontag">common</span>' : "";
+    const _r = wordRank(w); const freqTag = _r ? `<span class="freqtag">#${fmtRank(_r)}</span>` : (FREQ ? '<span class="freqtag rare">rare</span>' : "");
     const pg = (w.pages && w.pages.length) ? `<div class="pgrow">${w.pages.map(p => `<button class="pgbtn" data-pg="${p}">p${p}</button>`).join("")}</div>` : "";
     const kana = !/[一-鿿々]/.test(w.word);
     const formUI = !kana ? "" : (w.form
       ? `<div class="kform">\u2192 <b>${esc(w.form)}</b> <button class="kclear" data-i="${i}">\u2715</button></div>`
       : `<button class="kresolve" data-i="${i}">kanji form?</button><div class="kpick" id="kpick${i}"></div>`);
-    return `<div class="bdi c-v${kn ? " is-known" : ""}"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch">${esc(w.word)}</span><span class="rd">${esc(reading)}</span>${w.surface && w.surface !== w.word ? `<span class="rd" style="opacity:.55" title="as printed in the book">\u25b8${esc(w.surface)}</span>` : ""}${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span>${spell}${commonTag}<button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button>${mean ? `<span class="mn">${esc(mean)}</span>` : ""}</label>${pg}${formUI}</div>`;
+    return `<div class="bdi c-v${kn ? " is-known" : ""}"><label class="bdihdr"><input type="checkbox" data-i="${i}" ${untick ? "" : "checked"}><span class="ch">${esc(w.word)}</span><span class="rd">${esc(reading)}</span>${w.surface && w.surface !== w.word ? `<span class="rd" style="opacity:.55" title="as printed in the book">\u25b8${esc(w.surface)}</span>` : ""}${badge}${tdk}<span class="knownbadge">\u00d7${w.freq}</span>${spell}${commonTag}${freqTag}<button class="blbtn" data-w="${esc(w.word)}" title="Blacklist this word">🚫</button>${mean ? `<span class="mn">${esc(mean)}</span>` : ""}</label>${pg}${formUI}</div>`;
   }).join("");
   $("c5_parsed").querySelectorAll("button.pgbtn").forEach(b => b.onclick = () => viewParsePage(+b.dataset.pg));
   $("c5_parsed").querySelectorAll("button.blbtn").forEach(b => b.onclick = async () => {
