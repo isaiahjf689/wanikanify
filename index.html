@@ -206,6 +206,11 @@
   #lib_rev .rw .rw-dict { color:#8a7f6a; font-size:13px; margin-left:7px; }
   #lib_rev .rw .rwfreq { display:inline-block; background:#e7e9f5; color:#4a4f7a; border-radius:6px; padding:1px 7px; font-size:11px; font-weight:700; margin-left:7px; vertical-align:middle; }
   #lib_rev .rw .rwfreq.rare { background:#f3e3e0; color:#9a5a4a; }
+  #lib_rev .rw .rwskip { background:#f0d9a8; color:#8a6a1e; border-radius:6px; padding:1px 7px; font-size:11px; font-weight:700; margin-left:7px; vertical-align:middle; }
+  #lib_rev .rw.skip { opacity:.72; }
+  #lib_rev .rv-worth { display:flex; gap:7px; flex-wrap:wrap; margin:2px 0 10px; }
+  #lib_rev .rv-worth .rvw { background:#efe7d6; border:1px solid #e0d5bd; color:#6b5f46; border-radius:999px; padding:6px 13px; font-size:13px; font-weight:600; cursor:pointer; }
+  #lib_rev .rv-worth .rvw.on { background:#6e4f93; border-color:#6e4f93; color:#fff; }
   #lib_rev .rw .rw-sub { display:block; color:#9b9078; font-size:12px; margin-top:2px; }
   #lib_rev .rw .rpg { color:#4a90d9; cursor:pointer; margin-left:5px; }
   #lib_rev .rw.known { opacity:.66; }
@@ -2941,6 +2946,11 @@ async function loadFreq() {
 function wordRank(w) { if (!FREQ) return null; const word = (w.word || "").normalize("NFKC"), form = (w.form || "").normalize("NFKC"); return FREQ.get(word) || (form && FREQ.get(form)) || null; }
 function fmtRank(r) { return r >= 1000 ? (r / 1000).toFixed(r >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : "" + r; }
 function freqBadge(word, form) { if (!FREQ) return ""; const r = wordRank({ word: word || "", form: form || "" }); return r ? `<span class="freqtag">#${fmtRank(r)}</span>` : `<span class="freqtag rare">rare</span>`; }
+// Dictionary-form verbs always end in an う-row kana (the miner keys by lemma, so w.word is the plain form).
+function isVerb(w) { const s = (w.reading && w.reading.length ? w.reading : (w.word || "")); return s.length >= 2 && /[\u3046\u304f\u3050\u3059\u305a\u3064\u3065\u306c\u3075\u3076\u3077\u3080\u308b]$/.test(s); }
+// A word is "skip-worthy" only if it's not a verb, ranks past 12k (or is unranked), and appears just once in the book.
+const SKIP_RANK = 12000;
+function rvSkippable(w) { if (isVerb(w)) return false; const r = wordRank(w); return (!r || r > SKIP_RANK) && (w.freq || 0) <= 1; }
 function pdfMatches(w) {
   if (pdfFilter === "all") return true;
   const kn = pdfKnown(w), cm = pdfCommon(w);
@@ -3350,7 +3360,7 @@ async function libRender() {
   $("lib_list").querySelectorAll("input[data-stg]").forEach(cb => cb.onchange = async () => { const b = await libGet(cb.dataset.stg); if (!b) return; b.stages = b.stages || {}; b.stages[cb.dataset.stgk] = cb.checked; await libPut(b); const card = cb.closest(".book"); if (card) paintStage(card, b); });
 }
 // ---- Per-book review & prune: exclude boilerplate pages, drop or blacklist words, by hand ----
-let revBook = null, revEx = new Set(), revRm = new Set(), revUnknown = [], revImpBuilt = null, revSel = new Set();
+let revBook = null, revEx = new Set(), revRm = new Set(), revUnknown = [], revImpBuilt = null, revSel = new Set(), revWorth = "all";
 async function openReview(id) {
   const b = await libGet(id);
   if (!b || !(b.vocab && b.vocab.length)) { msg("lib_msg", "Mine this book first, then review it.", true); return; }
@@ -3369,7 +3379,9 @@ function renderReview() {
   $("rev_pages").innerHTML = pages.map(p => `<span class="rp${revEx.has(p) ? " ex" : ""}" data-p="${p}">p${p}</span>`).join("");
   $("rev_pages").querySelectorAll(".rp").forEach(el => el.onclick = () => { const p = +el.dataset.p; revEx.has(p) ? revEx.delete(p) : revEx.add(p); renderReview(); });
   const byFreq = (a, b) => { const ra = wordRank(a), rb = wordRank(b); if (ra && rb) return ra - rb; if (ra) return -1; if (rb) return 1; return (b.freq - a.freq) || (a.pages[0] - b.pages[0]); };
-  const unknown = active.filter(w => !isKnownWord(w)).sort(byFreq);
+  const unknownAll = active.filter(w => !isKnownWord(w)).sort(byFreq);
+  const skipN = unknownAll.filter(rvSkippable).length;
+  const unknown = revWorth === "skip" ? unknownAll.filter(rvSkippable) : revWorth === "worth" ? unknownAll.filter(w => !rvSkippable(w)) : unknownAll;
   const known = active.filter(w => isKnownWord(w)).sort(byFreq);
   revUnknown = unknown;
   const selN = () => unknown.filter(w => !revSel.has(w.word)).length;
@@ -3379,16 +3391,23 @@ function renderReview() {
     const cb = isKn ? "" : `<input type="checkbox" class="rvsel" data-w="${esc(w.word)}"${revSel.has(w.word) ? "" : " checked"}>`;
     const r = wordRank(w);
     const ftag = FREQ ? (r ? `<span class="rwfreq">#${fmtRank(r)}</span>` : `<span class="rwfreq rare">rare</span>`) : "";
-    return `<div class="rw${isKn ? " known" : ""}">${cb}<div class="rw-main"><span class="rwch">${esc(w.surface || w.word)}</span>${dict}${ftag}<span class="rw-sub">${esc(w.reading || "")}${w.freq > 1 ? " \u00d7" + w.freq : ""}${pgs ? "  " + pgs : ""}</span></div><span class="rx"><button class="rrm" data-w="${esc(w.word)}" title="Remove from this book">🗑</button><button class="rbl" data-w="${esc(w.word)}" title="Blacklist everywhere">🚫</button></span></div>`;
+    const skip = !isKn && rvSkippable(w);
+    const stag = skip ? `<span class="rwskip" title="not a verb, past #${(SKIP_RANK/1000)}k, appears once">skip?</span>` : "";
+    return `<div class="rw${isKn ? " known" : ""}${skip ? " skip" : ""}">${cb}<div class="rw-main"><span class="rwch">${esc(w.surface || w.word)}</span>${dict}${ftag}${stag}<span class="rw-sub">${esc(w.reading || "")}${w.freq > 1 ? " \u00d7" + w.freq : ""}${pgs ? "  " + pgs : ""}</span></div><span class="rx"><button class="rrm" data-w="${esc(w.word)}" title="Remove from this book">🗑</button><button class="rbl" data-w="${esc(w.word)}" title="Blacklist everywhere">🚫</button></span></div>`;
   };
   let html = "";
-  if (unknown.length) html += `<div class="sec-head"><b>Don\u2019t know yet</b><span id="rev_selc">${selN()}/${unknown.length} selected</span><a class="rvall" data-a="all">all</a><a class="rvall" data-a="none">none</a></div>` + unknown.map(w => row(w, false)).join("");
+  if (unknownAll.length) {
+    html += `<div class="sec-head"><b>Don\u2019t know yet</b><span id="rev_selc">${selN()}/${unknown.length} selected</span><a class="rvall" data-a="all">all</a><a class="rvall" data-a="none">none</a></div>`;
+    html += `<div class="rv-worth">` + [["all", "All", unknownAll.length], ["worth", "Worth keeping", unknownAll.length - skipN], ["skip", "Skip-worthy", skipN]].map(([k, t, n]) => `<button class="rvw${revWorth === k ? " on" : ""}" data-w="${k}">${t} <b>${n}</b></button>`).join("") + `</div>`;
+    html += unknown.length ? unknown.map(w => row(w, false)).join("") : `<div class="none">None in this filter.</div>`;
+  }
   if (known.length) html += `<div class="sec-head"><b>Known</b><span>${known.length}</span></div>` + known.map(w => row(w, true)).join("");
   $("rev_words").innerHTML = html || '<div class="none">All words are excluded.</div>';
   const setImpBtn = () => { const n = selN(); $("rev_imp").textContent = n ? `Break down ${n} selected \u2192` : (unknown.length ? "No words selected" : "Nothing unknown"); $("rev_imp").disabled = !n; };
   setImpBtn();
   $("rev_words").querySelectorAll(".rvsel").forEach(cb => cb.onchange = () => { cb.checked ? revSel.delete(cb.dataset.w) : revSel.add(cb.dataset.w); setImpBtn(); const s = $("rev_selc"); if (s) s.textContent = `${selN()}/${unknown.length} selected`; });
   $("rev_words").querySelectorAll(".rvall").forEach(a => a.onclick = () => { if (a.dataset.a === "none") unknown.forEach(w => revSel.add(w.word)); else revSel.clear(); renderReview(); });
+  $("rev_words").querySelectorAll(".rvw").forEach(b => b.onclick = () => { revWorth = b.dataset.w; renderReview(); });
   $("rev_words").querySelectorAll(".rpg").forEach(el => el.onclick = async () => { if (!rdPdf && revBook) { try { rdPdf = await pdfjsLib.getDocument({ data: new Uint8Array(revBook.bytes.slice(0)) }).promise; rdPages = rdPdf.numPages; } catch (e) { return; } } if (!rdPdf) return; if (revBook && rdBook !== revBook) { rdTrOn = false; rdNoteOn = false; $("rd_tr").classList.remove("on"); $("rd_note").classList.remove("on"); $("rd_notepanel").hidden = true; await loadReaderTrans(revBook); } rdPage = +el.dataset.p; $("rd_title").textContent = "Page " + rdPage; $("reader").hidden = false; renderPage(); });
   $("rev_words").querySelectorAll(".rrm").forEach(bt => bt.onclick = () => { revRm.add(bt.dataset.w); renderReview(); });
   $("rev_words").querySelectorAll(".rbl").forEach(bt => bt.onclick = async () => { blacklist.add(bt.dataset.w); await saveBlacklist(); if (typeof blRender === "function") blRender(); renderReview(); });
