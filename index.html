@@ -1879,7 +1879,7 @@ function cRowHTML(c, i) {
     ? ((idx && idx.kanji && idx.kanji.get(c.word)) ? '<span class="wkt k">WK kanji</span>' : '<span class="wkt k">kanji \u00b7 dictionary</span>')
     : b.vocab ? '<span class="wkt v">WK vocab + kanji</span>'
     : (b.kanji.some(k => k.subj) ? '<span class="wkt">kanji only</span>' : '<span class="wkt n">no WK data</span>');
-  return `<div class="resrow"><div><b class="${c.kanji ? "isk" : ""}">${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span> ${tag}<div class="mn">${esc(c.meaning)}</div></div><div class="racts"><button class="ak" data-i="${i}">\u2192 Anki</button><button class="aq" data-i="${i}">Queue</button></div></div>`;
+  return `<div class="resrow"><div><b class="${c.kanji ? "isk" : ""}">${esc(c.word)}</b><span class="rd">${esc(c.reading)}</span> ${tag}${freqBadge(c.word, c.form)}<div class="mn">${esc(c.meaning)}</div></div><div class="racts"><button class="ak" data-i="${i}">\u2192 Anki</button><button class="aq" data-i="${i}">Queue</button></div></div>`;
 }
 
 // One word = all its dictionary options. Several comma-separated words = the best match of each.
@@ -1890,6 +1890,7 @@ async function cSearch() {
   const terms = raw.split(/[,\u3001\uFF0C]/).map(s => s.trim()).filter(Boolean).slice(0, 40);
   const multi = terms.length > 1;
   const seq = ++cSeq;
+  const freqP = loadFreq();
   box.innerHTML = '<div class="none">Searching' + (multi ? " " + terms.length + " words" : "") + "\u2026</div>";
   try {
     if (!multi) {
@@ -1916,6 +1917,7 @@ async function cSearch() {
     return;
   }
   if (!cRes.length) { box.innerHTML = '<div class="none">No matches. Try another form, or add manually.</div>'; return; }
+  await freqP; if (seq !== cSeq) return;
   const matched = cRes.filter(x => !x.nomatch).length;
   const head = multi ? `<div class="row"><button class="big" id="c_qall">Queue all ${matched}</button></div>` : "";
   box.innerHTML = head + cRes.map((c, i) => cRowHTML(c, i)).join("");
